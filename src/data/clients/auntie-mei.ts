@@ -1,0 +1,32 @@
+import type { Client } from '../types';
+
+export const auntieMei: Client = {
+  id: 'auntie-mei',
+  name: 'Auntie Mei',
+  model: 'mei',
+  scale: 1.12,
+  pay: 120,
+  wishes: [
+    { text: 'Lots of red lanterns', kind: 'lantern', count: 4 },
+    { text: 'Hot ramen for everyone', kind: 'ramen', count: 1 },
+    { text: 'Somewhere to sit', kind: 'table', count: 1 },
+    { text: 'Fireworks!', kind: 'fireworks', count: 1 },
+  ],
+  lines: {
+    hello: 'I made you a list. Can you make it feel like a party?',
+    perfect: 'It is perfect! Quick, take a photo!',
+    listShown: 'Here is my list, dear.',
+    listHidden: 'Click me if you need the list again.',
+    cleared: 'A fresh start! What goes first?',
+    placed: {
+      lantern: 'Ooh, red! Red is for good luck.',
+      goat: '2027 is the Year of the Goat. Hello, goat!',
+      crackers: 'Pop pop pop! Noise scares bad luck away.',
+      ramen: 'Long noodles are for a long life. Slurp!',
+      table: 'My feet say thank you.',
+      tree: 'Oranges bring good fortune. And snacks.',
+      dragon: 'A dragon! Now it is a real party.',
+      fireworks: 'BOOM! Did you see that one?',
+    },
+  },
+};

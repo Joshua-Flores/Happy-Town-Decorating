@@ -1,0 +1,24 @@
+import type { Level } from '../data/types';
+import type { Renderer } from '../engine/renderer';
+import type { Vec3 } from '../engine/math';
+import type { Item } from './aiming';
+import type { World } from './world';
+
+/** Poses you and the client, draws one frame and returns it as a picture. The only time you see yourself. */
+export function takePhoto(level: Level, world: World, renderer: Renderer, items: Item[], now: number, calm: boolean): string {
+  const { camera, player, client, clear, lamp, fireworks: f } = level.photo;
+  const face = (p: Vec3) => Math.atan2(camera.pos[0] - p[0], camera.pos[2] - p[2]);
+  const inTheWay = (i: Item) => 'at' in i.spot && i.spot.at[0] < clear.maxX && Math.abs(i.spot.at[2]) < clear.halfZ;
+  renderer.aim(camera);
+  world.showGhost(null);
+  world.tintRopes(null);
+  world.showItems(items, now, calm, inTheWay);
+  world.hidePeople();
+  world.showPerson(player.model, 'joy', player.at, face(player.at), player.scale);
+  world.showPerson(level.client.model, 'joy', client.at, face(client.at), client.scale);
+  world.light(items, 0, { extra: [lamp], hidden: inTheWay, instant: true });
+  const shells = items.filter((i) => i.kind === 'fireworks').map((i, n) => ({ ...i, at: [f.x, f.height + (n % 2) * f.step, (n % 2 ? 1 : -1) * (f.side + n * f.spread)] as Vec3 }));
+  world.showFireworks(shells, now, true);
+  world.draw();
+  return renderer.snapshot();
+}
