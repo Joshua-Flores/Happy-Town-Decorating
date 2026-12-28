@@ -24,11 +24,11 @@ export const CONFIG = {
   hangSteps: 44,
   hangFarPenalty: 0.006,
   hangTooClose: 1.2,
-  spinKey: Math.PI / 6,
+  spinKey: Math.PI / 6, // one press of R or the Turn button
   spinWheel: Math.PI / 12,
   ghost: { alpha: 0.82, lift: 0.06, glow: 0.1, pulse: 0.05, speed: 6 },
   ropeTint: { base: 0.45, pulse: 0.12, speed: 5 },
-  hoverTint: [0.14, 0.12, 0.05] as Vec3,
+  highlight: { color: '#FFF3B0', thickness: 0.026 }, // the bright outline around what you point at or have clicked
 
   // ---------- happiness ----------
   happiness: { perWish: 17, perExtra: 8, extraMax: 32, perPartial: 3, partialMax: 3, done: 100, cheerful: 45 },

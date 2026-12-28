@@ -42,8 +42,16 @@ function glowFromWithin(m: MeshToonMaterial, amount: number): void {
   m.customProgramCacheKey = () => 'glow';
 }
 
-function outlineMaterial(thickness: number, opacity: number): ShaderMaterial {
-  const { color, near, perMeter, maxMeters } = CONFIG.outline;
+/** Three.js leaves shader additions out of clones, which would lose the glow. */
+function copyOf(m: MeshToonMaterial): MeshToonMaterial {
+  const c = m.clone();
+  c.onBeforeCompile = m.onBeforeCompile;
+  c.customProgramCacheKey = m.customProgramCacheKey;
+  return c;
+}
+
+function outlineMaterial(thickness: number, opacity: number, color: string): ShaderMaterial {
+  const { near, perMeter, maxMeters } = CONFIG.outline;
   return new ShaderMaterial({
     side: BackSide,
     fog: true,
@@ -121,9 +129,9 @@ export function makeModel(mesh: MeshBuilder, { line = CONFIG.outline.item, map, 
 }
 
 const outlines = new Map<string, ShaderMaterial>();
-const outlineFor = (thickness: number, opacity: number): ShaderMaterial => {
-  const key = `${thickness}/${opacity}`;
-  if (!outlines.has(key)) outlines.set(key, outlineMaterial(thickness, opacity));
+const outlineFor = (thickness: number, opacity = 1, color: string = CONFIG.outline.color): ShaderMaterial => {
+  const key = `${thickness}/${opacity}/${color}`;
+  if (!outlines.has(key)) outlines.set(key, outlineMaterial(thickness, opacity, color));
   return outlines.get(key)!;
 };
 
@@ -132,11 +140,12 @@ export class Prop extends Group {
   private readonly body: Mesh<BufferGeometry, MeshToonMaterial[]>;
   private readonly plain: MeshToonMaterial[];
   private tinted: MeshToonMaterial[] | null = null;
+  private readonly line: Mesh<BufferGeometry, ShaderMaterial> | null = null;
 
-  constructor(model: Model, { opacity = 1 } = {}) {
+  constructor(private readonly model: Model, { opacity = 1 } = {}) {
     super();
     const ghost = opacity < 1;
-    this.plain = ghost ? model.materials.map((m) => { const g = m.clone(); g.transparent = true; g.opacity = opacity; g.forceSinglePass = true; return g; }) : model.materials;
+    this.plain = ghost ? model.materials.map((m) => { const g = copyOf(m); g.transparent = true; g.opacity = opacity; g.forceSinglePass = true; return g; }) : model.materials;
     this.body = new Mesh(model.geometry, this.plain);
     this.body.castShadow = model.castShadow;
     this.body.receiveShadow = true;
@@ -147,6 +156,7 @@ export class Prop extends Group {
       line.layers.set(NO_AO_LAYER);
       line.renderOrder = ghost ? 2 : 0;
       this.add(line);
+      this.line = line;
     }
     this.matrixAutoUpdate = false;
   }
@@ -157,10 +167,16 @@ export class Prop extends Group {
     this.matrixWorldNeedsUpdate = true;
   }
 
-  /** Adds light on top, for highlights. Pass null to clear. */
+  /** Swaps the dark outline for a bright one, to show that this is what you are looking at. */
+  highlight(on: boolean): void {
+    const { color, thickness } = CONFIG.highlight;
+    if (this.line) this.line.material = on ? outlineFor(thickness, 1, color) : outlineFor(this.model.line);
+  }
+
+  /** Adds light on top. Pass null to clear. */
   tint(color: VecLike | null): void {
     if (!color) { this.body.material = this.plain; return; }
-    this.tinted ??= this.plain.map((m) => m.clone());
+    this.tinted ??= this.plain.map(copyOf);
     this.tinted.forEach((m, i) => { m.emissive.copy(this.plain[i].emissive); m.emissive.r += color[0]; m.emissive.g += color[1]; m.emissive.b += color[2]; });
     this.body.material = this.tinted;
   }

@@ -6,26 +6,31 @@ test('plays a whole job: decorate, reach 100, take the photo', async ({ page }) 
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('/');
 
-  const meter = page.getByRole('img', { name: /percent happy/ }), says = page.getByRole('status');
+  const says = page.getByRole('status');
   const wish = (text: string) => page.getByRole('listitem').filter({ hasText: text });
-  await expect(meter).toHaveAccessibleName('Auntie Mei is 31 percent happy');
+  await page.getByRole('button', { name: 'Start decorating' }).click();
+  await expect(wish('Lots of red lanterns')).toContainText('2 of 4');
+  await expect(wish('Add your own ideas')).toContainText('1 of 4');
   await expect(says).toHaveText('I made you a list. Can you make it feel like a party?');
   await expect(page.getByRole('button', { name: 'Take the photo' })).toBeHidden();
 
-  const place = async (name: string, x: number, y: number, happy: number, line: string) => {
+  const place = async (name: string, x: number, y: number, line: string) => {
     await page.getByRole('button', { name, exact: true }).click();
     await page.mouse.click(x, y);
-    await expect(meter).toHaveAccessibleName(`Auntie Mei is ${happy} percent happy`);
     await expect(says).toHaveText(line);
   };
-  await place('Red lantern', 560, 180, 34, 'Ooh, red! Red is for good luck.');
-  await place('Red lantern', 760, 170, 42, 'Ooh, red! Red is for good luck.');
+  await place('Red lantern', 560, 180, 'Ooh, red! Red is for good luck.');
+  await place('Red lantern', 760, 170, 'Ooh, red! Red is for good luck.');
   await expect(wish('Lots of red lanterns')).toHaveClass('on');
-  await place('Table', 560, 520, 59, 'My feet say thank you.');
-  await place('Fireworks', 640, 160, 76, 'BOOM! Did you see that one?');
-  await place('Dragon', 800, 480, 84, 'A dragon! Now it is a real party.');
-  await place('Goat lantern', 420, 190, 92, '2027 is the Year of the Goat. Hello, goat!');
-  await place('Firecrackers', 900, 190, 100, 'It is perfect! Quick, take a photo!');
+  await place('Table', 560, 520, 'My feet say thank you.');
+  await place('Fireworks', 640, 160, 'BOOM! Did you see that one?');
+  await place('Dragon', 800, 480, 'A dragon! Now it is a real party.');
+  await place('Goat lantern', 420, 190, '2027 is the Year of the Goat. Hello, goat!');
+  await expect(wish('Add your own ideas')).toContainText('3 of 4');
+  // Fold the list away: finishing the job opens it again, because the photo button is on it.
+  await page.getByRole('button', { name: "Auntie Mei's list" }).click();
+  await expect(page.getByRole('button', { name: 'Take the photo' })).toBeHidden();
+  await place('Firecrackers', 900, 190, 'It is perfect! Quick, take a photo!');
 
   await page.getByRole('button', { name: 'Take the photo' }).click();
   const photo = page.getByAltText('You and Auntie Mei waving on the street you decorated');

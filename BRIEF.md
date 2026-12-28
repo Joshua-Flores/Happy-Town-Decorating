@@ -13,7 +13,8 @@ Runs in a desktop browser with keyboard and mouse.
 ## Decided by Antonella and Josh
 
 - Full 3D models, seen in first person
-- Point and click to place decorations
+- Point and click, with one rule: dragging looks around, clicking acts. Minecraft's controls (captured mouse, crosshair, always holding something) were tried and dropped
+- Nothing is chosen until you choose it, and nothing stays chosen after you place it
 - First level is the whole street, both sides: a Lunar New Year party with shops and food stands
 - Clients have a few wishes on a list you can look at; everything else is free play and still counts
 - The job ends with a scrapbook photo
@@ -31,7 +32,7 @@ Runs in a desktop browser with keyboard and mouse.
 
 - Vite, TypeScript (strict), Three.js with `WebGLRenderer`
 - Vue 3 `<script setup>` for the HUD, phone and menus only
-- Playwright for one end-to-end test that plays a whole job
+- Playwright for end-to-end tests: one plays a whole job, the others cover the controls
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
@@ -51,7 +52,7 @@ Three.js is held at r187. r188 removed every ambient occlusion pass for `WebGLRe
 | `art/lighting-target.webp` | The lighting target, from Josh | Keep, for reference |
 | `art/cutouts/` | The same art on transparent backgrounds | Keep, used for tray icons |
 
-Run the game with `npm install` and `npm run dev`, and the test with `npm test`.
+Run the game with `npm install` and `npm run dev`, and the tests with `npm test`.
 
 Run the prototype with any static server, for example `npx serve prototype`. Opening the file directly won't load the textures.
 
@@ -86,8 +87,14 @@ Done when:
 - The street, the decorations and Auntie Mei's wishes and lines come from data files
 
 Fixed on purpose, so the prototype is wrong here:
-- Right-clicking only cancels. It no longer picks up what is under the pointer
-- Canceling after picking something up puts it back where it was. So does taking something else from the tray
+- Clicking something on the street selects it, with Move, Turn and Delete buttons beside it, instead of picking it up straight away
+- Choosing a decoration, then Cancel, Esc, right-click or clicking it again, lets go of it. Something you were moving goes back where it was
+- Moving something keeps the way it was turned
+- Fireworks can be moved and deleted
+- The tray is small and shows names when you point at it
+- How to play, sound and clearing the street are in a menu
+- The row of lanterns and the line under it are gone. Everything you have to do is on the list: the wishes, the extra decorations and the photo, with counts
+- The list folds up to its title. Clicking the title or Auntie Mei opens and closes it, and it opens by itself when the photo is ready
 - The fonts come with the game instead of from Google
 - The paving is a warmer stone, to match the lighting target
 

@@ -33,6 +33,8 @@ export interface Client {
   scale: number;
   pay: number;
   wishes: Wish[];
+  /** The list's line for decorations nobody asked for. */
+  extras: string;
   lines: {
     hello: string;
     perfect: string;

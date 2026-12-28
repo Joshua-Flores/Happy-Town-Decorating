@@ -1,17 +1,26 @@
 <script setup lang="ts">
+import CheckBox from './CheckBox.vue';
 import { useGame } from './useGame';
 
 const { game, state } = useGame();
+// After a mouse click, give the keyboard straight back to walking. From the keyboard, stay on the button.
+function toggle(e: MouseEvent) { game.toggleList(); if (e.detail !== 0) game.focus(); }
 </script>
 
 <template>
-  <section v-show="state.listOpen" id="list">
-    <h1>{{ game.clientName }}'s list</h1>
-    <ul>
-      <li v-for="w in state.wishes" :key="w.text" :class="{ on: w.done }">
-        <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="21" height="21" rx="5" fill="none" stroke="#2B1B3D" stroke-width="3" /><path d="M8 14 L13 20 L24 5" stroke="#1F8A66" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" /></svg>
-        <span>{{ w.text }}</span>
+  <section id="list" :class="{ closed: !state.listOpen }">
+    <h1>
+      <button :aria-expanded="state.listOpen" aria-controls="wishes" :title="state.listOpen ? 'Hide the list' : 'Show the list'" @click="toggle">
+        {{ game.clientName }}'s list
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13 L10 7 L16 13" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </h1>
+    <ul v-show="state.listOpen" id="wishes">
+      <li v-for="t in state.tasks" :key="t.text" :class="{ on: t.done }">
+        <CheckBox /><span>{{ t.text }}</span><b v-if="t.need > 1">{{ t.have }} of {{ t.need }}</b>
       </li>
+      <li v-if="!state.photoReady"><CheckBox /><span>Take the photo</span></li>
+      <li v-else class="photo"><button @click="game.takePhoto()">Take the photo</button></li>
     </ul>
   </section>
 </template>

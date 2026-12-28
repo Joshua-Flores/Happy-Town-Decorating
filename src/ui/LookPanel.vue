@@ -22,7 +22,7 @@ onScopeDispose(() => cancelAnimationFrame(next));
 </template>
 
 <style scoped>
-#look { position: fixed; right: 20px; bottom: 136px; display: grid; gap: 6px; padding: 12px 16px; border-radius: 16px; background: #fff; font-size: 15px; }
+#look { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 6px; padding: 12px 16px; border-radius: 16px; background: #fff; font-size: 15px; }
 label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 input { width: 18px; height: 18px; margin: 0; accent-color: var(--red); }
 </style>

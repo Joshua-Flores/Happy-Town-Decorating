@@ -52,12 +52,12 @@ export class World {
       if (!prop) { prop = new Prop(decorationModel(i.kind)); this.items.set(i.id, prop); this.renderer.scene.add(prop); }
       const at = M4.move(...placeOf(this.level, i.spot)), turn = M4.ry(i.rot);
       prop.visible = !hidden(i);
-      prop.tint(null);
+      prop.highlight(false);
       prop.setMatrix(DECORATIONS[i.kind].zone === 'hang' ? M4.of(at, sway(i, now, calm), turn) : M4.of(at, turn, bounce(i, now, calm)));
     }
   }
 
-  highlight(id: number): void { this.items.get(id)?.tint(CONFIG.hoverTint); }
+  highlight(id: number): void { this.items.get(id)?.highlight(true); }
 
   /** The see-through copy that shows where something will go. Null hides it. */
   showGhost(g: { kind: DecorationId; at: Vec3; rot: number; glow: number } | null): void {

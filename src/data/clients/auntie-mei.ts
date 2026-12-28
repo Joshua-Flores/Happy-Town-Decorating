@@ -12,6 +12,7 @@ export const auntieMei: Client = {
     { text: 'Somewhere to sit', kind: 'table', count: 1 },
     { text: 'Fireworks!', kind: 'fireworks', count: 1 },
   ],
+  extras: 'Add your own ideas',
   lines: {
     hello: 'I made you a list. Can you make it feel like a party?',
     perfect: 'It is perfect! Quick, take a photo!',

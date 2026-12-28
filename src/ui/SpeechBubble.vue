@@ -13,8 +13,12 @@ onMounted(() => onScopeDispose(game.onBubble(({ text, at }) => {
   el.hidden = !at || !text;
   if (!at || !text) return;
   if (el.textContent !== text) el.textContent = text;
-  const w = el.offsetWidth, h = el.offsetHeight;
-  el.style.transform = `translate(${clamp(at[0] - w / 2, 8, innerWidth - w - 8)}px,${clamp(at[1] - h - 8, 110, innerHeight - 220)}px)`;
+  const w = el.offsetWidth, h = el.offsetHeight, y = clamp(at[1] - h - 14, 16, innerHeight - 220);
+  // Stay beside the list instead of covering it, and keep the tail pointing at whoever is talking.
+  const list = document.querySelector('#list')?.getBoundingClientRect(), beside = list && y < list.bottom + 8 ? list.left - 12 : innerWidth - 8;
+  const x = clamp(at[0] - w / 2, 8, Math.max(8, beside - w));
+  el.style.setProperty('--tail', `${clamp(at[0] - x, 28, w - 28)}px`);
+  el.style.transform = `translate(${x}px,${y}px)`;
   el.style.visibility = at[0] < -80 || at[0] > innerWidth + 80 ? 'hidden' : 'visible';
 })));
 </script>

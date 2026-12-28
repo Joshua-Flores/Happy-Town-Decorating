@@ -4,10 +4,12 @@ import type { Steps } from './movement';
 export interface ControlEvents {
   look(dx: number, dy: number): void;
   dragStart(): void;
-  click(): void;
+  /** `again` is true for the second click of a double click. */
+  click(again: boolean): void;
   walkKey(): void;
   spin(amount: number): void;
   cancel(): void;
+  remove(): void;
   /** A number key, counted from 0. */
   number(n: number): void;
   trayDrop(): void;
@@ -21,6 +23,7 @@ export class Controls {
   /** Pressing the mouse on the street; `moved` once it has become a drag. */
   down: { x: number; y: number; px: number; py: number; moved: boolean } | null = null;
   private readonly keys = new Set<string>();
+  private clicks = 1;
   private trayStart: [number, number] | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, on: ControlEvents) {
@@ -31,6 +34,7 @@ export class Controls {
       this.down = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: false };
       point(e);
     });
+    canvas.addEventListener('mousedown', (e) => { this.clicks = e.detail; });
     canvas.addEventListener('pointermove', (e) => {
       point(e);
       const d = this.down;
@@ -42,7 +46,7 @@ export class Controls {
       const d = this.down;
       if (!d) return;
       this.release();
-      if (!d.moved) on.click();
+      if (!d.moved) on.click(this.clicks > 1);
     });
     canvas.addEventListener('pointercancel', () => this.release());
     canvas.addEventListener('pointerleave', () => { if (!this.down) this.mouse.in = false; });
@@ -65,6 +69,7 @@ export class Controls {
         if (k.startsWith('arrow')) e.preventDefault();
       } else if (k === 'r') on.spin(CONFIG.spinKey);
       else if (k === 'escape') on.cancel();
+      else if (k === 'delete' || k === 'backspace') on.remove();
       else if (/^[1-9]$/.test(k)) on.number(Number(k) - 1);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -72,6 +77,8 @@ export class Controls {
   }
 
   pressTray(x: number, y: number): void { this.trayStart = [x, y]; }
+  /** Lets go of every key, for when a menu opens while you are walking. */
+  stop(): void { this.keys.clear(); this.release(); }
   focus(): void { this.canvas.focus({ preventScroll: true }); }
 
   steps(holding: boolean): Steps {
