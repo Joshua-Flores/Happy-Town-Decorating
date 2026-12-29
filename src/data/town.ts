@@ -47,6 +47,7 @@ export const town: Town = {
     { build: 'flowers', at: [-70, -7.6], turn: 1 }, { build: 'flowers', at: [-47, -8.4], turn: 2 }, { build: 'flowers', at: [-23.5, -7.6], turn: 3 }, { build: 'flowers', at: [-84.5, 5.5], turn: 4 }, { build: 'flowers', at: [-66, 48], turn: 1 }, { build: 'flowers', at: [-40, 47.6], turn: 2 }, { build: 'flowers', at: [-16.6, 13], turn: 3 },
   ],
   pond: { at: [-50, 30], half: [11.5, 6] },
+  park: { at: [-50, 20], r: 14 },
   bridge: { at: [-50, 30], length: 15, width: 2.7, rise: 1.15 },
   ducks: [{ at: [-56, 29.6], r: 1.7, round: 26, from: 0 }, { at: [-56, 29.6], r: 1.7, round: 26, from: 0.1 }, { at: [-56, 29.6], r: 1.7, round: 26, from: 0.18 }, { at: [-43.6, 30.6], r: 1.9, round: -34, from: 0.5 }],
   fountain: [-50, 12.5],

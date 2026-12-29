@@ -17,7 +17,7 @@ export class Pet {
   private picked = false;
   private told = '';
 
-  constructor(private readonly on: { tell(change: Partial<HudState>): void; notes(notes: number[], length?: number): void }) { this.props = new PandaProps(this.mine.look); }
+  constructor(private readonly on: { tell(change: Partial<HudState>): void; notes(notes: number[]): void }) { this.props = new PandaProps(this.mine.look); }
 
   get state(): PandaState { const { look, name, met, out } = this.mine; return { look, name, met, out, asleep: this.panda.mode === 'sleep', picked: this.picked }; }
   get name(): string { return this.mine.name; }
@@ -52,14 +52,14 @@ export class Pet {
     const hits = balls.flatMap(([y, z, r]) => { const c: Vec3 = [panda.at[0] + Math.sin(facing) * z, panda.at[1] + y, panda.at[2] + Math.cos(facing) * z], q = V.sub(c, pos), t = V.dot(q, d); return t > 0 && V.dot(q, q) - t * t < r * r ? [t] : []; });
     return hits.length ? Math.min(...hits) : null;
   }
-  pick(on: boolean): void { if (this.picked === on) return; this.picked = on; if (on) this.on.notes([620, 780], 1.2); this.tell(); }
+  pick(on: boolean): void { if (this.picked === on) return; this.picked = on; if (on) this.on.notes([620, 780]); this.tell(); }
   /** Points over and under it, for the buttons. */
   get ends(): [Vec3, Vec3] { const { at } = this.panda, high = this.panda.asleep ? 0.6 : 1.15; return [[at[0], at[1] + high, at[2]], at]; }
 
   // ---------- what you can do ----------
-  cuddle(): void { this.panda.cuddle(); this.on.notes([523, 659, 880], 1.15); }
-  feed(): void { this.panda.feed(); this.on.notes([392, 494], 0.8); this.tell(); }
-  sleep(): void { this.panda.sleep(); this.pick(false); this.on.notes([523, 440, 349], 0.9); this.tell(); }
+  cuddle(): void { this.panda.cuddle(); this.on.notes([523, 659, 880]); }
+  feed(): void { this.panda.feed(); this.on.notes([392, 494]); this.tell(); }
+  sleep(): void { this.panda.sleep(); this.pick(false); this.on.notes([523, 440, 349]); this.tell(); }
   wake(): void { this.panda.wake(this.mine.out); this.on.notes([440, 587]); this.tell(); }
   follow(): void { this.mine.out = true; this.panda.follow(); this.on.notes([587, 784]); this.save(); }
   /** At home it stays there. Anywhere else it walks off, and will be waiting at home. */

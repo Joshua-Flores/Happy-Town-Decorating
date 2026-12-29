@@ -1,3 +1,4 @@
+import type { Touch } from '../data/sounds';
 import type { Vec3 } from '../engine/math';
 import type { View } from '../engine/renderer';
 import type { Item, ThingId } from './aiming';
@@ -42,8 +43,10 @@ export class Decorator {
     now(): number;
     /** Something came or went. */
     changed(): void;
-    placed(kind: ThingId): void;
-    lifted(): void;
+    /** `item` is null for things that aren't kept as items, such as wallpaper. */
+    placed(kind: ThingId, item: Item | null): void;
+    /** What your hands just did, for its sound. */
+    touched(how: Touch): void;
   }) {}
 
   private get nextId(): number { return Math.max(0, ...this.site.items.map((i) => i.id)) + 1; }
@@ -53,6 +56,7 @@ export class Decorator {
     const again = this.hold?.kind === kind && !this.hold.from;
     this.cancel();
     if (!again) this.take(kind);
+    this.on.touched(again ? 'tap' : 'choose');
   }
   take(kind: ThingId, spin = 0, from?: Item, riders: Item[] = []): void {
     this.select(null);
@@ -80,7 +84,6 @@ export class Decorator {
     this.select(null);
     this.site.items = this.site.items.filter((i) => i !== item && !riders.includes(i));
     this.on.changed();
-    this.on.lifted();
   }
   private ridersOf(item: Item): Item[] { return this.site.items.filter((i) => 'on' in i.spot && i.spot.on === item.id); }
 
@@ -90,16 +93,20 @@ export class Decorator {
     const riders = this.ridersOf(item), spin = this.site.spun(item, this.on.view());
     this.take(item.kind, spin, item, riders); // in your hands first, so it is never nowhere
     this.lift(item, riders);
+    this.on.touched('lift');
   }
   remove(): void {
     const item = this.selected;
     if (!item) return;
     this.ridersOf(item).forEach((r) => this.site.setDown?.(r));
     this.lift(item, []);
+    this.on.touched('gone');
   }
   spin(by: number): void {
-    if (this.hold) this.hold.spin += by;
-    else if (this.selected && this.site.canTurn(this.selected.kind)) { this.selected.rot += by; this.site.settle?.(this.selected); this.on.changed(); }
+    const { hold, selected } = this, what = hold ?? selected;
+    if (hold) hold.spin += by;
+    else if (selected && this.site.canTurn(selected.kind)) { selected.rot += by; this.site.settle?.(selected); this.on.changed(); }
+    if (what && this.site.canTurn(what.kind)) this.on.touched('turn');
   }
   turn(): void { this.spin(this.site.turnStep); }
 
@@ -115,10 +122,11 @@ export class Decorator {
   drop(): void {
     if (!this.hold) return;
     const { kind, spin, from, riders } = this.hold, view = this.on.view(), d = this.on.pointing();
-    if (!this.site.use?.(kind, view, d)) this.site.items.push({ id: from?.id ?? this.nextId, kind, ...this.site.aim(kind, spin, view, d), born: this.on.now() }, ...riders);
+    const item: Item | null = this.site.use?.(kind, view, d) ? null : { id: from?.id ?? this.nextId, kind, ...this.site.aim(kind, spin, view, d), born: this.on.now() };
+    if (item) this.site.items.push(item, ...riders);
     this.letGo();
     this.justPlaced = true;
-    this.on.placed(kind);
+    this.on.placed(kind, item);
   }
 
   /** Returns what else was clicked: the name of something that can't be moved, or 'nothing'. */
@@ -127,7 +135,7 @@ export class Decorator {
     if (again && this.justPlaced) return null; // a double click places one thing, and doesn't then select it
     this.justPlaced = false;
     const what = this.site.hit(this.on.view(), this.on.pointing());
-    if (what && typeof what !== 'string') { this.select(what); return null; }
+    if (what && typeof what !== 'string') { this.select(what); this.on.touched('tap'); return null; }
     if (what) { this.select(null); return what; }
     if (this.selected) { this.select(null); return null; }
     return 'nothing';

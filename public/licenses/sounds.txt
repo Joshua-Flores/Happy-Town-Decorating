@@ -1,0 +1,27 @@
+The recordings in public/sounds are all in the public domain. All but Fireworks.ogg say so with CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+They were trimmed, softened and made equally loud for this game.
+
+RPG sounds, by Kenney (kenney.nl)                    soft, gone, part of lift
+  https://opengameart.org/content/50-rpg-sound-effects
+Interface Sounds, by Kenney (kenney.nl)              tap
+  https://opengameart.org/content/interface-sounds
+100 CC0 SFX, on OpenGameArt                          choose, wood, paper, glass, turn, part of lift
+  https://opengameart.org/content/100-cc0-sfx
+100 CC0 metal and wood SFX, on OpenGameArt           metal, part of step (wood and bridge)
+  https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+202 More Sound Effects, on OpenGameArt               photo
+  https://opengameart.org/content/202-more-sound-effects
+25 CC0 bang / firework SFX, on OpenGameArt           fireworks (the boom)
+  https://opengameart.org/content/25-cc0-bang-firework-sfx
+Fireworks.ogg, on Wikimedia Commons                  fireworks (the crackle)
+  https://commons.wikimedia.org/wiki/File:Fireworks.ogg
+Impact Sounds, by Kenney (kenney.nl)                 step (all of them)
+  https://github.com/Boyquotes/kenney-impact-sounds-for-godot
+Footsteps, by Fantozzi                               step (stone, grass, wood, tile and carpet)
+  https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+BigSoundBank, by Joseph Sardin                       birds, duck, murmur (softened until no words are left)
+  https://bigsoundbank.com/birds-in-the-city-2-s3576.html
+  https://bigsoundbank.com/ducks-s0276.html
+  https://bigsoundbank.com/outside-talks-6-s3096.html
+Versilian Community Sample Library                   wish, marimba (marimba), happy (Tanzanian kalimba)
+  https://github.com/sgossner/VCSL

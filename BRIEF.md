@@ -35,6 +35,15 @@ Runs in a desktop browser with keyboard and mouse.
 - The job ends with a scrapbook photo
 - Characters are people, in a kodomo anime style
 - Money can buy all four kinds of things listed above
+- Sounds are recordings of real things, a little softer than life. Not beeps, and not babyish: she is growing up
+- What you put down sounds like what it is made of: soft, wood, paper, metal or glass. Picking up, turning and deleting each have their own sound, and every button makes a soft tap
+- A wish plays two notes on a marimba. When the client is fully happy, it is a tune on a kalimba
+- Fireworks boom and crackle, without a whistle. You hear every burst, and the ones after the first are quieter
+- Her footsteps are soft shoes, very quiet, and sound like what she walks on: stone, grass, the bridge, wood, tiles or carpet. In the house that is whichever floor you chose. The panda's steps make no sound
+- Outdoors you hear birds, very quietly, and the most of them in the park. Ducks quack now and then near the pond. The fountain makes no sound
+- Lantern Street starts silent. Guests arrive as you decorate, so you hear a murmur that grows, without any words
+- The panda has no voice for now, only its little marimba tunes
+- Later: music
 
 ## Proposed by Claude, still open to change
 
@@ -43,12 +52,16 @@ Runs in a desktop browser with keyboard and mouse.
 - Which furniture, wallpapers and floors there are, and how they look
 - The happiness formula: 17 points per wish, 8 per extra decoration up to 32, done at 100. "Lots of red lanterns" means 4.
 - The camera feel and lighting values in `src/config.ts`
+- What each thing is made of (`material` in `src/data/decorations.ts` and `src/data/furniture.ts`), and that small things sound higher and quieter
+- The marimba tunes for the panda, doors and talking, and the camera click for the photo
+- Fireworks sound quieter the further you walk into town, and with reduced motion you only hear the first burst
+- It is quiet inside your house, and all sound stops while you look at another tab
 
 ## Stack
 
 - Vite, TypeScript (strict), Three.js with `WebGLRenderer`
 - Vue 3 `<script setup>` for the HUD, phone and menus only
-- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, the character maker, the town and the house
+- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, the sounds, the character maker, the town and the house
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
@@ -67,6 +80,7 @@ Three.js is held at r187. r188 removed every ambient occlusion pass for `WebGLRe
 | `art/gemini-sheets/`       | Original art. The source for any 3D model.                                                           | Keep                                 |
 | `art/lighting-target.webp` | The lighting target, from Josh                                                                       | Keep, for reference                  |
 | `art/cutouts/`             | The same art on transparent backgrounds                                                              | Keep, used for tray icons            |
+| `public/sounds/`           | The recordings. `src/data/sounds.ts` says which is which, `public/licenses/sounds.txt` where they are from | Keep                           |
 
 Run the game with `npm install` and `npm run dev`, and the tests with `npm test`.
 

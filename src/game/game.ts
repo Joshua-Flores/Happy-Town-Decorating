@@ -4,11 +4,13 @@ import { FURNITURE, type FurnitureId } from '../data/furniture';
 import type { House } from '../data/house';
 import { FIRST_LOOK, mendLook, surprise, type Frame, type Look, type Part } from '../data/looks';
 import type { PandaPart } from '../data/panda';
+import type { Surface, Touch } from '../data/sounds';
 import type { DecorationId, Level, Town } from '../data/types';
 import type { EffectName } from '../engine/effects';
 import { clamp, M4, type Vec3 } from '../engine/math';
 import { Renderer, type View } from '../engine/renderer';
 import { placeOf, ray, type Item, type ThingId } from './aiming';
+import { around, type Around } from './around';
 import type { Bubble, GameApi, HudState, SelectionSpot, TrayItem } from './api';
 import { Controls } from './controls';
 import { Decorator } from './decorator';
@@ -20,9 +22,10 @@ import { Pet } from './pet';
 import { takePhoto } from './photo';
 import { loadLook, saveLook } from './save';
 import { score, type Score } from './scoring';
-import { Sound } from './sound';
+import { Sound, type From } from './sound';
 import { StreetSite } from './streetSite';
 import { Stroll } from './stroll';
+import { townSurface } from './underfoot';
 import { heightAt } from './walker';
 import { World } from './world';
 
@@ -44,6 +47,12 @@ export class Game implements GameApi {
   readonly stroll: Stroll;
   readonly pet: Pet;
   private readonly sound = new Sound();
+  private readonly townSurface: (at: [number, number]) => Surface;
+  private readonly around: (at: [number, number]) => Around;
+  /** How happy the client is before you have done anything. */
+  private readonly happyAtFirst: number;
+  private quackAt = 0;
+  private steps = 0;
   private readonly stateListeners = new Set<(s: HudState) => void>();
   private readonly bubbleListeners = new Set<(b: Bubble) => void>();
   private readonly spotListeners = new Set<(s: SelectionSpot) => void>();
@@ -66,23 +75,26 @@ export class Game implements GameApi {
     this.world = new World(level, town, this.renderer, look);
     this.maker = new Maker(town);
     this.ground = new StreetGround(level);
+    this.townSurface = townSurface(town, level);
+    this.around = around(town, level);
     this.player = new Player(this.ground);
     this.stroll = new Stroll(town, level, this.world.town, {
       tell: (change) => this.tell(change),
       progress: () => ({ visited: this.visited, done: this.last.happy >= CONFIG.happiness.done }),
       enter: () => this.startJob(),
       goHome: () => this.leaveFor(() => this.enterHome()),
-      chime: (notes) => this.sound.notes(notes, 0.7),
+      chime: (notes) => this.sound.notes(notes),
     });
-    this.pet = new Pet({ tell: (change) => this.tell(change), notes: (n, length) => this.sound.notes(n, length) });
+    this.pet = new Pet({ tell: (change) => this.tell(change), notes: (n) => this.sound.notes(n) });
     this.clientName = client.name;
     this.tray = level.tray.map((id) => ({ id, name: DECORATIONS[id].name, icon: DECORATIONS[id].icon }));
     this.speech = { text: client.lines.hello, until: Infinity };
-    const tell = (change: Partial<HudState>) => this.tell(change), pointing = () => this.pointing(), now = () => this.now;
+    const tell = (change: Partial<HudState>) => this.tell(change), pointing = () => this.pointing(), now = () => this.now, touched = (how: Touch) => this.sound.play(how);
     this.site = new StreetSite(level);
-    this.street = new Decorator(this.site, { tell, pointing, now, view: () => this.player.view, changed: () => void this.rescore(), placed: (kind) => this.placed(kind as DecorationId), lifted: () => this.sound.notes([330], 1.2) });
-    this.home = new Home(house, this.renderer, this.pet, { tell, pointing, now, notes: (n, length) => this.sound.notes(n, length) });
+    this.street = new Decorator(this.site, { tell, pointing, now, view: () => this.player.view, changed: () => void this.rescore(), placed: (kind, item) => this.placed(kind as DecorationId, item as Item<DecorationId> | null), touched });
+    this.home = new Home(house, this.renderer, this.pet, { tell, pointing, now, touched, put: (kind, at) => this.putDown(kind, at) });
     this.last = this.score();
+    this.happyAtFirst = this.last.happy;
     this.state = { place: 'town', near: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
     this.townView = this.stroll.walker.view(0);
     this.controls = new Controls(canvas, {
@@ -193,7 +205,7 @@ export class Game implements GameApi {
   openMaker(): void { this.maker.open(); this.tell({ menuOpen: false, making: 'you' }); }
   closeMaker(): void {
     this.maker.close();
-    if (this.state.making === 'panda') { this.pet.made(); this.sound.notes([523, 659, 784], 0.8); this.tell({ making: null }); this.focus(); return; }
+    if (this.state.making === 'panda') { this.pet.made(); this.sound.notes([523, 659, 784]); this.tell({ making: null }); this.focus(); return; }
     saveLook(this.state.look);
     this.tell({ making: null, menuOpen: true });
   }
@@ -206,14 +218,14 @@ export class Game implements GameApi {
   /** From a party it leaves through the gate, and in town it goes the way your house is. */
   private wayHome(): [number, number] { if (!this.inTown) return [-60, 0]; const door = this.town.places.find((p) => p.leads.to === 'home')!; return door.at; }
   changePanda(): void { this.decor?.rest(); this.pet.pick(false); this.controls.stop(); this.you.stop(); this.stroll.walker.stop(); this.maker.open(); this.maker.frame = 'panda'; this.tell({ making: 'panda' }); }
-  setPanda(part: PandaPart, id: string): void { this.pet.setPart(part, id); this.changedLookAt = this.now; this.sound.notes([660], 0.5); }
+  setPanda(part: PandaPart, id: string): void { this.pet.setPart(part, id); this.changedLookAt = this.now; }
   namePanda(name: string): void { this.pet.setName(name); }
-  surprisePanda(): void { this.pet.surprise(); this.changedLookAt = this.now; this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784], 0.6); }
+  surprisePanda(): void { this.pet.surprise(); this.changedLookAt = this.now; this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784]); }
   pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void { this.maker.pandaPictures(batch, done); }
   /** The first click says hi, and after that it shows what you can do. */
   private clickPanda(): void { if (!this.pet.met) { this.changePanda(); return; } this.stroll.walker.stop(); this.pet.pick(!this.pet.isPicked); }
-  setLook(part: Part, id: string): void { this.wear(mendLook({ ...this.state.look, [part]: id })); this.sound.notes([660], 0.5); }
-  surpriseLook(): void { this.wear(surprise()); this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784], 0.6); }
+  setLook(part: Part, id: string): void { this.wear(mendLook({ ...this.state.look, [part]: id })); }
+  surpriseLook(): void { this.wear(surprise()); this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784]); }
   spinLook(by: number): void { this.maker.spin += by; }
   frameLook(frame: Frame): void { this.maker.frame = frame; }
   pictures(batch: PictureRequest[], done: (key: string, src: string) => void): void { this.maker.pictures(batch, done); }
@@ -222,6 +234,7 @@ export class Game implements GameApi {
   toggleList(): void { this.tell({ listOpen: !this.state.listOpen }); }
 
   toggleSound(): void { this.sound.on = !this.sound.on; this.tell({ soundOn: this.sound.on }); }
+  tap(): void { this.sound.play('tap'); }
 
   setEffect(name: EffectName, on: boolean): void { this.renderer.effects.on[name] = on; this.tell({ effects: { ...this.renderer.effects.on } }); }
 
@@ -235,7 +248,7 @@ export class Game implements GameApi {
     const src = takePhoto(this.level, this.world, this.renderer, this.site.items, this.now, calmQuery.matches, this.pet.isWithYou ? this.pet : null);
     this.controls.stop();
     this.tell({ photo: { src, title: this.level.photo.title, earned: this.level.client.pay } });
-    this.sound.notes([1200, 900], 0.8);
+    this.sound.play('photo');
   }
 
   closePhoto(): void { this.tell({ photo: null }); this.focus(); }
@@ -246,10 +259,61 @@ export class Game implements GameApi {
     return ray(this.view, mouse.x, mouse.y, this.canvas.clientWidth, this.canvas.clientHeight);
   }
 
-  private placed(kind: DecorationId): void {
+  /** Where something is from where you stand, for your ears. */
+  private from(at: Vec3): From {
+    const { pos, yaw } = this.view, dx = at[0] - pos[0], dz = at[2] - pos[2];
+    return { pan: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(1, Math.hypot(dx, dz)), far: Math.hypot(dx, at[1] - pos[1], dz) };
+  }
+  private putDown(kind: ThingId, at: Vec3 | null): void {
+    if (kind in FURNITURE) { const { material, size } = FURNITURE[kind as FurnitureId]; this.sound.play(material, at ? { size: Math.max(...size), from: this.from(at) } : {}); return; }
+    const { material } = DECORATIONS[kind as DecorationId];
+    if (material) this.sound.play(material, { from: at && this.from(at) });
+  }
+
+  /** A firework is heard in the very frame that it bursts. With reduced motion they hang still, so only the first burst is heard. */
+  private hearFireworks(dt: number, calm: boolean): void {
+    const { loop, rise } = CONFIG.fireworks, { first, later, near } = CONFIG.sound.fireworks;
+    for (const i of this.site.items) {
+      if (i.kind !== 'fireworks') continue;
+      const age = this.now - i.born - rise, burst = Math.floor(age / loop);
+      if (burst < 0 || burst === Math.floor((age - dt) / loop) || (calm && burst > 0)) continue;
+      const { pan, far } = this.from(placeOf(this.level, i.spot));
+      this.sound.play('fireworks', { loud: burst ? later : first, from: { pan, far: Math.max(0, far - near) } });
+    }
+  }
+
+  /** A step is heard every `long` meters. `lands` is how far into that the foot comes down, from 0 to 1. */
+  private hearSteps(walked: number, long: number, lands: number, on: () => Surface): void {
+    const steps = Math.floor(walked / long - lands);
+    if (steps === this.steps + 1) this.sound.play(`step-${on()}`, { loud: CONFIG.sound.steps.loud });
+    this.steps = steps; // after going somewhere else this jumps, and nothing is heard
+  }
+  /** Where you see through her eyes, a foot lands when the view is at its lowest. */
+  private hearOwnSteps(on: () => Surface): void { this.hearSteps(this.you.walked, (Math.PI * 2) / CONFIG.bob.stride, 0.75, on); }
+
+  /** Birds, ducks and guests. More guests come the more you decorate, so a street you haven't touched is silent. In your house it is quiet. */
+  private hearAround(at: [number, number] | null): void {
+    const { birds, ducks, murmur } = CONFIG.sound.around, { done } = CONFIG.happiness, guests = clamp((this.last.happy - this.happyAtFirst) / (done - this.happyAtFirst), 0, 1);
+    if (!at) {
+      const party = this.state.place === 'job';
+      this.sound.hum('birds', party ? birds.loud * birds.atParty : 0);
+      this.sound.hum('murmur', party ? murmur.loud * guests : 0);
+      return;
+    }
+    const here = this.around(at), side = ([x, z]: [number, number]) => this.from([x, 0, z]).pan;
+    this.sound.hum('birds', birds.loud * here.birds);
+    this.sound.hum('murmur', murmur.loud * here.murmur * guests, here.murmur ? side(here.street) : 0);
+    if (this.now < this.quackAt) return;
+    const [soon, late] = ducks.wait, first = !this.quackAt, duck = this.town.ducks[Math.floor(Math.random() * this.town.ducks.length)];
+    this.quackAt = this.now + soon + Math.random() * (late - soon);
+    if (here.ducks && !first) this.sound.play(Math.random() < ducks.laugh ? 'duck-laugh' : 'duck', { loud: ducks.loud * here.ducks, from: { pan: side(duck.at), far: 0 } });
+  }
+
+  private placed(kind: DecorationId, item: Item<DecorationId> | null): void {
     const { lines } = this.level.client, before = this.last, s = this.rescore(), full = CONFIG.happiness.done;
-    this.sound.notes(s.happy >= full && before.happy < full ? [523, 659, 784, 1047] : s.granted > before.granted ? [659, 988] : [440]);
-    if (kind === 'fireworks') this.sound.boom();
+    this.putDown(kind, item && placeOf(this.level, item.spot));
+    if (s.happy >= full && before.happy < full) this.sound.play('happy', { after: CONFIG.sound.wishAfter });
+    else if (s.granted > before.granted) this.sound.play('wish', { after: CONFIG.sound.wishAfter });
     this.say(s.happy >= full ? lines.perfect : lines.placed[kind]);
   }
 
@@ -261,6 +325,7 @@ export class Game implements GameApi {
     if (this.inTown) { this.stroll.click(this.view.pos, this.pointing()); return; }
     const what = this.street.click(again), d = this.pointing(), p = this.player.view.pos, { lines } = this.level.client;
     if (what === 'client') {
+      this.tap();
       this.toggleList();
       this.say(this.state.listOpen ? lines.listShown : lines.listHidden);
     } else if (what === 'nothing' && !picked && d[1] < -0.03) {
@@ -298,6 +363,8 @@ export class Game implements GameApi {
     if (this.inTown) { this.townFrame(dt, calm); return; }
     if (this.state.place === 'home') {
       const spot = this.home.frame(dt, controls, this.state.menuOpen || this.state.faded, calm, this.canvas);
+      this.hearOwnSteps(() => this.home.underfoot);
+      this.hearAround(null);
       this.spotListeners.forEach((fn) => fn(spot));
       const hello = this.pet.met || this.state.menuOpen || this.state.faded || this.state.holding ? '' : 'Hi! Click me!', bubble = { text: hello, at: this.renderer.toScreen(this.pet.ends[0]) };
       this.bubbleListeners.forEach((fn) => fn(bubble));
@@ -307,6 +374,8 @@ export class Game implements GameApi {
     const { items } = this.site;
     this.blockTheWay();
     player.step(dt, controls.steps(!!this.street.hold), calm);
+    this.hearOwnSteps(() => level.underfoot);
+    this.hearAround(null);
     this.renderer.aim(player.view);
     this.pet.step(this.state.menuOpen ? 0 : dt, this.playerNow, this.ground, null);
 
@@ -319,6 +388,7 @@ export class Game implements GameApi {
     world.showPerson(level.client.model, mood, [at[0], up, at[2]], Math.atan2(player.view.pos[0] - at[0], player.view.pos[2] - at[2]), level.client.scale);
     world.light(items, dt);
     world.showFireworks([...items.filter((i) => i.kind === 'fireworks').map((i) => ({ ...i, at: placeOf(level, i.spot) })), ...this.preview()], now, calm);
+    this.hearFireworks(dt, calm);
     world.draw();
 
     const text = now < this.speech.until ? this.speech.text : '', bubble = { text, at: this.renderer.toScreen([at[0], 1.92 + up, at[2]]) };
@@ -340,7 +410,10 @@ export class Game implements GameApi {
     const { stroll, world, renderer, controls, level, now } = this, { walker } = stroll, { town } = CONFIG, { client: at } = level.door;
     if (!this.state.menuOpen) stroll.step(dt, stroll.busy ? controls.still : controls.steps(false), calm);
     if (!this.inTown) return; // just went in
+    const { every } = CONFIG.sound.steps;
+    this.hearSteps(walker.walked, (town.step.long / 2) * every, 0.5 / every, () => this.townSurface(walker.at)); // a foot lands when her legs are furthest apart
     this.townView = walker.view(dt);
+    this.hearAround(walker.at);
     renderer.aim(this.townView);
     const friend = this.hovering;
     this.canvas.classList.remove('hold');
@@ -361,6 +434,7 @@ export class Game implements GameApi {
     const { ahead } = town.shadow;
     world.light(this.site.items, dt, { inTown: { at: walker.at, shadows: [feet[0] - Math.sin(walker.yaw) * ahead, feet[2] - Math.cos(walker.yaw) * ahead] } });
     world.showFireworks(this.site.items.filter((i) => i.kind === 'fireworks').map((i) => ({ ...i, at: placeOf(level, i.spot) })), now, calm);
+    this.hearFireworks(dt, calm);
     world.draw();
 
     const text = this.state.menuOpen || this.state.faded ? '' : stroll.line ?? (hears && !this.visited && !stroll.busy ? level.client.talk.waiting : ''), bubble = { text, at: renderer.toScreen([at[0], 1.95 + up, at[2]]) };
@@ -381,6 +455,7 @@ export class Game implements GameApi {
     if (this.state.making === 'panda') this.pet.pose(renderer.scene, town.maker.at, maker.facing, now < this.cheerUntil, CONFIG.panda.size * (1 + up));
     else { this.pet.hide(); world.showPerson('you', now < this.cheerUntil ? 'joy' : 'calm', town.maker.at, maker.facing, [1 - up, 1 + up, 1 - up]); }
     world.light(this.site.items, dt, { inTown: { at: [town.maker.at[0], town.maker.at[2]], shadows: [town.maker.at[0], town.maker.at[2]] } });
+    this.hearAround([town.maker.at[0], town.maker.at[2]]);
     world.showFireworks([], now, calm);
     maker.drawPicture(renderer);
     world.draw();

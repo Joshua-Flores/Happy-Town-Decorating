@@ -4,6 +4,7 @@ import type { SceneryPiece } from '../models/street';
 import type { Who } from '../models/people';
 import type { TownModelId } from '../models/town';
 import type { SignPicture } from '../models/labels';
+import type { Material, Surface } from './sounds';
 
 export type DecorationId = DecorationModelId | 'fireworks';
 /** Where a decoration can go: on a rope, on the ground, or up in the sky. */
@@ -14,6 +15,8 @@ export interface Decoration {
   id: DecorationId;
   name: string;
   zone: Zone;
+  /** Leave it out for something that makes no sound when you let go of it. */
+  material?: Material;
   /** Tray picture. Leave it out to get the drawn fireworks burst. */
   icon?: string;
   /** Ground items: how much room it needs, in meters from its middle. */
@@ -72,6 +75,8 @@ export interface Level {
   clientAt: Vec3;
   clientRoom: number;
   start: { at: [number, number]; yaw: number; pitch: number };
+  /** What it sounds like to walk there. */
+  underfoot: Surface;
   /** Half-sizes of the area, in meters from the middle. */
   walkTo: { x: number; z: number };
   placeTo: { x: number; z: number };
@@ -126,6 +131,8 @@ export interface Town {
   plazas: { at: [number, number]; r: number }[];
   things: { build: TownModelId; at: [number, number]; turn?: number; scale?: number }[];
   pond: { at: [number, number]; half: [number, number] };
+  /** Where the most birds sing. */
+  park: { at: [number, number]; r: number };
   /** It crosses the pond from north to south. */
   bridge: { at: [number, number]; length: number; width: number; rise: number };
   /** Each one swims in a circle: middle, size, seconds for one round, and where it starts, from 0 to 1. */

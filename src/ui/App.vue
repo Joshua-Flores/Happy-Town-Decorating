@@ -13,8 +13,10 @@ import SpeechBubble from './SpeechBubble.vue';
 import TownButtons from './TownButtons.vue';
 import WishList from './WishList.vue';
 import { useGame } from './useGame';
+import { useTaps } from './useTaps';
 
-const { state } = useGame();
+const { game, state } = useGame();
+useTaps(game);
 const look = new URLSearchParams(location.search).has('look');
 </script>
 

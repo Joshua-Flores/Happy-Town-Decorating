@@ -109,6 +109,28 @@ export const CONFIG = {
   happiness: { perWish: 17, perExtra: 8, extraMax: 32, perPartial: 3, partialMax: 3, done: 100, cheerful: 45 },
   speechSeconds: 6,
 
+  // ---------- sound ----------
+  sound: {
+    volume: 1,
+    tap: 0.6, // the button tap is heard the most, so it is quieter than everything else
+    vary: 0.03, // how much higher or lower the same sound can be each time
+    again: 0.09, // seconds before the same sound can start again
+    size: { middle: 1.2, pitch: 0.18, loud: 0.2 }, // things of `middle` meters sound like the recording; smaller ones are higher and quieter
+    far: 0.06, // how quickly it gets quieter with each meter
+    side: 0.6, // how far left and right things can sound, up to 1
+    echo: { loud: 0.22, seconds: 0.45, dull: 0.25, fade: 4 },
+    notes: { apart: 0.11, loud: 0.85 }, // little tunes: seconds between notes
+    steps: { loud: 0.06, every: 2 }, // footsteps. In town her legs go so fast that only every other step is heard; indoors and at a party you hear one each time the view bobs
+    fireworks: { first: 0.6, later: 0.21, near: 40 }, // how loud a firework's first burst is, and the ones after it. Within `near` meters they are at full loudness
+    around: { // what you hear around you outdoors. Each `loud` is how loud it gets at most, and `reach` is how many meters away you stop hearing it
+      birds: { loud: 0.1, least: 0.45, reach: 34, atParty: 0.25 }, // everywhere at least `least` of it, and all of it in the park
+      ducks: { loud: 0.13, reach: 34, wait: [4, 12], laugh: 0.14 }, // a quack every so many seconds, and how often it is the long laugh instead
+      murmur: { loud: 0.1, reach: 30, outside: 0.55 }, // guests at the party: silent at first, and more of them the happier the client is
+      fade: 0.25, // seconds, so nothing starts or stops suddenly
+    },
+    wishAfter: 0.12, // seconds between putting something down and the tune for a wish
+  },
+
   // ---------- motion ----------
   bounce: { seconds: 0.45, size: 0.22 },
   clientHop: { seconds: 0.5, height: 0.2, joySpeed: 5, joyHeight: 0.09 },

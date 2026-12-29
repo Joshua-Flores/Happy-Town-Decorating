@@ -113,6 +113,8 @@ export interface GameApi {
   surprisePanda(): void;
   pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void;
   toggleSound(): void;
+  /** The soft sound of pressing a button. */
+  tap(): void;
   setEffect(name: EffectName, on: boolean): void;
   clearStreet(): void;
   takePhoto(): void;

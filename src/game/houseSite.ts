@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
-import { FURNITURE, HOUSE_HINTS, type FlooringId, type FurnitureId, type WallpaperId } from '../data/furniture';
+import { FURNITURE, HOUSE_HINTS, UNDERFOOT, type FlooringId, type FurnitureId, type WallpaperId } from '../data/furniture';
 import type { FloorPiece, House, Inset, Room } from '../data/house';
+import type { Surface } from '../data/sounds';
 import { clamp, M4, V, type Mat4, type Vec3 } from '../engine/math';
 import type { View } from '../engine/renderer';
 import { facesOf, gapsIn, type Face } from '../models/house';
@@ -86,6 +87,17 @@ export class HouseSite implements Site {
     return [M4.pt(m, [0, low + h, 0]), M4.pt(m, [0, low, 0])];
   }
   roomOf(p: Vec3): Room { return [...this.house.rooms].sort((a, b) => this.outside(a, p) - this.outside(b, p))[0]; }
+  /** What your feet are on: a rug, the stairs or the floor of the room. */
+  underfoot(p: Vec3): Surface {
+    const { stairs } = this.house, rug = this.items.some((i) => {
+      const { zone, material, size: [w, h, d] } = FURNITURE[i.kind];
+      if (zone !== 'floor' || material !== 'soft' || h > 0.1 || !('at' in i.spot) || Math.abs(i.spot.at[1] - p[1]) > 0.3) return false;
+      const [x, , z] = M4.pt(M4.ry(-i.rot), V.sub(p, i.spot.at));
+      return Math.abs(x) < w / 2 && Math.abs(z) < d / 2;
+    });
+    if (rug) return 'carpet';
+    return within(p[0], stairs.x) && within(p[2], stairs.z) ? 'wood' : UNDERFOOT[this.papers[this.roomOf(p).id].floor];
+  }
   private outside(r: Room, p: Vec3): number { return off(p[0], r.x) + off(p[2], r.z) + off(p[1], r.y); }
 
   // ---------- what you point at ----------

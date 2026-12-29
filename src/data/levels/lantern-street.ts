@@ -10,6 +10,7 @@ export const lanternStreet: Level = {
   clientAt: [2.3, 0, -0.9],
   clientRoom: 0.55,
   start: { at: [-0.4, 3.5], yaw: -0.04, pitch: 0.04 },
+  underfoot: 'stone',
   walkTo: { x: 9.5, z: 4.0 },
   placeTo: { x: 9.6, z: 4.2 },
   ropes: ROPES.map((x) => ({ x, end: 4.1, height: 4.02, sag: 0.62, hangTo: 3.7 })),

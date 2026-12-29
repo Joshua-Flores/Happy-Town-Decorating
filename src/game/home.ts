@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { FURNITURE, type FurnitureId } from '../data/furniture';
 import type { House } from '../data/house';
+import type { Surface, Touch } from '../data/sounds';
 import { M4, type Vec3 } from '../engine/math';
 import type { Renderer, View } from '../engine/renderer';
 import { furnitureModel } from '../models';
@@ -30,15 +31,17 @@ export class Home {
     tell(change: Partial<HudState>): void;
     pointing(): Vec3;
     now(): number;
-    notes(notes: number[], length?: number): void;
+    touched(how: Touch): void;
+    /** Something was put down, there. Wallpaper and floors are all around you, so they have no place. */
+    put(kind: FurnitureId, at: Vec3 | null): void;
   }) {
     const site = (this.site = new HouseSite(house, loadHouse())), save = () => saveHouse(site.saved);
     this.player = new Player({ start: house.start, step: (from, to) => site.step(from, to) });
     this.decor = new Decorator(site, {
       tell: on.tell, pointing: on.pointing, now: on.now, view: () => this.player.view,
       changed: () => { if (!this.decor.hold) save(); }, // while you are moving something it is in your hands, and must not be forgotten
-      placed: () => { save(); on.notes([440]); },
-      lifted: () => on.notes([330], 1.2),
+      placed: (kind, item) => { save(); on.put(kind as FurnitureId, item && site.ends(item as Parameters<HouseSite['ends']>[0])[1]); },
+      touched: on.touched,
     });
   }
 
@@ -92,6 +95,8 @@ export class Home {
   }
 
   get view(): View { return this.player.view; }
+  /** What you are standing on. */
+  get underfoot(): Surface { return this.site.underfoot(this.her.at); }
 
   // ---------- pictures for the tray ----------
   /** They arrive one per frame, so the game never stutters. A new batch replaces whatever is still waiting. */

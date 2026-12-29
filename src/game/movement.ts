@@ -37,7 +37,8 @@ export class Player {
   private route: [number, number][] = [];
   private feet = 0;
   private velocity: [number, number] = [0, 0];
-  private stride = 0;
+  /** Meters walked. It drives the bobbing, and the sound of your steps. */
+  walked = 0;
 
   constructor(private readonly ground: Ground) {
     this.view = { pos: [0, 0, 0], yaw: 0, pitch: 0, fov: CONFIG.fov };
@@ -82,7 +83,7 @@ export class Player {
     this.feet = y;
     const moved = Math.hypot(x - v.pos[0], z - v.pos[2]), pace = Math.hypot(...this.velocity);
     if (this.route.length && moved < 0.002 && pace > 1) this.stop(); // stuck, so stop trying
-    this.stride += moved;
-    v.pos = [x, y + CONFIG.eye + (calm ? 0 : Math.sin(this.stride * CONFIG.bob.stride) * CONFIG.bob.height * Math.min(1, pace / 2)), z];
+    this.walked += moved;
+    v.pos = [x, y + CONFIG.eye + (calm ? 0 : Math.sin(this.walked * CONFIG.bob.stride) * CONFIG.bob.height * Math.min(1, pace / 2)), z];
   }
 }

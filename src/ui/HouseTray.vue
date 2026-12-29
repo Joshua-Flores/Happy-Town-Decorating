@@ -32,7 +32,7 @@ function wheel(e: WheelEvent) { if (row.value) row.value.scrollLeft += e.deltaY 
   <div id="housetray">
     <nav><button v-for="(t, n) in HOUSE_TABS" :key="t.name" :aria-pressed="tab === n" @click="open(n); game.focus()">{{ t.name }}</button></nav>
     <div ref="row" class="row" role="group" :aria-label="HOUSE_TABS[tab].name" @wheel.prevent="wheel" @pointerleave="label = null">
-      <button v-for="id in HOUSE_TABS[tab].things" :key="id" :aria-label="FURNITURE[id].name" :aria-pressed="state.holding === id" @pointerenter="point($event, id)" @focus="point($event, id)" @blur="label = null" @pointerdown="press($event, id)" @click="click($event, id)">
+      <button v-for="id in HOUSE_TABS[tab].things" :key="id" data-sound="own" :aria-label="FURNITURE[id].name" :aria-pressed="state.holding === id" @pointerenter="point($event, id)" @focus="point($event, id)" @blur="label = null" @pointerdown="press($event, id)" @click="click($event, id)">
         <img v-if="pictures[id]" :src="pictures[id]" alt="" draggable="false">
       </button>
     </div>
