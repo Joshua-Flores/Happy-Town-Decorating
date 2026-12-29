@@ -12,6 +12,8 @@ export interface ControlEvents {
   remove(): void;
   /** A number key, counted from 0. */
   number(n: number): void;
+  /** E, Enter or the space bar. */
+  act(): void;
   trayDrop(): void;
   isHolding(): boolean;
   isPaused(): boolean;
@@ -70,6 +72,7 @@ export class Controls {
       } else if (k === 'r') on.spin(CONFIG.spinKey);
       else if (k === 'escape') on.cancel();
       else if (k === 'delete' || k === 'backspace') on.remove();
+      else if (/^(e|enter| )$/.test(k) && e.target instanceof Element && !e.target.closest('button')) { e.preventDefault(); on.act(); } // on a button, these press the button
       else if (/^[1-9]$/.test(k)) on.number(Number(k) - 1);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -80,6 +83,9 @@ export class Controls {
   /** Lets go of every key, for when a menu opens while you are walking. */
   stop(): void { this.keys.clear(); this.release(); }
   focus(): void { this.canvas.focus({ preventScroll: true }); }
+
+  /** Not going anywhere. */
+  readonly still: Steps = { forward: 0, side: 0, turn: 0, run: false, edge: 0 };
 
   steps(holding: boolean): Steps {
     const on = (...k: string[]) => (k.some((n) => this.keys.has(n)) ? 1 : 0), { mouse } = this;

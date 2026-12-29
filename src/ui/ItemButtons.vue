@@ -6,13 +6,13 @@ const { game, state } = useGame();
 const bar = useTemplateRef('bar');
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-// Follows the thing on the street every frame, so it is written straight to the element. Above it if there is room, otherwise below.
+// Follows the thing you clicked every frame, so it is written straight to the element. Above it if there is room, otherwise below.
 onMounted(() => onScopeDispose(game.onSelectionSpot((spot) => {
   const el = bar.value;
   if (!el) return;
   el.style.visibility = spot ? 'visible' : 'hidden';
   if (!spot) return;
-  const w = el.offsetWidth, h = el.offsetHeight, above = spot.top[1] - h - 12, y = clamp(above >= 12 ? above : spot.bottom[1] + 12, 12, innerHeight - h - 90);
+  const w = el.offsetWidth, h = el.offsetHeight, above = spot.top[1] - h - 12, y = clamp(above >= 12 ? above : spot.bottom[1] + 12, 12, innerHeight - h - (state.value.place === 'home' ? 124 : 90));
   const list = document.querySelector('#list')?.getBoundingClientRect(), right = list && y < list.bottom + 8 ? list.left - 12 : innerWidth - 12;
   el.style.transform = `translate(${clamp(spot.top[0] - w / 2, 12, right - w)}px,${y}px)`;
 })));

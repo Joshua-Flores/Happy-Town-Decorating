@@ -13,7 +13,10 @@ watch(() => state.value.photo, (p) => { if (p) void nextTick(() => again.value?.
       <img id="shot" :src="state.photo.src" :alt="`You and ${game.clientName} waving on the street you decorated`">
       <figcaption>
         <div><h2>{{ state.photo.title }}</h2>You earned ${{ state.photo.earned }}</div>
-        <button ref="again" @click="game.closePhoto()">Keep decorating</button>
+        <div class="next">
+          <button class="quiet" @click="game.leave()">Back to town</button>
+          <button ref="again" @click="game.closePhoto()">Keep decorating</button>
+        </div>
       </figcaption>
     </figure>
   </div>

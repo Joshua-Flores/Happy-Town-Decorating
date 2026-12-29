@@ -88,6 +88,8 @@ export interface ModelOptions {
   /** How much the texture lights itself. */
   mapGlow?: number;
   castShadow?: boolean;
+  /** For flat things lying on each other: a higher number loses to a lower one, so they don't flicker far away. */
+  under?: number;
 }
 
 /** One uploaded model. Make as many `Prop`s from it as you like. */
@@ -98,7 +100,7 @@ export interface Model {
   castShadow: boolean;
 }
 
-export function makeModel(mesh: MeshBuilder, { line = CONFIG.outline.item, map, mapGlow = 0, castShadow = true }: ModelOptions = {}): Model {
+export function makeModel(mesh: MeshBuilder, { line = CONFIG.outline.item, map, mapGlow = 0, castShadow = true, under = 0 }: ModelOptions = {}): Model {
   const S = MeshBuilder.STRIDE, src = mesh.data, tri = S * 3;
   // Triangles that glow by the same amount share a material, so sort them into runs.
   const runs = new Map<number, number[]>();
@@ -116,6 +118,7 @@ export function makeModel(mesh: MeshBuilder, { line = CONFIG.outline.item, map, 
       at += tri;
     }
     const n = starts.length * 3, m = new MeshToonMaterial({ vertexColors: true, gradientMap: ramp, side: DoubleSide, map: map ?? null });
+    if (under) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = under; }
     if (glow > 0) glowFromWithin(m, glow);
     if (map && mapGlow) { m.emissive.setScalar(mapGlow); m.emissiveMap = map; }
     geometry.addGroup(first / S, n, materials.length);
@@ -127,6 +130,9 @@ export function makeModel(mesh: MeshBuilder, { line = CONFIG.outline.item, map, 
   geometry.computeBoundingSphere();
   return { geometry, materials, line, castShadow };
 }
+
+/** Frees a model that won't be used again. */
+export function disposeModel(m: Model): void { m.geometry.dispose(); m.materials.forEach((x) => x.dispose()); }
 
 const outlines = new Map<string, ShaderMaterial>();
 const outlineFor = (thickness: number, opacity = 1, color: string = CONFIG.outline.color): ShaderMaterial => {
@@ -160,6 +166,9 @@ export class Prop extends Group {
     }
     this.matrixAutoUpdate = false;
   }
+
+  /** Covers it with another picture. Only for models that were made with one, and that no other prop shares. */
+  cover(map: Texture): void { for (const m of this.model.materials) m.map = map; }
 
   /** Places the prop with one of the matrices from math.ts. */
   setMatrix(m: readonly number[]): void {

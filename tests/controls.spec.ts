@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { goIn } from './visit';
 
 const STALL = [345, 460] as const, GROUND = [640, 560] as const; // where the ramen stand and some empty street are when the game starts
 const task = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
@@ -6,7 +7,7 @@ const chosen = (page: Page) => page.locator('#tray [aria-pressed=true]');
 const itemButton = (page: Page, name: string) => page.locator('#item').getByRole('button', { name });
 const ramenIsThere = (page: Page, there: boolean) => expect(task(page, 'Hot ramen for everyone')).toHaveClass(there ? 'on' : '');
 async function start(page: Page) {
-  await page.goto('/');
+  await goIn(page);
   await page.getByRole('button', { name: 'Start decorating' }).click();
 }
 
@@ -84,15 +85,15 @@ test('fireworks can be deleted, but not turned', async ({ page }) => {
 
 test('the list and the menu', async ({ page }) => {
   await start(page);
-  const title = page.getByRole('button', { name: "Auntie Mei's list" }), wish = page.getByText('Somewhere to sit');
+  const title = page.getByRole('button', { name: "Aunt Mei's list" }), wish = page.getByText('Somewhere to sit');
   await title.click();
   await expect(wish).toBeHidden();
-  await page.mouse.click(952, 440); // Auntie Mei
+  await page.mouse.click(952, 440); // Aunt Mei
   await expect(wish).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.keyboard.press('1'); // the game ignores keys while the menu is open
   await expect(chosen(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear the street' }).click();
-  await expect(page.getByText('How to play')).toBeHidden();
+  await expect(page.getByText('How to decorate')).toBeHidden();
   await expect(task(page, 'Lots of red lanterns')).toContainText('0 of 4');
 });

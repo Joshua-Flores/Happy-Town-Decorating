@@ -1,0 +1,122 @@
+import type { FloorPiece, House, Inset, Room } from '../data/house';
+import { M4 } from '../engine/math';
+import type { MeshBuilder } from '../engine/meshBuilder';
+import { build, C, PI, rgb, shade } from './palette';
+
+// The inside of the house: walls, floors, stairs, doors and windows. Everything you can move is in furniture.ts.
+const TRIM = rgb('#FFF6EA'), CEILING = rgb('#FFF4E4'), STEP = rgb('#E3B47C'), RISER = rgb('#FFF6EA'), RUNNER = rgb('#F08FA6'), DOOR = rgb('#2E9C7A');
+const DEEP = 0.09;
+
+/** One side of a room, seen from inside. It runs from `from` to `to` along the other axis. */
+export interface Face { room: Room; axis: 0 | 2; at: number; /** Which way is into the room. */ into: 1 | -1; turn: number; from: number; to: number }
+export const facesOf = (r: Room): Face[] => [
+  { room: r, axis: 0, at: r.x[0], into: 1, turn: PI / 2, from: r.z[0], to: r.z[1] }, { room: r, axis: 0, at: r.x[1], into: -1, turn: -PI / 2, from: r.z[0], to: r.z[1] },
+  { room: r, axis: 2, at: r.z[0], into: 1, turn: 0, from: r.x[0], to: r.x[1] }, { room: r, axis: 2, at: r.z[1], into: -1, turn: PI, from: r.x[0], to: r.x[1] },
+];
+/** The gaps in one side of a room: where they start and stop, and how high they are. */
+export const gapsIn = (h: House, f: Face) => h.doorways.filter((d) => { const across = f.axis === 0 ? d.x : d.z; return across.some((v) => Math.abs(v - f.at) < 0.01) && d.y[0] >= f.room.y[0] && d.y[1] <= f.room.y[1]; }).map((d) => ({ span: f.axis === 0 ? d.z : d.x, y: d.y }));
+
+const point = (f: Face, u: number, y: number, out = 0) => (f.axis === 0 ? [f.at + f.into * out, y, u] : [u, y, f.at + f.into * out]);
+
+/** Walls of one room. Texture positions are in meters, so any wallpaper fits. */
+export const roomWalls = (h: House, r: Room): MeshBuilder => build((g) => {
+  for (const f of facesOf(r)) {
+    const quad = (a: number, b: number, y0: number, y1: number) => { if (b - a > 0.001 && y1 - y0 > 0.001) g.add([point(f, a, y0), point(f, b, y0), point(f, b, y1), point(f, a, y1)], [[0, 1, 2], [0, 2, 3]], C.white, true, [[a, -y0], [b, -y0], [b, -y1], [a, -y1]]); };
+    let from = f.from;
+    for (const { span, y } of gapsIn(h, f).sort((a, b) => a.span[0] - b.span[0])) {
+      // Two gaps over each other, as in the hall, would each need their own strip; here they are never at the same place.
+      quad(from, span[0], r.y[0], r.y[1]); quad(span[0], span[1], r.y[0], y[0]); quad(span[0], span[1], y[1], r.y[1]);
+      from = span[1];
+    }
+    quad(from, f.to, r.y[0], r.y[1]);
+  }
+});
+const flat = (g: MeshBuilder, { x, z }: Pick<FloorPiece, 'x' | 'z'>, y: number, color: readonly number[] = C.white) => g.add([[x[0], y, z[0]], [x[1], y, z[0]], [x[1], y, z[1]], [x[0], y, z[1]]], [[0, 2, 1], [0, 3, 2]], color, true, [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]);
+export const roomFloors = (h: House, r: Room): MeshBuilder => build((g) => {
+  r.floors.forEach((p) => flat(g, p, p.y));
+  if (r.id === 'hall') for (const d of h.doorways) flat(g, d, d.y[0]); // the doorways carry on the hall's floor
+});
+
+export const ceilings = (h: House): MeshBuilder => build((g) => h.rooms.forEach((r) => flat(g, r, r.y[1], CEILING)));
+
+export const woodwork = (h: House): MeshBuilder => build((g) => {
+  // Boards along the bottom of the walls, and a thin one along the top.
+  for (const r of h.rooms) for (const f of facesOf(r)) for (const { y, x, z } of r.floors) {
+    const along = f.axis === 0 ? z : x, across = f.axis === 0 ? x : z;
+    if (!across.some((v) => Math.abs(v - f.at) < 0.01)) continue;
+    let from = along[0];
+    const board = (a: number, b: number, low: number, high: number, deep: number) => { if (b - a < 0.01) return; const [px, , pz] = point(f, (a + b) / 2, 0, deep / 2); g.box(px, low, pz, f.axis === 0 ? deep : b - a, high, f.axis === 0 ? b - a : deep, TRIM); };
+    for (const gap of gapsIn(h, f).filter((k) => k.y[0] === y).sort((a, b) => a.span[0] - b.span[0])) { board(from, gap.span[0] - DEEP, y, 0.13, 0.025); from = gap.span[1] + DEEP; }
+    board(from, along[1], y, 0.13, 0.025);
+    board(along[0], along[1], r.y[1] - 0.07, 0.07, 0.035);
+  }
+  // Frames around the doorways.
+  for (const { x, z, y } of h.doorways) {
+    const mx = (x[0] + x[1]) / 2, wide = x[1] - x[0] + 0.07, high = y[1] - y[0];
+    for (const [edge, s] of [[z[0], -1], [z[1], 1]]) g.box(mx, y[0], edge + (s * DEEP) / 2, wide, high + DEEP, DEEP + 0.004, TRIM);
+    g.box(mx, y[1], (z[0] + z[1]) / 2, wide, DEEP, z[1] - z[0], TRIM);
+  }
+});
+
+export const staircase = (h: House): MeshBuilder => build((g) => {
+  const { x, z, y, steps } = h.stairs, run = (z[1] - z[0]) / steps, rise = (y[1] - y[0]) / steps, mx = (x[0] + x[1]) / 2, wide = x[1] - x[0];
+  for (let i = 0; i < steps; i++) {
+    const front = z[1] - i * run, top = y[0] + (i + 1) * rise, last = i === steps - 1;
+    g.box(mx, top - rise, front - run / 2, wide, rise - 0.035, run, RISER);
+    if (!last) g.box(mx, top - 0.035, front - run / 2 + 0.012, wide, 0.035, run + 0.024, STEP);
+    else g.box(mx, top - 0.036, front - run / 2 + 0.012, wide, 0.035, run + 0.024, STEP);
+    g.box(mx, top - rise, front + 0.004, 0.95, rise - 0.036, 0.02, shade(RUNNER, 0.9));
+    if (!last) g.box(mx, top - 0.01, front - run / 2 + 0.014, 0.95, 0.018, run + 0.03, RUNNER);
+  }
+  for (const s of [-1, 1]) {
+    const px = mx + s * (wide / 2 - 0.07);
+    g.tube((t) => [px, y[0] + 0.88 + t * (y[1] - y[0]), z[1] - t * (z[1] - z[0])], 0.028, STEP, 10, 8);
+    for (const t of [0.04, 0.35, 0.65, 0.96]) g.box(px + s * 0.035, y[0] + 0.84 + t * (y[1] - y[0]), z[1] - t * (z[1] - z[0]), 0.07, 0.03, 0.03, C.gold);
+  }
+});
+
+const inset = (g: MeshBuilder, { at, turn }: Inset, fn: (g: MeshBuilder) => void) => g.with(M4.of(M4.move(...at), M4.ry(turn)), fn);
+
+export const windowFrames = (h: House): MeshBuilder => build((g) => {
+  for (const w of h.windows) inset(g, w, (q) => {
+    const { wide, high } = w, t = 0.075;
+    for (const s of [-1, 1]) q.box((s * (wide + t)) / 2, -t, 0.025, t, high + t * 2, 0.07, TRIM);
+    q.box(0, high, 0.025, wide, t, 0.07, TRIM);
+    q.box(0, -t, 0.06, wide + t * 3.4, t, 0.14, TRIM);
+    q.box(0, 0, 0.02, 0.045, high, 0.04, TRIM); q.box(0, high * 0.6, 0.02, wide, 0.045, 0.04, TRIM);
+  });
+  inset(g, h.exit, (q) => {
+    const { wide, high } = h.exit, t = 0.09;
+    for (const s of [-1, 1]) q.box((s * (wide + t)) / 2, 0, 0.03, t, high + t, 0.08, TRIM);
+    q.box(0, high, 0.03, wide, t, 0.08, TRIM); q.box(0, 0, 0.012, wide, high, 0.03, DOOR);
+    for (const y of [0.18, 0.82, 1.46]) q.box(0, y, 0.025, wide - 0.3, 0.48, 0.025, shade(DOOR, 1.16));
+    q.ball(wide / 2 - 0.12, 0.98, 0.075, 0.042, 0.042, 0.042, C.gold, 14, 10); q.ball(0, 1.68, 0.045, 0.03, 0.03, 0.015, C.gold, 10, 7);
+  });
+  // A doormat.
+  const [x, y, z] = h.exit.at;
+  g.box(x, y, z - 0.5, 1.0, 0.02, 0.55, rgb('#C98F5A')); g.box(x, y + 0.002, z - 0.5, 0.86, 0.021, 0.41, rgb('#F0D0A4'));
+});
+/** What you see through the windows, one picture each. */
+export const windowViews = (h: House): MeshBuilder => build((g) => h.windows.forEach((w, i) => inset(g, w, (q) => {
+  const { wide, high } = w, x = wide / 2, across = wide / 4, u = (i * 0.37) % 1, v = high / 2;
+  q.add([[-x, 0, 0.008], [x, 0, 0.008], [x, high, 0.008], [-x, high, 0.008]], [[0, 1, 2], [0, 2, 3]], C.white, true, [[u, 0.98], [u + across, 0.98], [u + across, Math.max(0, 0.98 - v)], [u, Math.max(0, 0.98 - v)]]);
+})));
+
+/** Trees and hills in the evening sun. It repeats sideways. */
+export function paintView(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas'), W = (canvas.width = 1024), H = (canvas.height = 512), x = canvas.getContext('2d')!;
+  const sky = x.createLinearGradient(0, 0, 0, H);
+  for (const [t, c] of [[0, '#A9B4EC'], [0.4, '#F6C3C4'], [0.75, '#FFDCA4'], [1, '#FFE6B8']] as const) sky.addColorStop(t, c);
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  const again = (fn: (dx: number) => void) => { for (const dx of [-W, 0, W]) fn(dx); };
+  const ball = (c: string, a: number, b: number, rx: number, ry = rx) => again((dx) => { x.fillStyle = c; x.beginPath(); x.ellipse(a + dx, b, rx, ry, 0, 0, 7); x.fill(); });
+  for (const [a, b, s] of [[170, 110, 1], [560, 70, 0.8], [860, 150, 1.2]]) for (const [dx, dy, r] of [[-38, 8, 24], [0, -8, 36], [40, 6, 26]]) ball('rgba(255,250,240,.85)', a + dx * s, b + dy * s, r * s, r * s * 0.72);
+  for (const [a, r] of [[120, 260], [480, 300], [860, 270]]) ball('#A9C98C', a, 470, r, 130);
+  for (const [a, b, r, c] of [[70, 340, 62, '#5FA269'], [240, 370, 46, '#77B56E'], [400, 330, 70, '#4F955F'], [610, 366, 50, '#77B56E'], [760, 336, 66, '#5FA269'], [940, 372, 44, '#4F955F']] as const) {
+    again((dx) => { x.fillStyle = '#8C5936'; x.fillRect(a + dx - 7, b, 14, 100); });
+    ball(c, a, b, r); ball('rgba(255,240,170,.28)', a - r * 0.28, b - r * 0.3, r * 0.55);
+  }
+  x.fillStyle = '#86B863'; x.fillRect(0, 430, W, H);
+  for (let i = 0; i < 40; i++) ball(['#F59DB6', '#FFD45C', '#FFFFFF'][i % 3], (i * 167) % W, 448 + ((i * 53) % 50), 5);
+  return canvas;
+}

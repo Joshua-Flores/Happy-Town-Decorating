@@ -1,10 +1,14 @@
 import { CONFIG } from '../config';
 import { DECORATIONS } from '../data/decorations';
+import type { FurnitureId } from '../data/furniture';
 import type { DecorationId, Level, Rope, Spot } from '../data/types';
 import { clamp, M4, V, type Vec3 } from '../engine/math';
 import type { View } from '../engine/renderer';
 
-export interface Item { id: number; kind: DecorationId; spot: Spot; rot: number; born: number }
+/** Anything you can place, on the street or in your house. */
+export type ThingId = DecorationId | FurnitureId;
+/** `on` is the thing it stands on; then the spot is measured from the middle of that thing, and turns with it. */
+export interface Item<K extends ThingId = ThingId> { id: number; kind: K; spot: Spot | { on: number; at: Vec3 }; rot: number; born: number }
 
 export const ropePoint = (r: Rope, z: number): Vec3 => [r.x, r.height - r.sag * (1 - (z / r.end) ** 2), z];
 export const placeOf = (level: Level, spot: Spot): Vec3 => ('rope' in spot ? ropePoint(level.ropes[spot.rope], spot.z) : spot.at);
@@ -41,9 +45,9 @@ export function aim(level: Level, kind: DecorationId, p: Vec3, d: Vec3): Spot {
 }
 
 /** What you are pointing at. */
-export function hit(level: Level, items: Item[], p: Vec3, d: Vec3): Item | 'client' | null {
-  let best: { t: number; who: Item | 'client' } | null = null;
-  const test = (c: Vec3, r: number, who: Item | 'client') => {
+export function hit(level: Level, items: Item<DecorationId>[], p: Vec3, d: Vec3): Item<DecorationId> | 'client' | null {
+  let best: { t: number; who: Item<DecorationId> | 'client' } | null = null;
+  const test = (c: Vec3, r: number, who: Item<DecorationId> | 'client') => {
     const q = V.sub(c, p), t = V.dot(q, d), miss = Math.sqrt(Math.max(0, V.dot(q, q) - t * t));
     if (t > 0.2 && miss < r && (!best || t < best.t)) best = { t, who };
   };
@@ -52,5 +56,5 @@ export function hit(level: Level, items: Item[], p: Vec3, d: Vec3): Item | 'clie
     for (const h of DECORATIONS[i.kind].hit) test(M4.pt(m, h), h[3], i);
   }
   test([level.clientAt[0], 0.8, level.clientAt[2]], 0.55, 'client');
-  return (best as { who: Item | 'client' } | null)?.who ?? null;
+  return (best as { who: Item<DecorationId> | 'client' } | null)?.who ?? null;
 }

@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { goIn } from './visit';
 
 test('plays a whole job: decorate, reach 100, take the photo', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
-  await page.goto('/');
+  await goIn(page);
 
   const says = page.getByRole('status');
   const wish = (text: string) => page.getByRole('listitem').filter({ hasText: text });
@@ -28,12 +29,12 @@ test('plays a whole job: decorate, reach 100, take the photo', async ({ page }) 
   await place('Goat lantern', 420, 190, '2027 is the Year of the Goat. Hello, goat!');
   await expect(wish('Add your own ideas')).toContainText('3 of 4');
   // Fold the list away: finishing the job opens it again, because the photo button is on it.
-  await page.getByRole('button', { name: "Auntie Mei's list" }).click();
+  await page.getByRole('button', { name: "Aunt Mei's list" }).click();
   await expect(page.getByRole('button', { name: 'Take the photo' })).toBeHidden();
   await place('Firecrackers', 900, 190, 'It is perfect! Quick, take a photo!');
 
   await page.getByRole('button', { name: 'Take the photo' }).click();
-  const photo = page.getByAltText('You and Auntie Mei waving on the street you decorated');
+  const photo = page.getByAltText('You and Aunt Mei waving on the street you decorated');
   await expect(photo).toBeVisible();
   await expect(page.getByText('You earned $120')).toBeVisible();
   // The photo has a real picture in it, not a blank frame.
@@ -49,5 +50,12 @@ test('plays a whole job: decorate, reach 100, take the photo', async ({ page }) 
 
   await page.getByRole('button', { name: 'Keep decorating' }).click();
   await expect(photo).toBeHidden();
+
+  // Back in town, she knows the job is done, and nothing you made is lost.
+  await page.getByRole('button', { name: 'Back to town' }).click();
+  await page.getByRole('button', { name: 'Talk to Aunt Mei' }).click();
+  await expect(says).toHaveText('Everyone loves the party! Do you want to change anything?');
+  await page.getByRole('button', { name: 'Yes, let’s go in!' }).click();
+  await expect(wish('Lots of red lanterns')).toHaveClass('on');
   expect(problems).toEqual([]);
 });

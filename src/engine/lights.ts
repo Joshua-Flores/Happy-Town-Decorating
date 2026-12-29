@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, HemisphereLight, PointLight, Scene, type Vector3 } from 'three';
+import { Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'three';
 import { CONFIG } from '../config';
 import { V, type Vec3 } from './math';
 import { srgb } from './toon';
@@ -10,18 +10,21 @@ export interface Lamp { id: string; at: Vec3; reach: number; color: Vec3 }
 export class Lights {
   private readonly pool: PointLight[];
   private readonly held: (string | null)[];
+  private readonly sun: DirectionalLight;
+  private readonly area: { at: Vec3; half: number; tall: number };
+  private readonly from: Vec3;
   private readonly flash = new HemisphereLight(0xffffff, 0x555555, 0);
 
-  constructor(scene: Scene, area: { x: number; z: number; height: number }) {
-    const { sun, fill, pool } = CONFIG.light, from = V.norm(sun.from);
+  /** `area` is what the shadows have to cover. */
+  constructor(scene: Scene, area: { at: Vec3; half: number; tall: number }, { sun, fill }: { sun: { from: Vec3; color: string; strength: number; softness: number; mapSize: number }; fill: { sky: string; ground: string; strength: number } } = CONFIG.light) {
+    const { pool } = CONFIG.light;
     const light = new DirectionalLight(sun.color, sun.strength);
-    light.position.set(from[0] * 40, from[1] * 40, from[2] * 40);
     light.castShadow = true;
-    // Fit the shadow camera around the whole street, so shadows never shift as you walk.
-    const cam = light.shadow.camera, half = Math.hypot(area.x, area.z);
-    cam.left = -half; cam.right = half; cam.top = Math.min(half, area.height + area.z + 4); cam.bottom = -cam.top;
-    cam.near = 1; cam.far = 80;
+    this.sun = light;
+    this.area = area;
+    this.from = V.norm(sun.from);
     light.shadow.mapSize.set(sun.mapSize, sun.mapSize);
+    this.shadowsAround(null);
     light.shadow.radius = sun.softness;
     // Awnings are single sheets whose normals may point either way, so only the plain bias is safe.
     light.shadow.normalBias = 0;
@@ -32,10 +35,28 @@ export class Lights {
     scene.add(...this.pool);
   }
 
+  /** Where shadows are worked out: around a spot in town, or over the whole area when there is none. */
+  shadowsAround(spot: readonly [number, number] | null): void {
+    const { sun, area, from: dir } = this, cam = sun.shadow.camera, mapSize = sun.shadow.mapSize.x;
+    const half = spot ? CONFIG.town.shadow.half : area.half, tall = spot ? CONFIG.town.shadow.half * 0.72 : area.tall;
+    let at: Vec3 = spot ? [spot[0], 0, spot[1]] : area.at;
+    if (spot) {
+      // Move in whole shadow pixels, so edges don't shimmer while you walk.
+      const right = V.norm(V.cross([0, 1, 0], dir)), up = V.cross(dir, right), snap = (v: number, size: number) => Math.round(v / size) * size;
+      const a = snap(V.dot(at, right), (half * 2) / mapSize), b = snap(V.dot(at, up), (tall * 2) / mapSize);
+      at = V.add(V.add(V.mul(right, a), V.mul(up, b)), V.mul(dir, V.dot(at, dir)));
+    }
+    sun.target.position.set(...at);
+    sun.position.set(at[0] + dir[0] * 40, at[1] + dir[1] * 40, at[2] + dir[2] * 40);
+    if (cam.right === half && cam.top === tall) return;
+    cam.left = -half; cam.right = half; cam.top = tall; cam.bottom = -tall; cam.near = 1; cam.far = 80;
+    cam.updateProjectionMatrix();
+  }
+
   /** Hands the pool to the nearest lamps. Lights fade as they change hands, so they don't pop while you walk. */
-  update(lamps: Lamp[], eye: Vector3, dt: number, instant = false): void {
+  update(lamps: Lamp[], eye: Vec3, dt: number, instant = false): void {
     const { strength, fade } = CONFIG.light.pool, ease = instant ? 1 : 1 - Math.exp(-dt * fade);
-    const near = new Map(lamps.map((l) => ({ l, d: Math.hypot(l.at[0] - eye.x, l.at[1] - eye.y, l.at[2] - eye.z) }))
+    const near = new Map(lamps.map((l) => ({ l, d: Math.hypot(l.at[0] - eye[0], l.at[1] - eye[1], l.at[2] - eye[2]) }))
       .sort((a, b) => a.d - b.d).slice(0, this.pool.length).map(({ l }) => [l.id, l]));
     const waiting = [...near.values()].filter((l) => !this.held.includes(l.id));
     this.pool.forEach((light, i) => {

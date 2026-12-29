@@ -1,8 +1,8 @@
 import type { Client } from '../types';
 
-export const auntieMei: Client = {
-  id: 'auntie-mei',
-  name: 'Auntie Mei',
+export const auntMei: Client = {
+  id: 'aunt-mei',
+  name: 'Aunt Mei',
   model: 'mei',
   scale: 1.12,
   pay: 120,
@@ -13,6 +13,13 @@ export const auntieMei: Client = {
     { text: 'Fireworks!', kind: 'fireworks', count: 1 },
   ],
   extras: 'Add your own ideas',
+  talk: {
+    waiting: 'Oh dear, oh dear. The party is tonight!',
+    hello: 'Hello, dear! My party is tonight, and the street looks so empty.',
+    yes: 'Oh, yes please! Come in, come in!',
+    again: 'You came back! Do you want to decorate some more?',
+    done: 'Everyone loves the party! Do you want to change anything?',
+  },
   lines: {
     hello: 'I made you a list. Can you make it feel like a party?',
     perfect: 'It is perfect! Quick, take a photo!',

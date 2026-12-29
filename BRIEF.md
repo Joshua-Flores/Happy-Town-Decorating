@@ -12,10 +12,25 @@ Runs in a desktop browser with keyboard and mouse.
 
 ## Decided by Antonella and Josh
 
-- Full 3D models, seen in first person
+- Full 3D models. Decorating is in first person; in town the camera follows behind your character, so you can see her
+- You make your own character, in the same art style as everyone else: skin, hair, eyes, clothes, glasses, earrings and face paint. Lots is free, and special things are bought later in the shop
+- You walk between places: your house, the parties, the shop. The town is a medium neighborhood, up to a minute between places, with a park and other houses on the way
+- Your house has every room open from the start: living room, bedroom, kitchen and bathroom. You can put a lot in it (cute and cozy things, fun and games, pet and kitchen things) and change the walls and floors
+- Your house is a nice modern house from the outside
+- Inside it has two floors with real stairs: living room and kitchen downstairs, bedroom and bathroom upstairs. On the first visit each room has two basic things in it, and she can move or delete them
+- Decorating your house works exactly like decorating a party: through her eyes, with the same choosing, placing, moving, turning and deleting
+- Wallpaper and floors are chosen from the tray like decorations. A click changes that whole room
+- Stuffed animals matter most, so they have their own tab
+- The park has a pond with a bridge, and a fountain with flowers
+- To start a job, you walk up to the person there and ask if they want help decorating. If they say yes, you walk in and start
+- Wooden signposts show the way. There is no map on the screen
+- A pet follows you around town
+- Later, you can walk inside all the shops, not only the one that sells things. So every shop door in the town should be able to lead somewhere
+- Later, a zoo with animals, and people who visit it
 - Point and click, with one rule: dragging looks around, clicking acts. Minecraft's controls (captured mouse, crosshair, always holding something) were tried and dropped
 - Nothing is chosen until you choose it, and nothing stays chosen after you place it
 - First level is the whole street, both sides: a Lunar New Year party with shops and food stands
+- The first client is called Aunt Mei. The prototype says "Auntie Mei", which is the old name
 - Clients have a few wishes on a list you can look at; everything else is free play and still counts
 - The job ends with a scrapbook photo
 - Characters are people, in a kodomo anime style
@@ -24,15 +39,16 @@ Runs in a desktop browser with keyboard and mouse.
 ## Proposed by Claude, still open to change
 
 - Every client name, line of dialogue, price and job after the first (Theo's dog party, Ms. Okafor's library sleepover)
+- What Aunt Mei says in town, the neighbors' houses, and the colors of your house and the shop
+- Which furniture, wallpapers and floors there are, and how they look
 - The happiness formula: 17 points per wish, 8 per extra decoration up to 32, done at 100. "Lots of red lanterns" means 4.
-- Showing the player's own character in the photo, since first person never shows her otherwise
 - The camera feel and lighting values in `src/config.ts`
 
 ## Stack
 
 - Vite, TypeScript (strict), Three.js with `WebGLRenderer`
 - Vue 3 `<script setup>` for the HUD, phone and menus only
-- Playwright for end-to-end tests: one plays a whole job, the others cover the controls
+- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, the character maker, the town and the house
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
@@ -42,15 +58,15 @@ Three.js is held at r187. r188 removed every ambient occlusion pass for `WebGLRe
 
 ## What's in this folder
 
-| Path | What it is | Keep? |
-|---|---|---|
-| `prototype/engine.js` | Hand-written WebGL2 renderer. Only exists because Three.js couldn't be installed in the design chat. | Replace. Don't port the shaders. |
-| `prototype/models.js` | Every model, built from code | Keep the geometry, adapt the output |
-| `prototype/game.js` | Movement, aiming, placing, scoring, sound, photo | Port and split up |
-| `prototype/index.html` | HUD markup and styles | Rebuild as Vue components, same look |
-| `art/gemini-sheets/` | Original art. The source for any 3D model. | Keep |
-| `art/lighting-target.webp` | The lighting target, from Josh | Keep, for reference |
-| `art/cutouts/` | The same art on transparent backgrounds | Keep, used for tray icons |
+| Path                       | What it is                                                                                           | Keep?                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `prototype/engine.js`      | Hand-written WebGL2 renderer. Only exists because Three.js couldn't be installed in the design chat. | Replace. Don't port the shaders.     |
+| `prototype/models.js`      | Every model, built from code                                                                         | Keep the geometry, adapt the output  |
+| `prototype/game.js`        | Movement, aiming, placing, scoring, sound, photo                                                     | Port and split up                    |
+| `prototype/index.html`     | HUD markup and styles                                                                                | Rebuild as Vue components, same look |
+| `art/gemini-sheets/`       | Original art. The source for any 3D model.                                                           | Keep                                 |
+| `art/lighting-target.webp` | The lighting target, from Josh                                                                       | Keep, for reference                  |
+| `art/cutouts/`             | The same art on transparent backgrounds                                                              | Keep, used for tray icons            |
 
 Run the game with `npm install` and `npm run dev`, and the tests with `npm test`.
 
@@ -78,15 +94,18 @@ Run the prototype with any static server, for example `npx serve prototype`. Ope
 ## Milestones
 
 ### 1. Same game, real engine
+
 Port the prototype with the new lighting. No new gameplay. Finish the port first, then add ambient occlusion and bloom one at a time.
 
 Done when:
+
 - It plays the same as the prototype, apart from the fixes below. The start position and the photo show the same things in the same places; shading doesn't have to match
 - Ambient occlusion and bloom each have a switch, with before and after screenshots and frame rates
 - The Playwright test starts a job, places enough to reach 100, and takes the photo
-- The street, the decorations and Auntie Mei's wishes and lines come from data files
+- The street, the decorations and Aunt Mei's wishes and lines come from data files
 
 Fixed on purpose, so the prototype is wrong here:
+
 - Clicking something on the street selects it, with Move, Turn and Delete buttons beside it, instead of picking it up straight away
 - Choosing a decoration, then Cancel, Esc, right-click or clicking it again, lets go of it. Something you were moving goes back where it was
 - Moving something keeps the way it was turned
@@ -94,35 +113,67 @@ Fixed on purpose, so the prototype is wrong here:
 - The tray is small and shows names when you point at it
 - How to play, sound and clearing the street are in a menu
 - The row of lanterns and the line under it are gone. Everything you have to do is on the list: the wishes, the extra decorations and the photo, with counts
-- The list folds up to its title. Clicking the title or Auntie Mei opens and closes it, and it opens by itself when the photo is ready
+- The list folds up to its title. Clicking the title or Aunt Mei opens and closes it, and it opens by itself when the photo is ready
 - The fonts come with the game instead of from Google
 - The paving is a warmer stone, to match the lighting target
 
-### 2. One generated 3D model
-Turn the dragon from `art/gemini-sheets/lunar-new-year-standing.png` into a GLB with an image-to-3D tool, and put it next to the code-built one.
+Passed: Antonella played it and liked it.
 
-Target: under 15,000 triangles, one 1024 px color texture, under 1 MB. 1 unit is 1 meter, feet at y = 0, front facing +Z. It must use the game's toon material and outline, not the material that comes with the file. Keep its color texture, marked sRGB.
+Stop after each of these so Antonella can play it. What she says changes the next one.
 
-Done when Antonella and Josh have picked, side by side, which one goes in the game. If the generated one doesn't clearly win, stay with code-built models and spend the time improving those.
+### 2. Make your character
 
-### 3. A second party
-Build Theo's dog party in a backyard.
+Pick skin, hair, eyes, clothes, shoes, glasses, earrings and face paint. She is in the party photo, and the game remembers her between visits.
 
-Done when it exists as a level file, some new models and no changes to the engine. This is the test of whether the game can grow.
+Done when:
 
-### 4. The loop
-Phone, pick a job, get paid, spend it. Saves between visits.
+- The first visit starts with making your character, and the menu can change her later
+- The starting choices are the girl from the prototype, with smoother arms and straps because you now see her up close
+- Every choice shows a picture of her wearing it
+- Every choice is data plus one drawing function, so adding one doesn't touch anything else
 
-Done when you can finish a party, buy something, and see it the next time you play.
+### 3. The town
+
+Walk from your house to Lantern Street on one connected map, with the camera behind you. The shop is an outside only for now.
+
+Done when:
+
+- You start outside your house, and can walk to Lantern Street, the park and the shop without getting stuck. House to street is 23 seconds walking
+- Talking to Aunt Mei takes you in to decorate, and "Back to town" takes you out again with everything you made still there
+- The shop door says it isn't ready yet
+- The town is data in `src/data/town.ts`. Every door is a `place` there, so any of them can lead inside later
+
+Add `?start=lantern-street` to the game's address to skip the walk. A second party street needs an engine change: only one level can be on the map for now.
+
+### 4. Your house
+
+Walk in and decorate it. All rooms are open from the start.
+
+Done when:
+
+- Walking up to your front door and going in takes you inside, and the door or "Back to town" takes you out
+- You can walk and click your way to every room and up and down the stairs, and never get stuck, however full it is
+- Everything in the tray can be placed. Furniture turns its back to a wall when it is close to one, small things stand on furniture, and nothing hangs over a door or window
+- The house is remembered in the browser. The rest of the saving comes with milestone 6
+
+The rooms are data in `src/data/house.ts` and the things in `src/data/furniture.ts`. Add `?start=home` to the game's address to start inside.
+
+### 5. A pet
+
+It follows you around town and lives in your house.
+
+### 6. The shop and money
+
+Get paid, spend it on special clothes, decorations and things for the house. Saves between visits.
 
 ## Not yet
 
-The walkable town, a character creator with mix-and-match parts, more than two levels, mobile, accounts, sharing.
+Theo's dog party and the phone (dropped for now), mobile, accounts, sharing. The generated 3D dragon is dropped: everyone likes the art style as it is.
 
 ## Open questions
 
 - Is walking too slow or too fast? Does dragging to look turn the way she expects?
 - After finishing, does she want to play again? If not, what would change that?
-- Is making Auntie Mei happy too easy?
-- Can you go inside your house in first person, or is it a menu?
-- What do clothes do in a first-person game, apart from the photo?
+- Is making Aunt Mei happy too easy?
+- Which kind of pet?
+- What are the special clothes in the shop?

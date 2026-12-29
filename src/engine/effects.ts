@@ -15,13 +15,15 @@ export class Effects {
   private readonly aoCamera: PerspectiveCamera;
   private readonly ao: GTAOPass;
   private readonly bloom: UnrealBloomPass;
+  private readonly picture: RenderPass;
 
   constructor(gl: WebGLRenderer, scene: Scene, private readonly camera: PerspectiveCamera) {
     const { ao, bloom } = CONFIG.effects, size = gl.getDrawingBufferSize(new Vector2());
     // This packed format holds brighter-than-white colors in half the memory, which is most of the cost on a sharp screen.
     this.composer = new EffectComposer(gl, new WebGLRenderTarget(size.x, size.y, { format: RGBFormat, type: UnsignedInt101111Type, samples: CONFIG.effects.samples, resolveDepthBuffer: false }));
     this.composer.renderTarget1.samples = 0; // only the buffer the street is drawn into needs smooth edges
-    this.composer.addPass(new RenderPass(scene, camera));
+    this.picture = new RenderPass(scene, camera);
+    this.composer.addPass(this.picture);
 
     // Its camera sees only layer 0, so outlines, sky, fireworks and the placement preview don't darken anything.
     this.aoCamera = camera.clone();
@@ -38,6 +40,8 @@ export class Effects {
 
     this.composer.addPass(new OutputPass());
   }
+
+  show(scene: Scene): void { this.picture.scene = scene; this.ao.scene = scene; }
 
   get active(): boolean { return this.on.ao || this.on.bloom; }
 

@@ -15,7 +15,6 @@ function click(e: MouseEvent, id: DecorationId) { if (e.detail === 0) game.place
 </script>
 
 <template>
-  <div v-if="state.hint" id="hint">{{ state.hint }} <button @click="game.cancel(); game.focus()">Cancel</button></div>
   <div id="tray">
     <button v-for="d in game.tray" :key="d.id" :class="{ on: state.holding === d.id }" :aria-pressed="state.holding === d.id" @pointerdown="press($event, d.id)" @click="click($event, d.id)">
       <img v-if="d.icon" :src="d.icon" alt="" draggable="false">

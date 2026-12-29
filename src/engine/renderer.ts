@@ -1,19 +1,22 @@
-import { ClampToEdgeWrapping, Fog, MirroredRepeatWrapping, PCFShadowMap, PerspectiveCamera, RepeatWrapping, Scene, SRGBColorSpace, Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { ClampToEdgeWrapping, Color, DirectionalLight, Fog, HemisphereLight, MirroredRepeatWrapping, PCFShadowMap, PerspectiveCamera, RepeatWrapping, Scene, SRGBColorSpace, Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { CONFIG } from '../config';
 import { Effects } from './effects';
-import type { Vec3 } from './math';
-import { NO_AO_LAYER } from './toon';
+import { M4, type Vec3 } from './math';
+import { NO_AO_LAYER, Prop, type Model } from './toon';
 
 /** Where the camera is and which way it looks. Angles are radians. */
 export interface View { pos: Vec3; yaw: number; pitch: number; fov: number }
 
 /** Owns the canvas, the scene and the camera. */
 export class Renderer {
+  /** The town and the street. Other places have a scene of their own. */
   readonly scene = new Scene();
+  private showing = this.scene;
   readonly camera = new PerspectiveCamera(60, 1, 0.05, 160);
   readonly effects: Effects;
   private readonly gl: WebGLRenderer;
   private readonly loader = new TextureLoader();
+  private studio: { scene: Scene; camera: PerspectiveCamera; picture: HTMLCanvasElement } | null = null;
   private width = 0;
   private height = 0;
 
@@ -47,6 +50,9 @@ export class Renderer {
     return t;
   }
 
+  /** Which scene the next frames show. */
+  show(scene: Scene): void { if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); } }
+
   aim(view: View): void {
     const c = this.camera;
     c.position.set(...view.pos);
@@ -60,11 +66,38 @@ export class Renderer {
 
   draw(): void {
     this.gl.shadowMap.needsUpdate = true;
-    if (this.effects.active) this.effects.render(); else this.gl.render(this.scene, this.camera);
+    if (this.effects.active) this.effects.render(); else this.gl.render(this.showing, this.camera);
   }
 
   /** The last drawn frame. Call it right after draw(). */
   snapshot(): string { return this.canvas.toDataURL('image/jpeg', 0.92); }
+
+  /** A small square picture of one model on a plain background. It is made in a corner of the canvas, so call it just before draw(), which paints over it. */
+  portrait(model: Model, { y, high, turn, tilt = 0 }: { y: number; high: number; turn: number; /** How far it is seen from above, in radians. */ tilt?: number }, size: number): string {
+    if (!this.studio) {
+      const scene = new Scene(), { sun, fill, studio } = CONFIG.light, light = new DirectionalLight(sun.color, studio.sun), camera = new PerspectiveCamera(20, 1, 0.1, 20), picture = document.createElement('canvas');
+      light.position.set(-1.2, 1.6, 2.4);
+      scene.background = new Color(studio.wall);
+      scene.add(light, new HemisphereLight(fill.sky, fill.ground, studio.fill));
+      camera.layers.enable(NO_AO_LAYER);
+      this.studio = { scene, camera, picture };
+    }
+    const { scene, camera, picture } = this.studio;
+    if (picture.width !== size) picture.width = picture.height = size;
+    const { gl, canvas } = this, prop = new Prop(model), far = high / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    prop.setMatrix(M4.ry(turn));
+    scene.add(prop);
+    camera.position.set(0, y + Math.sin(tilt) * far, Math.cos(tilt) * far);
+    camera.rotation.set(-tilt, 0, 0);
+    const side = size / gl.getPixelRatio();
+    gl.setRenderTarget(null);
+    gl.setViewport(0, 0, side, side); gl.setScissor(0, 0, side, side); gl.setScissorTest(true);
+    gl.render(scene, camera);
+    picture.getContext('2d')!.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+    gl.setScissorTest(false); gl.setViewport(0, 0, this.width, this.height);
+    scene.remove(prop);
+    return picture.toDataURL('image/webp', 0.9);
+  }
 
   /** Where a point in the world lands on the page, or null if it is behind you. */
   toScreen(p: Vec3): [number, number] | null {
