@@ -268,7 +268,7 @@ function trunk(g: MeshBuilder, look: Look, mood: Mood): void {
   g.ball(0, hy - 0.03, -0.06, 0.238, 0.18, 0.19, hair, 24, 14); // down to the neck at the back
   HAIR[look.hair](g, hair);
   FRINGE[look.fringe](g, hair);
-  face(g, { mood, eye: paintOf(look, 'eyeColor'), brow: shade(hair, 0.6), blush: rgb(tone.blush), mouth: tone.mouth ? rgb(tone.mouth) : MOUTH, nose: shade(skin, 0.88), shape: look.eyes });
+  face(g, { mood, eye: paintOf(look, 'eyeColor'), brow: shade(hair, 0.6), mouth: tone.mouth ? rgb(tone.mouth) : MOUTH, nose: shade(skin, 0.88), shape: look.eyes });
   PAINT[look.paint](g, skin);
   GLASSES[look.glasses](g, paintOf(look, 'glassesColor'));
   if (look.glasses !== 'none') frames(g, paintOf(look, 'glassesColor'));

@@ -114,6 +114,7 @@ Fixed on purpose, so the prototype is wrong here:
 - How to play, sound and clearing the street are in a menu
 - The row of lanterns and the line under it are gone. Everything you have to do is on the list: the wishes, the extra decorations and the photo, with counts
 - The list folds up to its title. Clicking the title or Aunt Mei opens and closes it, and it opens by itself when the photo is ready
+- Nobody has pink dots on their cheeks
 - The fonts come with the game instead of from Google
 - The paving is a warmer stone, to match the lighting target
 
@@ -160,7 +161,18 @@ The rooms are data in `src/data/house.ts` and the things in `src/data/furniture.
 
 ### 5. A pet
 
-It follows you around town and lives in your house.
+A panda, about two thirds her size. It waits for her in her house, follows her around town and comes along to parties. Antonella's choices: it has its own garden room, it never asks for anything (she takes care of it only when she wants to), and she can change its name, fur and face.
+
+Done when:
+
+- The panda is in sight when she first comes home. The first click says hi, and she names it and chooses its looks
+- Clicking it shows its buttons. At home: Cuddle, Bamboo, Bedtime, Come with me or Stay home, and Change. In town: Cuddle, Go home and Change
+- It keeps up with her in town, in the house and on the stairs, never walks through anything, and is in the photo when it came along
+- Left at home, it goes to the things she put out for it: it eats at the bamboo, sits in the pool, rolls in the snow and climbs its tree. At bedtime it walks to its own bed, which has its name on it
+- A house decorated before the panda arrived keeps everything, and gets the new room
+- The panda is remembered in the browser
+
+Its looks, and what it does with each thing, are data in `src/data/panda.ts`.
 
 ### 6. The shop and money
 
@@ -175,5 +187,4 @@ Theo's dog party and the phone (dropped for now), mobile, accounts, sharing. The
 - Is walking too slow or too fast? Does dragging to look turn the way she expects?
 - After finishing, does she want to play again? If not, what would change that?
 - Is making Aunt Mei happy too easy?
-- Which kind of pet?
 - What are the special clothes in the shop?

@@ -1,17 +1,17 @@
 // Everything you can choose for your character. To add a style, add it here and draw it in models/avatar.ts.
 
 export interface Choice { id: string; name: string; /** Leave it out for a shape, which is shown as a picture of her wearing it. */ color?: string }
-export interface Skin extends Choice { color: string; blush: string; /** The line of the mouth. */ mouth?: string }
+export interface Skin extends Choice { color: string; /** The line of the mouth. */ mouth?: string }
 
 export const SKINS = [
-  { id: 'porcelain', name: 'Porcelain', color: '#FFE3D0', blush: '#F9B4AE' },
-  { id: 'peach', name: 'Peach', color: '#F6CDAE', blush: '#F7A8A0' },
-  { id: 'honey', name: 'Honey', color: '#EBB88C', blush: '#EC9682' },
-  { id: 'almond', name: 'Almond', color: '#D39C6E', blush: '#D67E66' },
-  { id: 'caramel', name: 'Caramel', color: '#B67B4F', blush: '#BE6450' },
-  { id: 'chestnut', name: 'Chestnut', color: '#91603F', blush: '#A34F3F', mouth: '#5E1826' },
-  { id: 'cocoa', name: 'Cocoa', color: '#704731', blush: '#8A4035', mouth: '#C0606A' },
-  { id: 'espresso', name: 'Espresso', color: '#533529', blush: '#743830', mouth: '#B55762' },
+  { id: 'porcelain', name: 'Porcelain', color: '#FFE3D0' },
+  { id: 'peach', name: 'Peach', color: '#F6CDAE' },
+  { id: 'honey', name: 'Honey', color: '#EBB88C' },
+  { id: 'almond', name: 'Almond', color: '#D39C6E' },
+  { id: 'caramel', name: 'Caramel', color: '#B67B4F' },
+  { id: 'chestnut', name: 'Chestnut', color: '#91603F', mouth: '#5E1826' },
+  { id: 'cocoa', name: 'Cocoa', color: '#704731', mouth: '#C0606A' },
+  { id: 'espresso', name: 'Espresso', color: '#533529', mouth: '#B55762' },
 ] as const satisfies readonly Skin[];
 
 const HAIR_COLORS = [

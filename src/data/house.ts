@@ -22,6 +22,8 @@ export interface House {
   /** How to walk to each room from the front hall: the spots to pass on the way. */
   ways: Record<string, [number, number][]>;
   items: { kind: FurnitureId; at: Vec3; rot: number }[];
+  /** Where the panda waits for her: in sight of the front door. */
+  panda: { at: [number, number]; facing: number };
 }
 
 const NORTH = 0, WEST = Math.PI / 2, SOUTH = Math.PI, EAST = -Math.PI / 2; // things against that wall face away from it
@@ -31,6 +33,7 @@ const room = (id: string, x: Span, y: number, flooring: FlooringId): Room => ({ 
 /**
  * Your house. x goes east, z goes south and y goes up, in meters. A hall with the front door and the stairs runs through the middle:
  * downstairs the living room is on the west side and the kitchen on the east, and upstairs the bedroom and the bathroom.
+ * The panda's garden room is a one-floor room on the far side of the living room.
  */
 export const house: House = {
   name: 'My House',
@@ -41,22 +44,27 @@ export const house: House = {
     room('kitchen', [1.2, 5.6], 0, 'whiteTiles'),
     room('bedroom', [-6.8, -1.2], UP, 'oakFloor'),
     room('bathroom', [1.2, 5.6], UP, 'tileFloor'),
+    { ...room('panda', [-12.4, -7], 0, 'grassFloor'), wallpaper: 'leaves' },
   ],
   doorways: [
+    { x: [-7, -6.8], z: [-0.4, 1.2], y: [0, 2.15] },
     { x: [-1.2, -1], z: [1.95, 3.35], y: [0, 2.15] }, { x: [1, 1.2], z: [1.95, 3.35], y: [0, 2.15] },
     { x: [-1.2, -1], z: [-3.85, -2.55], y: [UP, UP + 2.15] }, { x: [1, 1.2], z: [-3.85, -2.55], y: [UP, UP + 2.15] },
   ],
   stairs: { x: [-1, 1], z: [-2.4, 1.4], y: [0, UP], steps: 15 },
   windows: [
-    { at: [-4, 0.75, 4], turn: SOUTH, wide: 2.6, high: 1.3 }, { at: [-6.8, 0.85, 0.4], turn: WEST, wide: 1.5, high: 1.2 },
+    { at: [-4, 0.75, 4], turn: SOUTH, wide: 2.6, high: 1.3 },
     { at: [3.4, 0.95, 4], turn: SOUTH, wide: 1.9, high: 1.1 }, { at: [5.6, 1.05, -1], turn: EAST, wide: 1.4, high: 1.0 },
     { at: [-4, UP + 0.75, 4], turn: SOUTH, wide: 2.6, high: 1.3 }, { at: [-6.8, UP + 0.85, 0.4], turn: WEST, wide: 1.5, high: 1.2 },
     { at: [3.4, UP + 1.05, 4], turn: SOUTH, wide: 1.4, high: 1.0 },
     { at: [0, UP + 0.6, 4], turn: SOUTH, wide: 1.4, high: 1.5 },
+    // The panda's room is almost all windows.
+    { at: [-12.4, 0.4, -2], turn: WEST, wide: 2.6, high: 1.68 }, { at: [-12.4, 0.4, 2], turn: WEST, wide: 2.6, high: 1.68 },
+    { at: [-9.7, 0.4, 4], turn: SOUTH, wide: 3.0, high: 1.68 },
   ],
   exit: { at: [0, 0, 4], turn: SOUTH, wide: 1.0, high: 2.1 },
   ways: {
-    hall: [], living: [[-1.1, 2.65]], kitchen: [[1.1, 2.65]],
+    hall: [], living: [[-1.1, 2.65]], kitchen: [[1.1, 2.65]], panda: [[-1.1, 2.65], [-6.3, 0.4], [-7.5, 0.4]],
     landing: [[0, 1.9], [0, -3.1]], bedroom: [[0, 1.9], [0, -3.1], [-1.1, -3.2]], bathroom: [[0, 1.9], [0, -3.1], [1.1, -3.2]],
   },
   // What is there on the first visit. She can move or delete all of it.
@@ -65,5 +73,7 @@ export const house: House = {
     { kind: 'fridge', at: [1.75, 0, -3.6], rot: NORTH }, { kind: 'stove', at: [2.75, 0, -3.64], rot: NORTH },
     { kind: 'bed', at: [-4, UP, -2.95], rot: NORTH }, { kind: 'nightstand', at: [-2.95, UP, -3.74], rot: NORTH },
     { kind: 'bathtub', at: [5.16, UP, -2.6], rot: EAST }, { kind: 'toilet', at: [2.6, UP, -3.62], rot: NORTH },
+    { kind: 'pandaBed', at: [-10.9, 0, -3.3], rot: NORTH }, { kind: 'bambooGrove', at: [-8.0, 0, -3.3], rot: NORTH }, { kind: 'bambooPile', at: [-9.3, 0, -1.6], rot: 0.4 },
   ],
+  panda: { at: [-2.6, 1.8], facing: 1.1 },
 };

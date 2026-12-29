@@ -5,6 +5,8 @@ import GameMenu from './GameMenu.vue';
 import HouseTray from './HouseTray.vue';
 import ItemButtons from './ItemButtons.vue';
 import LookPanel from './LookPanel.vue';
+import PandaButtons from './PandaButtons.vue';
+import PandaMaker from './PandaMaker.vue';
 import PhotoCard from './PhotoCard.vue';
 import PlaceHint from './PlaceHint.vue';
 import SpeechBubble from './SpeechBubble.vue';
@@ -18,7 +20,7 @@ const look = new URLSearchParams(location.search).has('look');
 
 <template>
   <!-- Kept ready while you make your character, so its pictures have loaded by the time it shows. -->
-  <div v-show="!state.makerOpen">
+  <div v-show="!state.making">
     <SpeechBubble />
     <TownButtons v-if="state.place === 'town'" />
     <div v-show="state.place === 'job'">
@@ -28,8 +30,10 @@ const look = new URLSearchParams(location.search).has('look');
     <HouseTray v-if="state.place === 'home'" />
     <PlaceHint />
     <ItemButtons />
+    <PandaButtons />
   </div>
-  <CharacterMaker v-if="state.makerOpen" />
+  <CharacterMaker v-if="state.making === 'you'" />
+  <PandaMaker v-if="state.making === 'panda'" />
   <GameMenu />
   <PhotoCard />
   <LookPanel v-if="look" />

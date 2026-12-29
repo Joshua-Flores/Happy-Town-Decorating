@@ -1,5 +1,6 @@
 import { mendLook, type Look } from '../data/looks';
 import { FURNITURE, type FurnitureId, type HouseZone } from '../data/furniture';
+import { mendPanda, type MyPanda } from '../data/panda';
 import type { SavedHouse } from './houseSite';
 
 const KEY = 'happy-town.look';
@@ -33,4 +34,14 @@ export function loadHouse(): SavedHouse | null {
 
 export function saveHouse(house: SavedHouse): void {
   try { localStorage.setItem(HOUSE_KEY, JSON.stringify(house)); } catch { /* not remembered next time */ }
+}
+
+const PANDA_KEY = 'happy-town.panda';
+
+export function loadPanda(): MyPanda {
+  try { return mendPanda(JSON.parse(localStorage.getItem(PANDA_KEY) ?? 'null')); } catch { return mendPanda(null); }
+}
+
+export function savePanda(panda: MyPanda): void {
+  try { localStorage.setItem(PANDA_KEY, JSON.stringify(panda)); } catch { /* not remembered next time */ }
 }

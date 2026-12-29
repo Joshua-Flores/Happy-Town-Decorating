@@ -53,6 +53,7 @@ export const lanternStreet: Level = {
     title: 'My first street party',
     camera: { pos: [-8.9, 1.5, 0.15], yaw: -Math.PI / 2, pitch: 0.13, fov: 0.98 },
     player: { at: [-6.05, 0, -0.42], scale: 1 },
+    panda: { at: [-6.15, 0, 0.06], scale: 1 },
     client: { at: [-6.0, 0, 0.55], scale: 1.1 },
     clear: { maxX: -5.2, halfZ: 1.9 },
     lamp: { at: [-7.6, 2.0, 0], reach: 4, color: [0.42, 0.33, 0.26] },

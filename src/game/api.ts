@@ -1,10 +1,24 @@
 import type { Frame, Look, Part } from '../data/looks';
 import type { FurnitureId } from '../data/furniture';
+import type { PandaLook, PandaPart } from '../data/panda';
 import type { DecorationId } from '../data/types';
 import type { EffectName } from '../engine/effects';
 import type { ThingId } from './aiming';
-import type { PictureRequest } from './maker';
+import type { PandaPictureRequest, PictureRequest } from './maker';
 import type { Task } from './scoring';
+
+/** Your panda. */
+export interface PandaState {
+  name: string;
+  look: PandaLook;
+  /** You have said hi. */
+  met: boolean;
+  /** It goes where you go. Otherwise it is at home. */
+  out: boolean;
+  asleep: boolean;
+  /** You clicked it, so its buttons show. */
+  picked: boolean;
+}
 
 /** What the HUD draws. The game sends a new one whenever something in it changes. */
 export interface HudState {
@@ -27,9 +41,10 @@ export interface HudState {
   /** The thing you clicked, which can be moved, turned or deleted. */
   selected: { name: string; canTurn: boolean } | null;
   menuOpen: boolean;
-  /** Making your character. */
-  makerOpen: boolean;
+  /** Making your character, or your panda. */
+  making: 'you' | 'panda' | null;
   look: Look;
+  panda: PandaState;
   listOpen: boolean;
   soundOn: boolean;
   effects: EffectSwitches;
@@ -85,6 +100,18 @@ export interface GameApi {
   frameLook(frame: Frame): void;
   /** Asks for pictures of looks. They arrive one at a time, and asking again forgets the ones still waiting. */
   pictures(batch: PictureRequest[], done: (key: string, src: string) => void): void;
+  // The panda you clicked.
+  cuddlePanda(): void;
+  feedPanda(): void;
+  /** Puts it to bed, or wakes it up. */
+  napPanda(): void;
+  /** Takes it along, or sends it home. */
+  callPanda(come: boolean): void;
+  changePanda(): void;
+  setPanda(part: PandaPart, id: string): void;
+  namePanda(name: string): void;
+  surprisePanda(): void;
+  pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void;
   toggleSound(): void;
   setEffect(name: EffectName, on: boolean): void;
   clearStreet(): void;

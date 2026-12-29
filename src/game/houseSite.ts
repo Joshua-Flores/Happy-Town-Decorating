@@ -27,7 +27,33 @@ export class HouseSite implements Site {
   constructor(readonly house: House, saved: SavedHouse | null) {
     this.faces = house.rooms.flatMap(facesOf);
     this.items = saved ? saved.items.map((i) => ({ ...i, born: -9 })) : house.items.map(({ kind, at, rot }, i) => ({ id: i + 1, kind, spot: { at }, rot, born: -9 }));
+    if (saved) this.addNewRooms(saved);
     this.papers = Object.fromEntries(house.rooms.map((r) => [r.id, saved?.papers[r.id] ?? { wall: r.wallpaper, floor: r.flooring }]));
+  }
+
+  /** A house saved before a room was built gets that room's things, and nothing is left standing in its doorway. */
+  private addNewRooms(saved: SavedHouse): void {
+    for (const room of this.house.rooms.filter((r) => !(r.id in saved.papers))) {
+      let id = Math.max(0, ...this.items.map((i) => i.id));
+      this.items.push(...this.house.items.filter((i) => this.roomOf(i.at) === room).map(({ kind, at, rot }) => ({ id: ++id, kind, spot: { at }, rot, born: -9 })));
+      for (const face of this.faces.filter((f) => f.room !== room)) for (const gap of gapsIn(this.house, face).filter((g) => this.house.doorways.some((d) => (face.axis === 0 ? d.z : d.x) === g.span && this.touches(room, d)))) this.makeWay(face, gap.span);
+    }
+  }
+  private touches(r: Room, d: House['doorways'][number]): boolean { return [d.x, d.z].some((s, k) => s.some((v) => (k ? r.z : r.x).some((w) => Math.abs(v - w) < 0.01))) && d.y[0] === r.y[0] && !(d.x[0] > r.x[1] || d.x[1] < r.x[0]); }
+  /** Slides whatever is in front of a gap in a wall along to its nearest side. */
+  private makeWay(face: Face, [from, to]: readonly [number, number]): void {
+    const other = face.axis === 0 ? 2 : 0;
+    for (const i of this.items) {
+      if ('on' in i.spot || !('at' in i.spot) || this.roomOf(i.spot.at) !== face.room) continue;
+      const { zone, size: [w, h, d] } = FURNITURE[i.kind], { at } = i.spot, out = Math.abs(at[face.axis] - face.at);
+      if (zone === 'wall') { if (out < 0.01 && i.rot === face.turn) { const [along, up] = this.clear(face, at[other], at[1], w, h); i.spot = { at: face.axis === 0 ? [face.at, up, along] : [along, up, face.at] }; } continue; }
+      if (zone === 'ceiling' || h < 0.15) continue;
+      const c = Math.abs(Math.cos(i.rot)), s = Math.abs(Math.sin(i.rot)), [wide, deep] = face.axis === 0 ? [w * s + d * c, w * c + d * s] : [w * c + d * s, w * s + d * c], room = 0.15;
+      if (out - deep / 2 > CONFIG.home.body * 3 || at[other] + wide / 2 < from || at[other] - wide / 2 > to) continue;
+      const next: Vec3 = [...at], low = from - wide / 2 - room, high = to + wide / 2 + room;
+      next[other] = (at[other] < (from + to) / 2 && low - wide / 2 > face.from) || high + wide / 2 > face.to ? low : high;
+      i.spot = { at: next };
+    }
   }
 
   get saved(): SavedHouse { return { items: this.items.map(({ id, kind, spot, rot }) => ({ id, kind, spot, rot })), papers: this.papers }; }
@@ -117,6 +143,9 @@ export class HouseSite implements Site {
     const { exit } = this.house;
     return wall.face.turn === exit.turn && Math.abs(wall.face.at - exit.at[2]) < 0.01 && Math.abs(wall.u - exit.at[0]) < exit.wide / 2 && within(wall.y, [exit.at[1], exit.at[1] + exit.high]) ? 'door' : null;
   }
+
+  /** How far away the wall you point at is. */
+  wallAhead({ pos }: View, d: Vec3): number { return this.wall(pos, d).t; }
 
   // ---------- where things can go ----------
   aim(kind: FurnitureId, spin: number, { pos: p, yaw }: View, d: Vec3): Pick<Item<FurnitureId>, 'spot' | 'rot'> {
@@ -223,12 +252,54 @@ export class HouseSite implements Site {
   // ---------- walking ----------
   /** The spots to walk through to get to where you clicked, or null if it isn't somewhere to walk. */
   path({ pos: p }: View, d: Vec3): [number, number][] | null {
-    const { stairs, ways } = this.house, wall = this.wall(p, d), floor = this.floor(p, d, wall.t), feet = p[1] - CONFIG.eye, up = feet > (stairs.y[0] + stairs.y[1]) / 2;
-    const name = (room: Room, high: boolean) => (room.id === 'hall' && high ? 'landing' : room.id), from = ways[name(this.roomOf(p), up)];
-    let to: [number, number][], target: [number, number] | null = null;
-    if (floor) { to = ways[name(floor.room, floor.at[1] > 0.1)]; target = [floor.at[0], floor.at[2]]; }
-    else if (this.stairsHit(p, d, wall.t)) { to = up ? [] : ways.landing; if (up) target = ways.landing[0]; }
-    else return null;
+    const { stairs, ways } = this.house, wall = this.wall(p, d), floor = this.floor(p, d, wall.t), feet: Vec3 = [p[0], p[1] - CONFIG.eye, p[2]], up = feet[1] > (stairs.y[0] + stairs.y[1]) / 2;
+    if (floor) return this.route(feet, floor.at);
+    if (!this.stairsHit(p, d, wall.t)) return null;
+    return up ? this.between(feet, [], ways.landing[0]) : this.between(feet, ways.landing, null);
+  }
+  /** The spots to walk through from one place in the house to another. */
+  route(from: Vec3, to: Vec3): [number, number][] { return this.between(from, this.house.ways[this.wayTo(to)], [to[0], to[2]]); }
+  /** The same, but walking around the furniture instead of into it. It is for the panda, who can't see that something is in the way. */
+  wayAround(from: Vec3, to: Vec3): [number, number][] {
+    const out: [number, number][] = [], { stairs } = this.house;
+    let at = from;
+    for (const [x, z] of this.route(from, to)) {
+      const crosses = within(at[2], stairs.z) !== within(z, stairs.z) || (at[2] - stairs.z[0]) * (z - stairs.z[0]) < 0, stepped = crosses && within(x, stairs.x, 0.2) && within(at[0], stairs.x, 0.2);
+      const y: number = stepped ? (z < stairs.z[0] ? stairs.y[1] : z > stairs.z[1] ? stairs.y[0] : at[1]) : at[1], next: Vec3 = [x, y, z];
+      out.push(...((stepped ? null : this.detour(at, next)) ?? [[x, z] as [number, number]]));
+      at = next;
+    }
+    return out;
+  }
+  /** Searches a grid of spots on one floor for the shortest way. Null if a straight line will do, or if there is no way. */
+  private detour(a: Vec3, b: Vec3): [number, number][] | null {
+    const size = 0.2, solid = this.solids(a[1]), key = (i: number, k: number) => i * 1000 + k, free = new Map<number, boolean>();
+    const clear = (x: number, z: number) => this.height(x, z, a[1]) !== null && !solid.some((s) => this.inside(s, x, z));
+    const straight = (p: [number, number], q: [number, number]) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.1); for (let i = 1; i <= n; i++) if (!clear(p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n)) return false; return true; };
+    if (straight([a[0], a[2]], [b[0], b[2]])) return null;
+    const spot = (i: number, k: number): [number, number] => [a[0] + i * size, a[2] + k * size], open = (i: number, k: number) => { const n = key(i, k); let f = free.get(n); if (f === undefined) free.set(n, (f = clear(...spot(i, k)))); return f; };
+    const from = new Map<number, [number, number] | null>([[key(0, 0), null]]);
+    let edge: [number, number][] = [[0, 0]], end: [number, number] | null = null;
+    while (edge.length && !end) {
+      const next: [number, number][] = [];
+      for (const [i, k] of edge) {
+        const [x, z] = spot(i, k);
+        if (Math.hypot(x - b[0], z - b[2]) < size) { end = [i, k]; break; }
+        for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = key(i + di, k + dk); if (!from.has(n) && open(i + di, k + dk)) { from.set(n, [i, k]); next.push([i + di, k + dk]); } }
+      }
+      edge = next;
+    }
+    if (!end) return null;
+    const steps: [number, number][] = [[b[0], b[2]]];
+    for (let c: [number, number] | null = end; c; c = from.get(key(...c)) ?? null) steps.unshift(spot(...c));
+    // Leave out every corner it can cut.
+    const path: [number, number][] = [];
+    for (let i = 0; i < steps.length - 1;) { let j = steps.length - 1; while (j > i + 1 && !straight(steps[i], steps[j])) j--; path.push(steps[j]); i = j; }
+    return path;
+  }
+  private wayTo(p: Vec3): string { const { id } = this.roomOf([p[0], p[1] + 1, p[2]]), { y } = this.house.stairs; return id === 'hall' && p[1] > (y[0] + y[1]) / 2 ? 'landing' : id; }
+  private between(p: Vec3, to: [number, number][], target: [number, number] | null): [number, number][] {
+    const { stairs } = this.house, from = this.house.ways[this.wayTo(p)];
     let same = 0;
     while (same < from.length && same < to.length && from[same][0] === to[same][0] && from[same][1] === to[same][1]) same++;
     const onStairs = within(p[2], stairs.z) && within(p[0], stairs.x), back = onStairs ? [] : from.slice(same).reverse();
@@ -246,6 +317,12 @@ export class HouseSite implements Site {
     let [a, b] = [x, z];
     for (const s of solid) if (this.inside(s, a, b)) [a, b] = this.pushOut(s, a, b);
     return ok(a, b) ?? ok(x, from[2]) ?? ok(from[0], z) ?? from;
+  }
+  canStand([x, y, z]: Vec3): boolean { return this.height(x, z, y) !== null && !this.solids(y).some((s) => this.inside(s, x, z)); }
+  /** The nearest spot with room to stand. */
+  clearSpot(p: Vec3): Vec3 {
+    for (let r = 0; r < 4; r += 0.25) for (let a = 0; a < (r ? 12 : 1); a++) { const q: Vec3 = [p[0] + Math.cos(a * 0.524) * r, p[1], p[2] + Math.sin(a * 0.524) * r]; if (this.canStand(q)) return q; }
+    return p;
   }
   /** How high the floor is, or null where you can't stand. */
   private height(x: number, z: number, now: number): number | null {

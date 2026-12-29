@@ -53,6 +53,9 @@ export class Player {
     this.stop();
   }
 
+  /** How high your feet are. */
+  get standsAt(): number { return this.feet; }
+
   walkTo(...route: [number, number][]): void { this.route = route; }
   stop(): void { this.route = []; }
 

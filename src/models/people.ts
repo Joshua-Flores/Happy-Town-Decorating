@@ -25,7 +25,7 @@ export const PEOPLE: Record<Who, (mood: Mood) => MeshBuilder> = {
     for (const s of SIDES) { tuft(g, hair, s * 0.12, hy + 0.15, 0.165, s * 1.0, 0.052, 0.14); tuft(g, hair, s * 0.225, hy + 0.01, 0.06, s * 0.1, 0.032, 0.14); }
     g.ball(0, hy + 0.32, -0.03, 0.105, 0.09, 0.105, hair, 16, 10);
     g.tube((t) => [Math.cos(t * 6.2832) * 0.08, hy + 0.255, -0.03 + Math.sin(t * 6.2832) * 0.08], 0.02, C.red, 18, 7);
-    face(g, { mood, eye: rgb('#6B4A36'), brow: shade(hair, 0.72), blush: C.pink, mouth: MOUTH, nose: shade(C.skin, 0.88) });
+    face(g, { mood, eye: rgb('#6B4A36'), brow: shade(hair, 0.72), mouth: MOUTH, nose: shade(C.skin, 0.88) });
     for (const s of SIDES) wireLens(g, s * 0.092, C.gold);
     g.tube((t) => [-0.026 + t * 0.052, hy + 0.0, 0.226], 0.007, C.gold, 3, 6);
   }),

@@ -116,7 +116,7 @@ export class Walker {
   }
 
   /** Pushes a spot out of everything solid. */
-  private bump([x, z]: Spot): Spot {
+  bump([x, z]: Spot, from: Spot = this.at): Spot {
     const { edge, pond, bridge } = this.town, r = CONFIG.town.body;
     x = clamp(x, edge.x[0] + 0.8, edge.x[1] - 0.8); z = clamp(z, edge.z[0] + 0.8, edge.z[1] - 0.8);
     for (const s of this.solids) {
@@ -130,7 +130,7 @@ export class Walker {
       }
     }
     // On the bridge, stay between the rails. Everywhere else, stay out of the pond.
-    const rail = bridge.width / 2 - r, over = Math.abs(z - bridge.at[1]) < bridge.length / 2, was = Math.abs(this.at[0] - bridge.at[0]) <= rail + 0.01;
+    const rail = bridge.width / 2 - r, over = Math.abs(z - bridge.at[1]) < bridge.length / 2, was = Math.abs(from[0] - bridge.at[0]) <= rail + 0.01;
     if (over && was) return [clamp(x, bridge.at[0] - rail, bridge.at[0] + rail), z];
     const px = (x - pond.at[0]) / (pond.half[0] + 0.75), pz = (z - pond.at[1]) / (pond.half[1] + 0.75), l = Math.hypot(px, pz);
     if (l < 1 && l > 0) return [pond.at[0] + (px / l) * (pond.half[0] + 0.75), pond.at[1] + (pz / l) * (pond.half[1] + 0.75)];

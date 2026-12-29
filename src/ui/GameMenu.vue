@@ -13,7 +13,7 @@ function clear() { game.clearStreet(); game.closeMenu(); }
 </script>
 
 <template>
-  <div v-if="!state.menuOpen && !state.makerOpen && !state.talk && !state.photo" id="corner">
+  <div v-if="!state.menuOpen && !state.making && !state.talk && !state.photo" id="corner">
     <button @click="game.openMenu()">Menu</button>
     <button v-if="state.place !== 'town'" @click="game.leave()">Back to town</button>
   </div>

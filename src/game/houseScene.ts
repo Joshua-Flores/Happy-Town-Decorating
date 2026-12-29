@@ -2,14 +2,16 @@ import { Fog, Scene, type Texture } from 'three';
 import { CONFIG } from '../config';
 import { FURNITURE, type FlooringId, type FurnitureId, type WallpaperId } from '../data/furniture';
 import type { House, Room } from '../data/house';
+import { PANDA_BED } from '../data/panda';
 import { Lights, type Lamp } from '../engine/lights';
 import { M4, type Vec3 } from '../engine/math';
-import type { MeshBuilder } from '../engine/meshBuilder';
+import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
-import { makeModel, Prop, type ModelOptions } from '../engine/toon';
+import { disposeModel, makeModel, Prop, type Model, type ModelOptions } from '../engine/toon';
 import { furnitureModel } from '../models';
 import type { FurnitureModelId } from '../models/furniture';
 import { ceilings, paintView, roomFloors, roomWalls, staircase, windowFrames, windowViews, woodwork } from '../models/house';
+import { paintLabel } from '../models/labels';
 import { FLOORINGS, paintPaper, WALLPAPERS } from '../models/papers';
 import type { Item } from './aiming';
 import type { HouseSite, Papers } from './houseSite';
@@ -23,6 +25,8 @@ export class HouseScene {
   private readonly rooms: { id: string; wall: Prop; floor: Prop; wears: { wall?: WallpaperId; floor?: FlooringId } }[];
   private readonly papers = new Map<string, Texture>();
   private showing: Item[] = [];
+  /** The panda's name, painted on its bed. */
+  private sign: { name: string; model: Model; map: Texture; props: Prop[] } | null = null;
 
   constructor(private readonly house: House, private readonly site: HouseSite, private readonly renderer: Renderer) {
     const { scene } = this, { home, light } = CONFIG, still = (g: MeshBuilder, o: ModelOptions = {}) => { const p = new Prop(makeModel(g, { castShadow: false, ...o })); scene.add(p); return p; };
@@ -70,6 +74,23 @@ export class HouseScene {
     const { items } = this.site, away = new Set(items.filter((i) => { const m = this.site.matrix(i); return this.hidden(this.site.roomOf([m[12], m[13], m[14]]), feet); }).map((i) => i.id));
     this.things.show(items, now, calm, (i) => away.has(i.id));
     this.showing = items.filter((i) => !away.has(i.id));
+  }
+
+  /** Puts the panda's name on every panda bed. */
+  nameBeds(name: string): void {
+    if (this.sign?.name !== name) {
+      this.sign?.props.forEach((p) => p.removeFromParent());
+      if (this.sign) { disposeModel(this.sign.model); this.sign.map.dispose(); }
+      this.sign = null;
+      if (!name) return;
+      const { wide, high } = CONFIG.home.bedSign, map = this.renderer.texture(paintLabel(name, null, Math.round((128 * wide) / high), 128, () => { map.needsUpdate = true; })), g = new MeshBuilder();
+      g.panel(wide, high, 0);
+      this.sign = { name, map, props: [], model: makeModel(g, { line: 0, map, mapGlow: 0.2, castShadow: false }) };
+    }
+    const { sign } = this, beds = this.showing.filter((i) => i.kind === PANDA_BED);
+    if (!sign) return;
+    while (sign.props.length < beds.length) { const p = new Prop(sign.model); this.scene.add(p); sign.props.push(p); }
+    sign.props.forEach((p, n) => { p.visible = n < beds.length; if (beds[n]) p.setMatrix(M4.of(this.site.matrix(beds[n] as Item<FurnitureId>), M4.move(...CONFIG.home.bedSign.at))); });
   }
 
   draw(dt: number, eye: Vec3): void {

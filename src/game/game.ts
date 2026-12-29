@@ -3,6 +3,7 @@ import { DECORATIONS } from '../data/decorations';
 import { FURNITURE, type FurnitureId } from '../data/furniture';
 import type { House } from '../data/house';
 import { FIRST_LOOK, mendLook, surprise, type Frame, type Look, type Part } from '../data/looks';
+import type { PandaPart } from '../data/panda';
 import type { DecorationId, Level, Town } from '../data/types';
 import type { EffectName } from '../engine/effects';
 import { clamp, M4, type Vec3 } from '../engine/math';
@@ -12,8 +13,10 @@ import type { Bubble, GameApi, HudState, SelectionSpot, TrayItem } from './api';
 import { Controls } from './controls';
 import { Decorator } from './decorator';
 import { Home } from './home';
-import { Maker, type PictureRequest } from './maker';
+import { Maker, type PandaPictureRequest, type PictureRequest } from './maker';
 import { Player, StreetGround } from './movement';
+import type { Leader, PandaGround } from './panda';
+import { Pet } from './pet';
 import { takePhoto } from './photo';
 import { loadLook, saveLook } from './save';
 import { score, type Score } from './scoring';
@@ -39,6 +42,7 @@ export class Game implements GameApi {
   private readonly controls: Controls;
   private readonly maker: Maker;
   readonly stroll: Stroll;
+  readonly pet: Pet;
   private readonly sound = new Sound();
   private readonly stateListeners = new Set<(s: HudState) => void>();
   private readonly bubbleListeners = new Set<(b: Bubble) => void>();
@@ -70,15 +74,16 @@ export class Game implements GameApi {
       goHome: () => this.leaveFor(() => this.enterHome()),
       chime: (notes) => this.sound.notes(notes, 0.7),
     });
+    this.pet = new Pet({ tell: (change) => this.tell(change), notes: (n, length) => this.sound.notes(n, length) });
     this.clientName = client.name;
     this.tray = level.tray.map((id) => ({ id, name: DECORATIONS[id].name, icon: DECORATIONS[id].icon }));
     this.speech = { text: client.lines.hello, until: Infinity };
     const tell = (change: Partial<HudState>) => this.tell(change), pointing = () => this.pointing(), now = () => this.now;
     this.site = new StreetSite(level);
     this.street = new Decorator(this.site, { tell, pointing, now, view: () => this.player.view, changed: () => void this.rescore(), placed: (kind) => this.placed(kind as DecorationId), lifted: () => this.sound.notes([330], 1.2) });
-    this.home = new Home(house, this.renderer, { tell, pointing, now, notes: (n, length) => this.sound.notes(n, length) });
+    this.home = new Home(house, this.renderer, this.pet, { tell, pointing, now, notes: (n, length) => this.sound.notes(n, length) });
     this.last = this.score();
-    this.state = { place: 'town', near: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, menuOpen: !!saved, makerOpen: !saved, look, listOpen: true, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
+    this.state = { place: 'town', near: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
     this.townView = this.stroll.walker.view(0);
     this.controls = new Controls(canvas, {
       look: (dx, dy) => (this.inTown ? this.stroll.walker : this.you).lookBy(dx, dy),
@@ -87,15 +92,21 @@ export class Game implements GameApi {
       walkKey: () => { this.you.stop(); this.stroll.walker.stop(); },
       act: () => { if (this.inTown) this.stroll.act(); },
       spin: (a) => this.decor?.spin(a),
-      cancel: () => { if (this.decor?.hold) this.decor.cancel(); else this.decor?.select(null); },
+      cancel: () => { this.pet.pick(false); if (this.decor?.hold) this.decor.cancel(); else this.decor?.select(null); },
       remove: () => this.deleteSelected(),
       number: (n) => { const kind = level.tray[n]; if (kind && this.state.place === 'job') this.street.choose(kind); },
       trayDrop: () => this.decor?.drop(),
       isHolding: () => !!this.decor?.hold,
-      isPaused: () => this.state.menuOpen || this.state.makerOpen || !!this.state.photo || this.state.faded || (this.inTown && this.stroll.busy),
+      isPaused: () => this.state.menuOpen || !!this.state.making || !!this.state.photo || this.state.faded || (this.inTown && this.stroll.busy),
     });
     this.nameTheView();
+    this.pet.arrive(this.walkerNow, this.townGround, null);
   }
+
+  /** Town, for the panda to walk on. */
+  private readonly townGround: PandaGround = { step: (from, to) => { const p = this.stroll.walker.bump(to, [from[0], from[2]]); return [p[0], heightAt(this.town, p), p[1]]; } };
+  private get walkerNow(): Leader { const { walker } = this.stroll; return { at: walker.feet, yaw: walker.facing + Math.PI, inside: false }; }
+  private get playerNow(): Leader { const { pos, yaw } = this.player.view; return { at: [pos[0], 0, pos[2]], yaw, inside: true }; }
 
   private get inTown(): boolean { return this.state.place === 'town'; }
   private get view(): View { return this.inTown ? this.townView : this.you.view; }
@@ -118,7 +129,7 @@ export class Game implements GameApi {
   onSelectionSpot(fn: (s: SelectionSpot) => void): () => void { this.spotListeners.add(fn); return () => this.spotListeners.delete(fn); }
   focus(): void { this.controls.focus(); }
 
-  pressTray(id: ThingId, x: number, y: number): void { this.controls.pressTray(x, y); this.decor?.choose(id); }
+  pressTray(id: ThingId, x: number, y: number): void { this.pet.pick(false); this.controls.pressTray(x, y); this.decor?.choose(id); }
 
   placeFromKeyboard(id: ThingId): void {
     const { decor } = this, zone = id in FURNITURE ? FURNITURE[id as FurnitureId].zone : DECORATIONS[id as DecorationId].zone, low = zone === 'ground' || zone === 'floor' || zone === 'small' || zone === 'flooring';
@@ -144,6 +155,8 @@ export class Game implements GameApi {
     this.visited = true;
     this.controls.stop();
     this.player.restart();
+    this.blockTheWay();
+    this.pet.arrive(this.playerNow, this.ground, null);
     this.tell({ place: 'job', near: null, faded: false, menuOpen: first });
     this.nameTheView();
   }
@@ -154,7 +167,7 @@ export class Game implements GameApi {
     this.beenHome = true;
     this.controls.stop();
     this.home.enter();
-    this.tell({ place: 'home', near: null, faded: false, menuOpen: first && !this.state.makerOpen });
+    this.tell({ place: 'home', near: null, faded: false, menuOpen: first && !this.state.making });
     this.nameTheView();
     this.bubbleListeners.forEach((fn) => fn({ text: '', at: null }));
   }
@@ -164,7 +177,8 @@ export class Game implements GameApi {
     const { place } = this.state;
     this.decor?.rest();
     this.you.stop();
-    this.leaveFor(() => { if (place === 'home') this.stroll.leaveHome(); else this.stroll.comeOut(); this.tell({ place: 'town', faded: false }); this.nameTheView(); this.focus(); });
+    if (place === 'home') this.pet.leaving(); else this.pet.pick(false);
+    this.leaveFor(() => { if (place === 'home') this.stroll.leaveHome(); else this.stroll.comeOut(); this.pet.arrive(this.walkerNow, this.townGround, null); this.tell({ place: 'town', faded: false }); this.nameTheView(); this.focus(); });
   }
   /** Covers the screen, then goes somewhere else. */
   private leaveFor(then: () => void): void {
@@ -173,11 +187,31 @@ export class Game implements GameApi {
     this.fade = { at: this.now + CONFIG.town.enter.fade, then };
   }
 
-  openMenu(): void { this.decor?.rest(); this.controls.stop(); this.you.stop(); this.stroll.walker.stop(); this.tell({ menuOpen: true }); }
+  openMenu(): void { this.pet.pick(false); this.decor?.rest(); this.controls.stop(); this.you.stop(); this.stroll.walker.stop(); this.tell({ menuOpen: true }); }
   closeMenu(): void { this.tell({ menuOpen: false }); this.focus(); }
 
-  openMaker(): void { this.maker.open(); this.tell({ menuOpen: false, makerOpen: true }); }
-  closeMaker(): void { this.maker.close(); saveLook(this.state.look); this.tell({ makerOpen: false, menuOpen: true }); }
+  openMaker(): void { this.maker.open(); this.tell({ menuOpen: false, making: 'you' }); }
+  closeMaker(): void {
+    this.maker.close();
+    if (this.state.making === 'panda') { this.pet.made(); this.sound.notes([523, 659, 784], 0.8); this.tell({ making: null }); this.focus(); return; }
+    saveLook(this.state.look);
+    this.tell({ making: null, menuOpen: true });
+  }
+
+  // ---------- your panda ----------
+  cuddlePanda(): void { this.pet.cuddle(); this.focus(); }
+  feedPanda(): void { this.pet.feed(); this.focus(); }
+  napPanda(): void { if (this.pet.state.asleep) this.pet.wake(); else this.pet.sleep(); this.focus(); }
+  callPanda(come: boolean): void { if (come) this.pet.follow(); else this.pet.goHome(this.state.place === 'home' ? null : this.wayHome()); this.focus(); }
+  /** From a party it leaves through the gate, and in town it goes the way your house is. */
+  private wayHome(): [number, number] { if (!this.inTown) return [-60, 0]; const door = this.town.places.find((p) => p.leads.to === 'home')!; return door.at; }
+  changePanda(): void { this.decor?.rest(); this.pet.pick(false); this.controls.stop(); this.you.stop(); this.stroll.walker.stop(); this.maker.open(); this.maker.frame = 'panda'; this.tell({ making: 'panda' }); }
+  setPanda(part: PandaPart, id: string): void { this.pet.setPart(part, id); this.changedLookAt = this.now; this.sound.notes([660], 0.5); }
+  namePanda(name: string): void { this.pet.setName(name); }
+  surprisePanda(): void { this.pet.surprise(); this.changedLookAt = this.now; this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784], 0.6); }
+  pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void { this.maker.pandaPictures(batch, done); }
+  /** The first click says hi, and after that it shows what you can do. */
+  private clickPanda(): void { if (!this.pet.met) { this.changePanda(); return; } this.stroll.walker.stop(); this.pet.pick(!this.pet.isPicked); }
   setLook(part: Part, id: string): void { this.wear(mendLook({ ...this.state.look, [part]: id })); this.sound.notes([660], 0.5); }
   surpriseLook(): void { this.wear(surprise()); this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784], 0.6); }
   spinLook(by: number): void { this.maker.spin += by; }
@@ -195,8 +229,10 @@ export class Game implements GameApi {
 
   takePhoto(): void {
     if (this.last.happy < CONFIG.happiness.done) return;
+    this.pet.pick(false);
+    this.pet.hide();
     this.street.rest();
-    const src = takePhoto(this.level, this.world, this.renderer, this.site.items, this.now, calmQuery.matches);
+    const src = takePhoto(this.level, this.world, this.renderer, this.site.items, this.now, calmQuery.matches, this.pet.isWithYou ? this.pet : null);
     this.controls.stop();
     this.tell({ photo: { src, title: this.level.photo.title, earned: this.level.client.pay } });
     this.sound.notes([1200, 900], 0.8);
@@ -218,17 +254,24 @@ export class Game implements GameApi {
   }
 
   private click(again: boolean): void {
+    if (this.state.place === 'home') { const what = this.home.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
+    if (this.overPanda()) { this.decor?.select(null); this.clickPanda(); return; }
+    const picked = this.pet.isPicked;
+    this.pet.pick(false);
     if (this.inTown) { this.stroll.click(this.view.pos, this.pointing()); return; }
-    if (this.state.place === 'home') { if (this.home.click(again) === 'door') this.leave(); return; }
     const what = this.street.click(again), d = this.pointing(), p = this.player.view.pos, { lines } = this.level.client;
     if (what === 'client') {
       this.toggleList();
       this.say(this.state.listOpen ? lines.listShown : lines.listHidden);
-    } else if (what === 'nothing' && d[1] < -0.03) {
+    } else if (what === 'nothing' && !picked && d[1] < -0.03) {
       const t = Math.min(CONFIG.walkReach, -p[1] / d[1]);
       this.player.walkTo([p[0] + d[0] * t, p[2] + d[2] * t]);
     }
   }
+
+  /** Outside your house, whether you point at the panda. */
+  private overPanda(): boolean { return !this.decor?.hold && this.pet.hit(this.view, this.pointing()) !== null; }
+  private get hovering(): boolean { const { mouse, down } = this.controls; return mouse.in && !down && !this.state.menuOpen && !this.state.talk && this.overPanda(); }
 
   // ---------- score and speech ----------
   private score(): Score { return score(this.level.client, this.site.items.map((i) => i.kind)); }
@@ -251,21 +294,24 @@ export class Game implements GameApi {
     this.now += dt;
     const { now } = this, at = level.clientAt;
     if (this.fade && now >= this.fade.at) { const { then } = this.fade; this.fade = null; then(); }
-    if (this.state.makerOpen) { this.makerFrame(dt, calm); return; }
+    if (this.state.making) { this.makerFrame(dt, calm); return; }
     if (this.inTown) { this.townFrame(dt, calm); return; }
     if (this.state.place === 'home') {
       const spot = this.home.frame(dt, controls, this.state.menuOpen || this.state.faded, calm, this.canvas);
       this.spotListeners.forEach((fn) => fn(spot));
+      const hello = this.pet.met || this.state.menuOpen || this.state.faded || this.state.holding ? '' : 'Hi! Click me!', bubble = { text: hello, at: this.renderer.toScreen(this.pet.ends[0]) };
+      this.bubbleListeners.forEach((fn) => fn(bubble));
       return;
     }
 
     const { items } = this.site;
-    this.ground.obstacles = [[at[0], at[2], level.clientRoom]];
-    for (const i of items) { const { solid } = DECORATIONS[i.kind]; if (solid && 'at' in i.spot) this.ground.obstacles.push([i.spot.at[0], i.spot.at[2], solid + 0.3]); }
+    this.blockTheWay();
     player.step(dt, controls.steps(!!this.street.hold), calm);
     this.renderer.aim(player.view);
+    this.pet.step(this.state.menuOpen ? 0 : dt, this.playerNow, this.ground, null);
 
     world.things.show(items, now, calm);
+    this.pet.draw(this.renderer.scene, player.view, calm, this.hovering);
     const { clientHop } = CONFIG, mood = this.clientMood();
     const hop = clamp((now - this.hoppedAt) / clientHop.seconds, 0, 1);
     const up = calm ? 0 : Math.sin(hop * Math.PI) * clientHop.height + (mood === 'joy' ? Math.abs(Math.sin(now * clientHop.joySpeed)) * clientHop.joyHeight : 0);
@@ -281,6 +327,13 @@ export class Game implements GameApi {
     this.spotListeners.forEach((fn) => fn(spot));
   };
 
+  /** What you and the panda have to walk around on the street. */
+  private blockTheWay(): void {
+    const { clientAt: at, clientRoom } = this.level;
+    this.ground.obstacles = [[at[0], at[2], clientRoom]];
+    for (const i of this.site.items) { const { solid } = DECORATIONS[i.kind]; if (solid && 'at' in i.spot) this.ground.obstacles.push([i.spot.at[0], i.spot.at[2], solid + 0.3]); }
+  }
+
   private clientMood(): 'joy' | 'happy' | 'worried' { const { cheerful, done } = CONFIG.happiness; return this.last.happy >= done ? 'joy' : this.last.happy >= cheerful ? 'happy' : 'worried'; }
 
   private townFrame(dt: number, calm: boolean): void {
@@ -289,7 +342,11 @@ export class Game implements GameApi {
     if (!this.inTown) return; // just went in
     this.townView = walker.view(dt);
     renderer.aim(this.townView);
-    this.canvas.classList.remove('over', 'hold');
+    const friend = this.hovering;
+    this.canvas.classList.remove('hold');
+    this.canvas.classList.toggle('over', friend);
+    this.pet.step(this.state.menuOpen ? 0 : dt, this.walkerNow, this.townGround, null);
+    this.pet.draw(renderer.scene, this.townView, calm, friend);
 
     const feet = walker.feet, away = Math.hypot(feet[0] - at[0], feet[2] - at[2]), hears = away < town.hearFrom, mood = stroll.cheered && this.clientMood() === 'worried' ? 'happy' : this.clientMood();
     world.things.show(this.site.items, now, calm);
@@ -308,6 +365,8 @@ export class Game implements GameApi {
 
     const text = this.state.menuOpen || this.state.faded ? '' : stroll.line ?? (hears && !this.visited && !stroll.busy ? level.client.talk.waiting : ''), bubble = { text, at: renderer.toScreen([at[0], 1.95 + up, at[2]]) };
     this.bubbleListeners.forEach((fn) => fn(bubble));
+    const spot = this.pandaSpot();
+    this.spotListeners.forEach((fn) => fn(spot));
   }
 
   private makerFrame(dt: number, calm: boolean): void {
@@ -319,16 +378,23 @@ export class Game implements GameApi {
     world.things.ghost(null);
     world.tintRopes(null);
     world.hidePeople();
-    world.showPerson('you', now < this.cheerUntil ? 'joy' : 'calm', town.maker.at, maker.facing, [1 - up, 1 + up, 1 - up]);
+    if (this.state.making === 'panda') this.pet.pose(renderer.scene, town.maker.at, maker.facing, now < this.cheerUntil, CONFIG.panda.size * (1 + up));
+    else { this.pet.hide(); world.showPerson('you', now < this.cheerUntil ? 'joy' : 'calm', town.maker.at, maker.facing, [1 - up, 1 + up, 1 - up]); }
     world.light(this.site.items, dt, { inTown: { at: [town.maker.at[0], town.maker.at[2]], shadows: [town.maker.at[0], town.maker.at[2]] } });
     world.showFireworks([], now, calm);
     maker.drawPicture(renderer);
     world.draw();
   }
 
+  private pandaSpot(): SelectionSpot {
+    if (!this.pet.isPicked) return null;
+    const [top, bottom] = this.pet.ends.map((p) => this.renderer.toScreen(p));
+    return top && bottom && { top, bottom };
+  }
+
   private selectionSpot(): SelectionSpot {
     const item = this.street.selected as Item<DecorationId> | null;
-    if (!item) return null;
+    if (!item) return this.pandaSpot();
     const [x, y, z] = placeOf(this.level, item.spot), { hit: parts } = DECORATIONS[item.kind];
     const top = this.renderer.toScreen([x, y + Math.max(...parts.map((h) => h[1] + h[3])), z]), bottom = this.renderer.toScreen([x, y + Math.min(...parts.map((h) => h[1] - h[3])), z]);
     return top && bottom && { top, bottom };
@@ -339,7 +405,7 @@ export class Game implements GameApi {
     const { controls, world, now, level, street } = this, { classList } = this.canvas, { ghost: float, ropeTint } = CONFIG;
     const { ghost, lit, over } = street.look(controls.mouse, controls.down, this.state.menuOpen), zone = street.hold && DECORATIONS[street.hold.kind as DecorationId].zone;
     classList.toggle('hold', !!street.hold);
-    classList.toggle('over', over);
+    classList.toggle('over', over || this.hovering);
     world.tintRopes(zone === 'hang' ? [ropeTint.base + Math.sin(now * ropeTint.speed) * ropeTint.pulse, 0.34, 0.08] : null);
     lit.forEach((id) => world.things.highlight(id));
     const at = ghost && placeOf(level, ghost.spot);

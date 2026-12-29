@@ -87,6 +87,8 @@ export interface Level {
     title: string;
     camera: { pos: Vec3; yaw: number; pitch: number; fov: number };
     player: { at: Vec3; scale: number };
+    /** Your panda, when it came along. */
+    panda: { at: Vec3; scale: number };
     client: { at: Vec3; scale: number };
     /** Ground items in this box are left out so they don't block the picture. */
     clear: { maxX: number; halfZ: number };

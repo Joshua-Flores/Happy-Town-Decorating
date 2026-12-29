@@ -14,7 +14,7 @@ const eye = (x: number, y: number, z: number, yaw = 0, pitch = 0): View => ({ po
 const ahead = (v: View): Vec3 => ray(v, 1, 1, 2, 2); // the middle of a screen
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** A spot to stand in each part of the house. */
-const SPOTS: Record<string, Vec3> = { hall: [0, 0, 3], living: [-3, 0, 1.5], kitchen: [3.5, 0, 1], landing: [0, 3, -3.2], bedroom: [-4, 3, 1], bathroom: [3.5, 3, 1] };
+const SPOTS: Record<string, Vec3> = { hall: [0, 0, 3], living: [-3, 0, 1.5], kitchen: [3.5, 0, 1], landing: [0, 3, -3.2], bedroom: [-4, 3, 1], bathroom: [3.5, 3, 1], panda: [-9, 0, 1] };
 const kinds = Object.keys(FURNITURE) as FurnitureId[];
 
 test('everything for the house is in the tray once', () => {
@@ -52,7 +52,7 @@ test('wherever you point, things land inside the walls, and nothing hangs over a
 test('a click takes you to every room, up and down the stairs', () => {
   const site = new HouseSite(house, null), you = new Player({ start: house.start, step: (a, b) => site.step(a, b) }), chain = (n: string) => house.ways[n];
   const walk = (to: [number, number][]) => { you.walkTo(...to); for (let i = 0; i < 1200; i++) you.step(DT, still, true); };
-  for (const name of ['living', 'kitchen', 'bedroom', 'bathroom']) {
+  for (const name of ['living', 'kitchen', 'bedroom', 'bathroom', 'panda']) {
     const [x, y, z] = SPOTS[name];
     you.restart();
     walk([...chain(name), [x, z]]);
@@ -71,7 +71,7 @@ test('a click takes you to every room, up and down the stairs', () => {
 test('wandering around a full house, you never go through walls or get stuck', () => {
   const random = seeded(5), site = new HouseSite(house, null), bad: string[] = [];
   for (let n = 0; n < 60; n++) {
-    const [x, y, z] = Object.values(SPOTS)[n % 6], floor = kinds.filter((k) => FURNITURE[k].zone === 'floor'), kind = floor[Math.floor(random() * floor.length)], view = eye(x, y, z, random() * 6.3, -random());
+    const [x, y, z] = Object.values(SPOTS)[n % 7], floor = kinds.filter((k) => FURNITURE[k].zone === 'floor'), kind = floor[Math.floor(random() * floor.length)], view = eye(x, y, z, random() * 6.3, -random());
     site.items.push({ id: 100 + n, kind, ...site.aim(kind, 0, view, ahead(view)), born: 0 });
   }
   for (const [name, [x, y, z]] of Object.entries(SPOTS)) {

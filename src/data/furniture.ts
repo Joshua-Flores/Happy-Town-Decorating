@@ -73,6 +73,19 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     catTree: { name: 'Cat tree', size: [0.75, 1.55, 0.65], top: [1.5, 0.4, 0.4] },
     petHouse: { name: 'Pet house', size: [0.85, 0.95, 0.9] },
     fishTank: { name: 'Fish tank', size: [1.1, 1.25, 0.5], light: glow(0.95, 2.6, [0.25, 0.55, 0.66], 0.3) },
+    // Things real pandas like. What the panda does with each is in panda.ts.
+    pandaBed: { name: 'Panda bed', size: [1.6, 1.05, 1.3] },
+    bambooGrove: { name: 'Bamboo', size: [1.1, 2.3, 1.05] },
+    bambooPot: { name: 'Potted bamboo', size: [0.65, 1.5, 0.65] },
+    bambooFence: { name: 'Bamboo fence', size: [1.56, 0.85, 0.16] },
+    climbTree: { name: 'Climbing tree', size: [1.6, 1.8, 1.45] },
+    hollowLog: { name: 'Hollow log', size: [1.54, 0.95, 0.9] },
+    rockCave: { name: 'Rock cave', size: [1.9, 1.25, 1.75] },
+    pandaPool: { name: 'Splash pool', size: [1.9, 0.28, 1.85] },
+    snowPile: { name: 'Snow pile', size: [1.6, 0.7, 1.4] },
+    tireSwing: { name: 'Tire swing', size: [1.85, 2.0, 0.95] },
+    hammock: { name: 'Hammock', size: [2.15, 1.0, 0.68] },
+    mossRock: { name: 'Mossy rock', size: [1.1, 0.6, 0.8] },
   }),
   ...make('small', {
     tableLamp: { name: 'Little lamp', size: [0.28, 0.44, 0.28], light: glow(0.32, 2.8) },
@@ -95,6 +108,9 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     petBowls: { name: 'Pet bowls', size: [0.5, 0.12, 0.24] },
     petBall: { name: 'Ball', size: [0.22, 0.22, 0.22] },
     hamster: { name: 'Hamster home', size: [0.52, 0.42, 0.36] },
+    bambooPile: { name: 'Bamboo snacks', size: [0.86, 0.25, 0.58] },
+    snackBasket: { name: 'Fruit basket', size: [0.42, 0.32, 0.42] },
+    iceTreat: { name: 'Ice treat', size: [0.46, 0.55, 0.46] },
   }),
   ...make('wall', {
     shelf: { name: 'Wall shelf', size: [0.95, 0.12, 0.26], top: [0.03, 0.85, 0.2, 0.13] },
@@ -122,6 +138,7 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
 export const HOUSE_TABS: { name: string; things: FurnitureId[] }[] = [
   { name: 'Furniture', things: ['bed', 'sofa', 'armchair', 'coffeeTable', 'diningTable', 'chair', 'desk', 'bookshelf', 'wardrobe', 'nightstand', 'shelf', 'floorLamp', 'roundLight'] },
   { name: 'Stuffed animals', things: ['giantTeddy', 'giantBunny', 'giantCat', 'plushPile', 'plushBasket', 'teddy', 'bunny', 'unicorn', 'octopus', 'penguin', 'frog'] },
+  { name: 'Panda', things: ['bambooGrove', 'bambooPot', 'bambooPile', 'snackBasket', 'iceTreat', 'pandaBed', 'climbTree', 'tireSwing', 'hammock', 'hollowLog', 'rockCave', 'mossRock', 'pandaPool', 'snowPile', 'bambooFence'] },
   { name: 'Cozy', things: ['rugRound', 'rugRainbow', 'rugStripes', 'fairyLights', 'starLights', 'moonLamp', 'tableLamp', 'candles', 'fireplace', 'beanbag', 'cushions', 'plant', 'hangingPlant', 'vase', 'cactus', 'painting', 'catPicture', 'clock'] },
   { name: 'Fun', things: ['tv', 'arcade', 'piano', 'guitar', 'drums', 'discoBall', 'neonHeart', 'teepee', 'trampoline', 'easel', 'airplane', 'robot', 'blocks'] },
   { name: 'Kitchen and bath', things: ['fridge', 'stove', 'kitchenSink', 'counter', 'cupboard', 'stool', 'toaster', 'cake', 'fruit', 'teapot', 'bathtub', 'toilet', 'basin', 'mirror', 'towels'] },

@@ -46,9 +46,9 @@ export function tuft(g: MeshBuilder, hair: Rgb, x: number, y: number, z: number,
 }
 
 export type EyeShape = 'round' | 'lashes' | 'sparkle' | 'smiley';
-export interface Face { mood: Mood; eye: Rgb; brow: Rgb; blush: Rgb; mouth: Rgb; nose: Rgb; shape?: EyeShape }
+export interface Face { mood: Mood; eye: Rgb; brow: Rgb; mouth: Rgb; nose: Rgb; shape?: EyeShape }
 
-export function face(g: MeshBuilder, { mood, eye, brow, blush, mouth, nose, shape = 'round' }: Face): void {
+export function face(g: MeshBuilder, { mood, eye, brow, mouth, nose, shape = 'round' }: Face): void {
   const joy = mood === 'joy', closed = joy || shape === 'smiley', hy = HEAD, z = 0.2, big = shape === 'sparkle' ? 1.14 : 1;
   for (const s of SIDES) {
     const x = s * 0.092;
@@ -66,7 +66,6 @@ export function face(g: MeshBuilder, { mood, eye, brow, blush, mouth, nose, shap
       g.tube((t) => [x + dx * (0.04 + t * l), y + dy * (0.04 + t * l) + (joy ? 0 : t * 0.006), z - 0.002 - t * 0.008], (t) => 0.0075 * (1 - t * 0.6), C.ink, 3, 6);
     }
     g.with(M4.of(M4.move(x, hy + 0.082, z - 0.004), M4.rz(mood === 'worried' ? -s * 0.35 : s * 0.12)), (q) => q.ball(0, 0, 0, 0.04, 0.009, 0.012, brow, 10, 6));
-    g.ball(s * 0.145, hy - 0.085, 0.155, 0.035, 0.022, 0.018, blush, 10, 7);
   }
   g.ball(0, hy - 0.062, 0.213, 0.013, 0.01, 0.01, nose, 8, 6);
   if (joy) { g.ball(0, hy - 0.118, 0.178, 0.055, 0.044, 0.024, rgb('#7A1D2C'), 16, 10); g.ball(0, hy - 0.138, 0.19, 0.034, 0.02, 0.017, C.pink, 12, 7); }

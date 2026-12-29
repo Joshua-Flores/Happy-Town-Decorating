@@ -58,20 +58,51 @@ export const CONFIG = {
     sun: { from: [-0.42, 0.85, 0.5] as Vec3, color: '#FFE4C0', strength: 2.05, softness: 3, mapSize: 2048 }, // evening light that comes in everywhere, as if there was no roof
     fill: { sky: '#E6DDF4', ground: '#F0DAD2', strength: 2.8 },
     windowGlow: 0.55,
+    bedSign: { at: [0, 0.625, -0.545] as Vec3, wide: 1.0, high: 0.31 }, // the panda's name over its bed
     pictures: { size: 120, tilt: 0.42, turn: 0.5, roomy: 1.18 }, // the tray's pictures: pixels, how far from above, how far turned, and space around them
+  },
+
+  // ---------- your panda ----------
+  panda: {
+    size: 0.96, // 1 is 0.9 m tall on all fours and 1.1 m sitting; she is 1.5
+    step: { long: 0.95, swing: 0.55, bounce: 0.03, waddle: 0.05 }, // `long` is meters for a left and a right step
+    walk: 1.7, // pottering around the house, meters per second
+    catchUp: 5, // how hard it hurries when it is behind: higher is closer
+    fastest: 9,
+    lost: 4.5, // further behind than this, it walks exactly in her steps
+    ease: 8, // how quickly it speeds up
+    turnEase: 9,
+    poseEase: 7, // how quickly it sits, lies down and gets up
+    hop: { seconds: 0.45, height: 0.3 }, // onto its bed or a rock
+    back: 0.35, // in town it walks this far behind her
+    beside: 0.95, // and this far to her side
+    near: 2.9, // in first person it stops this far from her, where she can see it
+    aside: 0.52, // radians from the middle of her view
+    again: 2.2, // she has to walk this far before it moves again
+    room: 0.8, // it steps aside when she comes closer than this
+    sitAfter: 2.5, // seconds standing still before it sits down
+    cuddle: 2.6, // seconds
+    eat: 6.5,
+    use: [7, 14], // seconds with something it likes
+    rest: [2, 5], // seconds between things to do
+    chew: { speed: 11, nod: 0.05 },
+    breath: { speed: 2.2, size: 0.012, asleep: 0.03 },
+    floats: { every: 0.55, seconds: 1.7, rise: 0.75 }, // hearts and Zs
+    goHome: { seconds: 3, shrink: 0.35 }, // how long you see it leave
+    hide: 0.45, // too close to the camera to draw
   },
 
   // ---------- making your character ----------
   maker: {
     fov: 0.7, // radians
-    frames: { head: { y: 1.12, far: 1.75 }, body: { y: 0.72, far: 2.6 }, feet: { y: 0.3, far: 1.6 } }, // height to look at, and how far away
+    frames: { head: { y: 1.12, far: 1.75 }, body: { y: 0.72, far: 2.6 }, feet: { y: 0.3, far: 1.6 }, panda: { y: 0.6, far: 2.1 } }, // height to look at, and how far away
     above: 0.06, // how much the camera looks down
     across: 0.3, // where she stands, from the left edge (0) to the right edge (1)
     ease: 6, // how quickly the camera moves between them
     cheer: 1.3, // seconds she celebrates after a surprise
     spin: 0.012, // radians per pixel dragged
     hop: { seconds: 0.35, size: 0.05 }, // the little bounce after each choice
-    portrait: { size: 176, head: { y: 1.2, high: 0.94, turn: 0.4 }, face: { y: 1.1, high: 0.52, turn: 0.22 }, body: { y: 0.58, high: 0.84, turn: 0.32 }, feet: { y: 0.18, high: 0.5, turn: 0.5 } }, // pictures on the buttons: pixels, then the middle and height in meters and how far she is turned
+    portrait: { size: 176, head: { y: 1.2, high: 0.94, turn: 0.4 }, face: { y: 1.1, high: 0.52, turn: 0.22 }, body: { y: 0.58, high: 0.84, turn: 0.32 }, feet: { y: 0.18, high: 0.5, turn: 0.5 }, panda: { y: 0.53, high: 1.25, turn: 0.45 }, pandaFace: { y: 0.83, high: 0.7, turn: 0.2 } }, // pictures on the buttons: pixels, then the middle and height in meters and how far she is turned
   },
 
   // ---------- happiness ----------

@@ -3,18 +3,21 @@ import type { Crop, Frame, Look } from '../data/looks';
 import type { Town } from '../data/types';
 import { clamp, type Vec3 } from '../engine/math';
 import type { Renderer, View } from '../engine/renderer';
-import { disposeModel } from '../engine/toon';
-import { avatarModel } from '../models';
+import { disposeModel, type Model } from '../engine/toon';
+import type { PandaLook } from '../data/panda';
+import { avatarModel, sittingPandaModel } from '../models';
 
 export interface PictureRequest { key: string; look: Look; crop: Crop }
+export interface PandaPictureRequest { key: string; look: PandaLook; crop: 'whole' | 'face' }
+interface Shot { key: string; /** The same for the same picture. */ is: string; model: () => Model; frame: { y: number; high: number; turn: number } }
 
 /** The place where you make your character: the camera in front of her, and small pictures of every choice. */
 export class Maker {
-  frame: Frame = 'head';
+  frame: Frame | 'panda' = 'head';
   /** How far she has been spun around. */
   spin = 0;
   private framing: { y: number; far: number } | null = null;
-  private waiting: PictureRequest[] = [];
+  private waiting: Shot[] = [];
   private done: (key: string, src: string) => void = () => {};
   private readonly made = new Map<string, string>();
 
@@ -24,16 +27,24 @@ export class Maker {
   close(): void { this.waiting = []; this.made.clear(); }
 
   /** Pictures arrive one per frame, so the game never stutters. A new batch replaces whatever is still waiting. */
-  pictures(batch: PictureRequest[], done: (key: string, src: string) => void): void { this.waiting = [...batch]; this.done = done; }
+  pictures(batch: PictureRequest[], done: (key: string, src: string) => void): void {
+    this.waiting = batch.map(({ key, look, crop }) => ({ key, is: crop + JSON.stringify(look), model: () => avatarModel(look, 'calm'), frame: CONFIG.maker.portrait[crop] }));
+    this.done = done;
+  }
+  pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void {
+    const { panda, pandaFace } = CONFIG.maker.portrait;
+    this.waiting = batch.map(({ key, look, crop }) => ({ key, is: `panda${crop}${JSON.stringify(look)}`, model: () => sittingPandaModel(look), frame: crop === 'face' ? pandaFace : panda }));
+    this.done = done;
+  }
 
   /** Call just before the frame is drawn, because pictures are made on the same canvas. */
   drawPicture(renderer: Renderer): void {
     const { portrait } = CONFIG.maker;
     // Ones made before cost nothing, so hand them all out until there is one to draw.
     for (let next = this.waiting.shift(); next; next = this.waiting.shift()) {
-      const key = next.crop + JSON.stringify(next.look), had = this.made.get(key);
+      const key = next.is, had = this.made.get(key);
       if (had) { this.done(next.key, had); continue; }
-      const model = avatarModel(next.look, 'calm'), src = renderer.portrait(model, portrait[next.crop], portrait.size);
+      const model = next.model(), src = renderer.portrait(model, next.frame, portrait.size);
       disposeModel(model);
       this.made.set(key, src);
       this.done(next.key, src);
