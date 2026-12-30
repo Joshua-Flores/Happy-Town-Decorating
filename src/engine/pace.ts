@@ -1,5 +1,21 @@
 import { CONFIG } from '../config';
 
+/** Says when it is time to do something again, a number of times each second at most. Times are in milliseconds. */
+export class Beat {
+  private due = 0;
+  /** Asked this much early still counts as on time, because screens are never exactly on time. */
+  constructor(private readonly early: number) {}
+
+  /** `now` skips the wait. */
+  ready(time: number, perSecond: number, now = false): boolean {
+    const every = 1000 / perSecond, late = time - this.due;
+    if (late < -this.early && late > -every * 2 && !now) return false;
+    // On time: count from here. A little late: keep the rhythm, so it still comes to `perSecond` on a screen whose own speed doesn't divide evenly.
+    this.due = late > this.early && late < every && !now ? this.due + every : time + every;
+    return true;
+  }
+}
+
 /** Watches how quickly frames come. When they are slow for a while, it asks for the next way to make drawing easier. */
 export class Pace {
   private last = 0;

@@ -456,8 +456,7 @@ const GROWN = { ankle: 0.14, neck: 0.9, long: 1.36, wide: 1.1 };
 const tall = (y: number): number => { const { ankle, neck, long } = GROWN; return y < ankle ? y : ankle + (Math.min(y, neck) - ankle) * long + Math.max(0, y - neck); };
 const wide = (y: number): number => 1 + (GROWN.wide - 1) * Math.max(0, Math.min(1, (GROWN.neck - y) / 0.08));
 function growUp(g: MeshBuilder): MeshBuilder {
-  const { data } = g;
-  for (let i = 0; i < data.length; i += MeshBuilder.STRIDE) {
+  for (const data of [g.data, g.far]) for (let i = 0; i < data.length; i += MeshBuilder.STRIDE) {
     const y = data[i + 1], w = wide(y), long = y < GROWN.ankle || y > GROWN.neck ? 1 : GROWN.long;
     data[i] *= w; data[i + 1] = tall(y); data[i + 2] *= w;
     for (const n of [i + 3, i + 6]) [data[n], data[n + 1], data[n + 2]] = V.norm([data[n] / w, data[n + 1] / long, data[n + 2] / w]);

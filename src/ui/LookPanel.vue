@@ -6,9 +6,9 @@ import { useGame } from './useGame';
 const { game, state } = useGame();
 const NAMES = { ao: 'Ambient occlusion', bloom: 'Bloom' } as const;
 const fps = ref(0);
-let frames = 0, since = performance.now(), next = requestAnimationFrame(function count(now) {
-  frames++;
-  if (now - since >= 500) { fps.value = Math.round((frames * 1000) / (now - since)); frames = 0; since = now; }
+// The game leaves out frames on purpose, so this asks how many it drew.
+let had = game.framesDrawn, since = performance.now(), next = requestAnimationFrame(function count(now) {
+  if (now - since >= 500) { fps.value = Math.round(((game.framesDrawn - had) * 1000) / (now - since)); had = game.framesDrawn; since = now; }
   next = requestAnimationFrame(count);
 });
 onScopeDispose(() => cancelAnimationFrame(next));

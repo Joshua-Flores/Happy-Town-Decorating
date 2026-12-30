@@ -43,7 +43,7 @@ function shopRow(row: Extract<SceneryPiece, { build: 'shopRow' }>, renderer: Ren
     const body = new MeshBuilder();
     body.box(0, 0, -1.36, s.w, s.h, 2.7, [s.wall[0] * tint[0], s.wall[1] * tint[1], s.wall[2] * tint[2]]);
     s.extra(body);
-    for (let i = 0; i < body.data.length; i += MeshBuilder.STRIDE) for (let j = 0; j < 3; j++) body.data[i + 9 + j] *= tint[j];
+    for (const data of [body.data, body.far]) for (let i = 0; i < data.length; i += MeshBuilder.STRIDE) for (let j = 0; j < 3; j++) data[i + 9 + j] *= tint[j];
     const front = new MeshBuilder();
     front.panel(s.w, s.h, 0.012, flip, tint);
     const parts = [new Prop(makeModel(body)), new Prop(makeModel(front, { line: 0, map: renderer.texture(`art/${shop}.jpg`), mapGlow: CONFIG.light.paintedGlow, castShadow: false }))];

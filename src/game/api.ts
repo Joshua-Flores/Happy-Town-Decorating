@@ -95,6 +95,8 @@ export interface GameApi {
   readonly clientName: string;
   readonly tray: TrayItem[];
   readonly state: HudState;
+  /** How many frames have been drawn so far, for the frame counter. */
+  readonly framesDrawn: number;
   onState(listener: (s: HudState) => void): () => void;
   onBubble(listener: (b: Bubble) => void): () => void;
   onSelectionSpot(listener: (s: SelectionSpot) => void): () => void;

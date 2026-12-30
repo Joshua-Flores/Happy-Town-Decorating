@@ -88,7 +88,7 @@ export class ZooScene {
     this.animals = lives.flatMap((l, i) => l.animals.map((a) => ({ id: a.id, body: new AnimalBody(scene, a, site.homes[i].m) })));
     this.people = new CrowdBodies(scene);
     this.keeper = { calm: put(new Prop(personModel('zookeeper', 'calm')), M4.id()), happy: put(new Prop(personModel('zookeeper', 'happy')), M4.id()) };
-    this.lights = new Lights(scene, { at: [0, 0, 0], half: zoo.r + 5, tall: zoo.r * 0.62 + 5 });
+    this.lights = new Lights(scene, { at: [0, 0, 0], half: zoo.r + 5, tall: zoo.r * 0.62 + 5 }, CONFIG.light, 0);
     this.sky = new Sky(renderer.texture(sky, true));
     this.sky.setFlash([0, 0, 0]);
     scene.add(this.sky);
@@ -102,7 +102,7 @@ export class ZooScene {
     for (let i = 0; i < 56; i++) { const a = ((i + rnd(i) * 0.6) / 56) * Math.PI * 2, d = r + 2.4 + rnd(i + 9) * 7; if (Math.abs(Math.sin(a) * d) > 4 || Math.cos(a) < 0) add(townModel(kinds[Math.floor(rnd(i + 5) * kinds.length)]), M4.of(M4.move(Math.sin(a) * d, 0, Math.cos(a) * d), M4.ry(i), M4.scale(1.05 + rnd(i + 3) * 0.6))); }
   }
 
-  draw(dt: number, eye: Vec3, yaw: number, { people, lit, happy, now, calm }: { people: Passerby[]; lit: Passerby | AnimalId | 'keeper' | null; happy: boolean; now: number; calm: boolean }): void {
+  draw(eye: Vec3, yaw: number, { people, lit, happy, now, calm }: { people: Passerby[]; lit: Passerby | AnimalId | 'keeper' | null; happy: boolean; now: number; calm: boolean }): void {
     const { keeper, site: { zoo: { keeper: { at } } } } = this;
     for (const { body, id } of this.animals) body.show(now, calm, lit === id);
     for (const { id, prop } of this.signs) prop.highlight(lit === id);
@@ -113,7 +113,6 @@ export class ZooScene {
     this.sky.position.set(...eye);
     const { ahead } = CONFIG.town.shadow;
     this.lights.shadowsAround([eye[0] - Math.sin(yaw) * ahead, eye[2] - Math.cos(yaw) * ahead]);
-    this.lights.update([], eye, dt);
     this.renderer.show(this.scene);
     this.drawPicture();
     this.renderer.draw();

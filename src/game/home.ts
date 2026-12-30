@@ -52,4 +52,6 @@ export class Home extends Indoors {
   pictures(things: Picture[], done: (key: string, src: string) => void): void { this.line.ask(things, done); }
   /** Call just before a frame is drawn, because pictures are made on the same canvas. */
   drawPicture(): void { this.line.draw(); }
+  /** Pictures are still being made. */
+  get isBusy(): boolean { return this.line.isBusy; }
 }

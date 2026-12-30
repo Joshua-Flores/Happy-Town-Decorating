@@ -15,6 +15,8 @@ export class ThingPictures {
   private readonly made = new Map<string, string>();
   constructor(private readonly renderer: Renderer) {}
 
+  /** Pictures are still being made. */
+  get isBusy(): boolean { return this.waiting.length > 0; }
   /** A new batch replaces whatever is still waiting. */
   ask(things: Picture[], done: (key: string, src: string) => void): void { this.waiting = [...things]; this.done = done; }
   /** Call just before the frame is drawn, because pictures are made on the same canvas. */

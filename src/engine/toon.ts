@@ -1,6 +1,6 @@
 import {
   BackSide, BufferGeometry, Color, DataTexture, DoubleSide, Group, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, Mesh,
-  MeshToonMaterial, RedFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, type Texture,
+  MeshToonMaterial, RedFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector3, type Texture,
 } from 'three';
 import { CONFIG } from '../config';
 import type { VecLike } from './math';
@@ -95,44 +95,51 @@ export interface ModelOptions {
 /** One uploaded model. Make as many `Prop`s from it as you like. */
 export interface Model {
   geometry: BufferGeometry;
+  /** Fewer triangles, for when it is small on the screen. Null when that wouldn't save much. */
+  far: BufferGeometry | null;
   materials: MeshToonMaterial[];
   line: number;
   castShadow: boolean;
 }
 
-export function makeModel(mesh: MeshBuilder, { line = CONFIG.outline.item, map, mapGlow = 0, castShadow = true, under = 0 }: ModelOptions = {}): Model {
-  const S = MeshBuilder.STRIDE, src = mesh.data, tri = S * 3;
-  // Triangles that glow by the same amount share a material, so sort them into runs.
-  const runs = new Map<number, number[]>();
-  for (let o = 0; o < src.length; o += tri) {
-    const glow = src[o + 12], run = runs.get(glow);
-    if (run) run.push(o); else runs.set(glow, [o]);
-  }
-  const data = new Float32Array(src.length), geometry = new BufferGeometry(), materials: MeshToonMaterial[] = [];
+/** Uploads triangles. The ones that glow by the same amount share a material, so they are sorted into runs in the order of `glows`. */
+function upload(src: readonly number[], glows: readonly number[]): BufferGeometry {
+  const S = MeshBuilder.STRIDE, tri = S * 3, data = new Float32Array(src.length), geometry = new BufferGeometry();
   let at = 0;
-  for (const [glow, starts] of [...runs].sort((a, b) => a[0] - b[0])) {
+  glows.forEach((glow, material) => {
     const first = at;
-    for (const o of starts) {
+    for (let o = 0; o < src.length; o += tri) {
+      if (src[o + 12] !== glow) continue;
       for (let i = 0; i < tri; i++) data[at + i] = src[o + i];
       for (let v = 0; v < tri; v += S) for (let c = 0; c < 3; c++) data[at + v + 9 + c] = toLinear(src[o + v + 9 + c]);
       at += tri;
     }
-    const n = starts.length * 3, m = new MeshToonMaterial({ vertexColors: true, gradientMap: ramp, side: DoubleSide, map: map ?? null });
-    if (under) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = under; }
-    if (glow > 0) glowFromWithin(m, glow);
-    if (map && mapGlow) { m.emissive.setScalar(mapGlow); m.emissiveMap = map; }
-    geometry.addGroup(first / S, n, materials.length);
-    materials.push(m);
-  }
+    if (at > first) geometry.addGroup(first / S, (at - first) / S, material);
+  });
   const buffer = new InterleavedBuffer(data, S);
   const attribute = (name: string, size: number, offset: number) => geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
   attribute('position', 3, 0); attribute('normal', 3, 3); attribute('outlineNormal', 3, 6); attribute('color', 3, 9); attribute('uv', 2, 13);
   geometry.computeBoundingSphere();
-  return { geometry, materials, line, castShadow };
+  return geometry;
+}
+
+export function makeModel({ data, far }: MeshBuilder, { line = CONFIG.outline.item, map, mapGlow = 0, castShadow = true, under = 0 }: ModelOptions = {}): Model {
+  const S = MeshBuilder.STRIDE, seen = new Set<number>(), { triangles, left } = CONFIG.detail.worth;
+  for (let o = 12; o < data.length; o += S * 3) seen.add(data[o]);
+  const glows = [...seen].sort((a, b) => a - b), materials = glows.map((glow) => {
+    const m = new MeshToonMaterial({ vertexColors: true, gradientMap: ramp, side: DoubleSide, map: map ?? null });
+    if (under) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = under; }
+    if (glow > 0) glowFromWithin(m, glow);
+    if (map && mapGlow) { m.emissive.setScalar(mapGlow); m.emissiveMap = map; }
+    return m;
+  });
+  // Things with a picture on them are flat, so there is nothing to simplify.
+  const simpler = !map && data.length > triangles * S * 3 && far.length < data.length * left;
+  return { geometry: upload(data, glows), far: simpler ? upload(far, glows) : null, materials, line, castShadow };
 }
 
 /** Frees a model that won't be used again. */
-export function disposeModel(m: Model): void { m.geometry.dispose(); m.materials.forEach((x) => x.dispose()); }
+export function disposeModel(m: Model): void { m.geometry.dispose(); m.far?.dispose(); m.materials.forEach((x) => x.dispose()); }
 
 const outlines = new Map<string, ShaderMaterial>();
 const outlineFor = (thickness: number, opacity = 1, color: string = CONFIG.outline.color): ShaderMaterial => {
@@ -147,6 +154,9 @@ export class Prop extends Group {
   private readonly plain: MeshToonMaterial[];
   private tinted: MeshToonMaterial[] | null = null;
   private readonly line: Mesh<BufferGeometry, ShaderMaterial> | null = null;
+  /** The middle of it in the world, now and when shadows were last drawn. */
+  private readonly middle = new Vector3();
+  private readonly shadowed = new Vector3(Infinity);
 
   constructor(private readonly model: Model, { opacity = 1 } = {}) {
     super();
@@ -165,7 +175,26 @@ export class Prop extends Group {
       this.line = line;
     }
     this.matrixAutoUpdate = false;
+    for (const part of this.children) part.matrixAutoUpdate = false; // they never move on their own
   }
+
+  /**
+   * Picks how much detail it needs, seen from `eye`. `perMeter` is how many pixels a meter is, one meter away, and `full` is for photos.
+   * Returns whether it is close and has moved so far that shadows can't wait.
+   */
+  fit(eye: Vector3, perMeter: number, full: boolean): boolean {
+    const { small, line: thin, back } = CONFIG.detail, { fast } = CONFIG.shadows, { geometry, far, castShadow } = this.model, { body, line, middle } = this;
+    const { center, radius } = geometry.boundingSphere!, reach = radius * this.matrix.getMaxScaleOnAxis(), away = Math.max(0.05, middle.copy(center).applyMatrix4(this.matrix).distanceTo(eye));
+    if (far) body.geometry = !full && (2 * reach * perMeter) / away < small * (body.geometry === far ? back : 1) ? far : geometry;
+    if (line) {
+      const { near, perMeter: more, maxMeters } = CONFIG.outline, wide = line.material.uniforms.thickness.value * (near + more * Math.min(away, maxMeters));
+      line.geometry = body.geometry;
+      line.visible = full || (wide * perMeter) / Math.max(0.05, away - reach) >= thin * (line.visible ? 1 : back);
+    }
+    return castShadow && away - reach < fast.within && middle.distanceTo(this.shadowed) > fast.moved;
+  }
+  /** Shadows are drawn with it where it is now. */
+  shadow(): void { this.shadowed.copy(this.middle); }
 
   /** Covers it with another picture. Only for models that were made with one, and that no other prop shares. */
   cover(map: Texture): void { for (const m of this.model.materials) m.map = map; }

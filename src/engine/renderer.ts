@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { touch } from '../device';
 import { Effects } from './effects';
 import { M4, type Vec3 } from './math';
-import { Pace } from './pace';
+import { Beat, Pace } from './pace';
 import { NO_AO_LAYER, Prop, type Model } from './toon';
 
 /** Where the camera is and which way it looks. Angles are radians. */
@@ -23,6 +23,13 @@ export class Renderer {
   private sharpest = Infinity;
   /** Phones that are too slow for everything get a simpler picture. */
   private readonly pace = touch ? new Pace([() => { this.effects.on.ao = false; }, () => { this.sharpest = 1; }, () => { this.effects.on.bloom = false; }]) : null;
+  /** A menu is open, so frames come slowly on purpose. */
+  resting = false;
+  private readonly shadows = new Beat(8);
+  /** The next frame is a photo: everything in full detail. */
+  private photo = false;
+  /** Shadows can't wait for their turn. */
+  private hurry = true;
   private width = 0;
   private height = 0;
 
@@ -33,7 +40,7 @@ export class Renderer {
     this.gl = new WebGLRenderer({ canvas, context });
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = PCFShadowMap;
-    this.gl.shadowMap.autoUpdate = false; // draw() asks for shadows once a frame, however many passes there are
+    this.gl.shadowMap.autoUpdate = false; // draw() says when, and never more than once a frame, however many passes there are
     const { haze } = CONFIG.light;
     this.scene.fog = new Fog(haze.color, haze.near, haze.far);
     this.gl.setClearColor(haze.color);
@@ -57,7 +64,7 @@ export class Renderer {
   }
 
   /** Which scene the next frames show. */
-  show(scene: Scene): void { if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); } }
+  show(scene: Scene): void { if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); this.hurry = true; } }
 
   aim(view: View): void {
     const c = this.camera;
@@ -73,12 +80,20 @@ export class Renderer {
   /** For photos, which are wide. On a screen that isn't, it looks around further, so that everybody is still in the picture. */
   aimPhoto(view: View): void {
     const wide = 16 / 9, aspect = this.canvas.clientWidth / this.canvas.clientHeight;
+    this.photo = true;
     this.aim(aspect < wide ? { ...view, fov: 2 * Math.atan((Math.tan(view.fov / 2) * wide) / aspect) } : view);
   }
 
   draw(): void {
-    this.pace?.frame(performance.now());
-    this.gl.shadowMap.needsUpdate = true;
+    const now = performance.now(), { showing: scene, camera, photo } = this, perMeter = (this.canvas.height / 2) * camera.projectionMatrix.elements[5], props: Prop[] = [];
+    if (!this.resting) this.pace?.frame(now);
+    let hurry = this.hurry || photo;
+    for (const p of scene.children) if (p instanceof Prop && p.visible) { props.push(p); if (p.fit(camera.position, perMeter, photo)) hurry = true; }
+    // Where everything is, worked out once. Three.js would do it again for every pass.
+    scene.matrixWorldAutoUpdate = false;
+    scene.updateMatrixWorld();
+    if (this.shadows.ready(now, CONFIG.shadows.perSecond, hurry)) { this.gl.shadowMap.needsUpdate = true; for (const p of props) p.shadow(); }
+    this.photo = this.hurry = false;
     if (this.effects.active) this.effects.render(); else this.gl.render(this.showing, this.camera);
   }
 

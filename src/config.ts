@@ -269,4 +269,14 @@ export const CONFIG = {
   outline: { color: '#4A2440', near: 0.45, perMeter: 0.11, maxMeters: 16, item: 0.0065, person: 0.005, rope: 0.0035 },
   sky: { brightness: 1.25, zenith: '#7480D2', horizon: '#FFD08C', zenithFrom: 0.25, zenithTo: 1.15, zenithMix: 0.8, horizonTo: 0.55, horizonMix: 0.85 },
   maxPixelRatio: 2,
+
+  // ---------- drawing less, so phones stay cool ----------
+  frames: { most: 60, menus: 30 }, // drawn each second at most: while you play, and while a menu, a card or the character maker is open
+  detail: {
+    small: 60, // things smaller than this on the screen, in pixels, are drawn with fewer triangles
+    line: 0.3, // outlines thinner than this, in pixels, are left out
+    back: 1.1, // it has to be this many times larger before the detail comes back, so nothing flickers in between
+    worth: { triangles: 150, left: 0.8 }, // models with fewer triangles than this, or that keep more than this part of them, only have the detailed version
+  },
+  shadows: { perSecond: 30, fast: { moved: 0.03, within: 15 } }, // how often shadows are drawn again. When something closer than `within` meters has moved further than `moved` since then, it is right away: a shadow that is late makes stripes on whoever is moving
 };

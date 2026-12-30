@@ -134,7 +134,7 @@ export class ZooVisit {
     canvas.classList.remove('hold');
     canvas.classList.toggle('over', !!over);
     this.pet.draw(this.scene!.scene, player.view, calm, over === 'panda');
-    this.scene!.draw(dt, pos, player.view.yaw, { people: this.crowd.people, lit: over === 'panda' || over === 'gate' ? null : over, happy: now < this.speech.until && !talking, now, calm });
+    this.scene!.draw(pos, player.view.yaw, { people: this.crowd.people, lit: over === 'panda' || over === 'gate' ? null : over, happy: now < this.speech.until && !talking, now, calm });
     // The welcome is only heard close to the zookeeper.
     const at = this.headOf(person ?? 'keeper'), hears = talking || Math.hypot(at[0] - pos[0], at[2] - pos[2]) < CONFIG.zoo.hears;
     return { text: hears && now < this.speech.until ? this.speech.text : '', at: renderer.toScreen([at[0], at[1] + CONFIG.zoo.bubble, at[2]]) };

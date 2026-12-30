@@ -16,9 +16,8 @@ export class Lights {
   private readonly from: Vec3;
   private readonly flash = new HemisphereLight(0xffffff, 0x555555, 0);
 
-  /** `area` is what the shadows have to cover. */
-  constructor(scene: Scene, area: { at: Vec3; half: number; tall: number }, { sun, fill }: { sun: { from: Vec3; color: string; strength: number; softness: number; mapSize: number }; fill: { sky: string; ground: string; strength: number } } = CONFIG.light) {
-    const { pool } = CONFIG.light;
+  /** `area` is what the shadows have to cover. Every light in the pool costs time, lit or not, so a place without lamps has a `pool` of 0. */
+  constructor(scene: Scene, area: { at: Vec3; half: number; tall: number }, { sun, fill }: { sun: { from: Vec3; color: string; strength: number; softness: number; mapSize: number }; fill: { sky: string; ground: string; strength: number } } = CONFIG.light, pool = CONFIG.light.pool.size) {
     const light = new DirectionalLight(sun.color, sun.strength);
     light.castShadow = true;
     this.sun = light;
@@ -32,9 +31,9 @@ export class Lights {
     light.shadow.normalBias = 0;
     light.shadow.bias = -0.0009;
     scene.add(light, light.target, new HemisphereLight(fill.sky, fill.ground, fill.strength), this.flash);
-    this.pool = Array.from({ length: pool.size }, () => new PointLight(0xffffff, 0, 1, pool.falloff));
+    this.pool = Array.from({ length: pool }, () => new PointLight(0xffffff, 0, 1, CONFIG.light.pool.falloff));
     this.held = this.pool.map(() => null);
-    scene.add(...this.pool);
+    for (const lamp of this.pool) scene.add(lamp);
   }
 
   /** Where shadows are worked out: around a spot in town, or over the whole area when there is none. */

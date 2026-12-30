@@ -109,12 +109,13 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - The round button in the top left corner fills the whole screen with the game, and Esc or the same button goes back. It only shows where the browser allows it, so not in Safari on an iPhone
 - On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
 - A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
+- To keep phones cool, the game draws 60 frames a second at most, and 30 while a menu, a card or the character maker is open (`frames` in `src/config.ts`)
 
 ## Stack
 
 - Vite, TypeScript (strict), Three.js with `WebGLRenderer`
 - Vue 3 `<script setup>` for the HUD, phone and menus only
-- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, the sounds, the character maker, the town, the house, the shop, the furniture store, the zoo and the office
+- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, what is drawn how often, the sounds, the character maker, the town, the house, the shop, the furniture store, the zoo and the office
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
@@ -155,6 +156,13 @@ Run the prototype with any static server, for example `npx serve prototype`. Ope
 **Color.** Three.js's default color management. The numbers in `models.js` are sRGB, so vertex colors are converted to linear on load. Color textures are marked `SRGBColorSpace`. Tone mapping stays off.
 
 **Lantern light.** A fixed pool of 10 point lights with no shadows, handed to the nearest lanterns. The pool never changes size, because adding or removing a light makes Three.js rebuild every material.
+
+**Drawing less.** Phones get hot from how much is drawn each second, so (all numbers are in `src/config.ts`):
+
+- `MeshBuilder` makes every model twice: `data` has all of it, and `far` has rounder shapes with about half as many steps. `Prop.fit` picks one by how large it is on the screen (`detail`), and leaves out outlines that are too thin to see. Code that changes `data` after a model is built has to change `far` too, or people far away come out the wrong shape. `tests/drawing.spec.ts` checks that both are the same size.
+- Shadows are drawn 30 times a second (`shadows`), but right away when something close moves fast. Without that, stripes flicker over her while she walks.
+- Photos are always in full detail, with fresh shadows.
+- Every light in the pool costs time, even when it is off. The zoo has no lamps, so it has no pool.
 
 **Drawing order.** Fireworks are drawn last with depth writes off, so rooftops hide them. `alpha: false` is not enough to stop them fading in the photo: Three.js always asks for a canvas with alpha. Create the WebGL context with `alpha: false` and pass it to the renderer.
 

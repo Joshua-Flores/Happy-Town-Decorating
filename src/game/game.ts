@@ -15,6 +15,7 @@ import type { DecorationId, Level, Town } from '../data/types';
 import { zoo, type AnimalId } from '../data/zoo';
 import type { EffectName } from '../engine/effects';
 import { clamp, M4, type Vec3 } from '../engine/math';
+import { Beat } from '../engine/pace';
 import { Renderer, type View } from '../engine/renderer';
 import { GROWN_UP } from '../models/avatar';
 import { placeOf, ray, type Item, type ThingId } from './aiming';
@@ -86,6 +87,8 @@ export class Game implements GameApi {
   private last: Score;
   private now = 0;
   private previous = performance.now();
+  private readonly beat = new Beat(2);
+  framesDrawn = 0;
   private speech: { text: string; until: number };
   private hoppedAt = -9;
   private changedLookAt = -9;
@@ -512,9 +515,19 @@ export class Game implements GameApi {
   private tell(change: Partial<HudState>): void { this.state = { ...this.state, ...change }; this.stateListeners.forEach((fn) => fn(this.state)); }
 
   // ---------- each frame ----------
+  /** A menu, a card or the character maker is open, so fewer frames are enough. Pictures for it come one per frame, so those are finished first. */
+  private get isResting(): boolean {
+    const { menuOpen, making, picking, shop, animal, drawing, office, place } = this.state;
+    if (!(menuOpen || making || picking || shop?.browsing || shop?.looking || animal || drawing || office?.naming)) return false;
+    return !((making || place === 'shop') && this.maker.isBusy) && !((place === 'home' || place === 'shop' || place === 'office') && this.home.isBusy);
+  }
   private readonly frame = (ms: number): void => {
     requestAnimationFrame(this.frame);
     if (this.state.photo) { this.previous = ms; return; }
+    const { most, menus } = CONFIG.frames, resting = this.isResting;
+    if (!this.beat.ready(ms, resting ? menus : most)) return;
+    this.framesDrawn++;
+    this.renderer.resting = resting;
     const dt = Math.min(0.05, (ms - this.previous) / 1000), calm = calmQuery.matches, { level, world, player, controls } = this;
     this.previous = ms;
     this.now += dt;

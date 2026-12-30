@@ -23,6 +23,9 @@ export class Maker {
 
   constructor(private readonly town: Town) {}
 
+  /** Pictures are still being made. */
+  get isBusy(): boolean { return this.waiting.length > 0; }
+
   open(): void { this.spin = 0; this.framing = null; }
   close(): void { this.waiting = []; this.made.clear(); }
 
