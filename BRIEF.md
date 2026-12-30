@@ -106,6 +106,7 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - The marimba tunes for the panda, doors and talking, and the camera click for the photo
 - Fireworks are loudest right under them, get quieter the further you walk into town, and can't be heard at your house. With reduced motion you only hear the first burst
 - It is quiet inside your house, and all sound stops while you look at another tab
+- The round button in the top left corner fills the whole screen with the game, and Esc or the same button goes back. It only shows where the browser allows it, so not in Safari on an iPhone
 - On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
 - A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
 

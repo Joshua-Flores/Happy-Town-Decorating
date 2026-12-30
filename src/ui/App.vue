@@ -2,6 +2,7 @@
 import CharacterMaker from './CharacterMaker.vue';
 import DecorationTray from './DecorationTray.vue';
 import DrawCard from './DrawCard.vue';
+import FullScreenButton from './FullScreenButton.vue';
 import GameMenu from './GameMenu.vue';
 import HousePicker from './HousePicker.vue';
 import HouseTray from './HouseTray.vue';
@@ -49,6 +50,7 @@ const look = new URLSearchParams(location.search).has('look');
   </div>
   <CharacterMaker v-if="state.making === 'you'" />
   <PandaMaker v-if="state.making === 'panda'" />
+  <FullScreenButton />
   <GameMenu />
   <PhotoCard />
   <TurnSideways />
