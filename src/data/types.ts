@@ -133,10 +133,9 @@ export interface Town {
   /** Curves through these points. */
   roads: { width: number; through: [number, number][] }[];
   plazas: { at: [number, number]; r: number }[];
-  things: { build: TownModelId; at: [number, number]; turn?: number; scale?: number }[];
+  /** `birds` is a tree with birds singing in it. */
+  things: { build: TownModelId; at: [number, number]; turn?: number; scale?: number; birds?: true }[];
   pond: { at: [number, number]; half: [number, number] };
-  /** Where the most birds sing. */
-  park: { at: [number, number]; r: number };
   /** It crosses the pond from north to south. */
   bridge: { at: [number, number]; length: number; width: number; rise: number };
   /** Each one swims in a circle: middle, size, seconds for one round, and where it starts, from 0 to 1. */

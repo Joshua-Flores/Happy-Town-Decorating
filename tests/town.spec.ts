@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { lanternStreet } from '../src/data/levels/lantern-street';
 import { town } from '../src/data/town';
 import type { Solid } from '../src/data/types';
+import { CONFIG } from '../src/config';
+import { perches } from '../src/game/perches';
 import { solidsOf } from '../src/game/solids';
 import { heightAt, Walker } from '../src/game/walker';
 import { visitGate } from './visit';
@@ -70,6 +72,23 @@ test('wandering anywhere, you never end up inside something or outside the hedge
     }
   }
   expect(bad).toEqual([]);
+});
+
+test('every tree you hear birds in has birds you can see, on all sides', () => {
+  const trees = town.things.filter((t) => t.birds);
+  expect(trees.length).toBeGreaterThan(0);
+  for (const t of trees) {
+    const all = perches(t), high = CONFIG.town.birds.hop.high;
+    expect(all.length, t.build).toBe(CONFIG.town.birds.inTree);
+    for (const { seat: [x, y, z], at, way } of all) {
+      expect(y).toBeGreaterThan(2); // out of reach
+      expect(y).toBeLessThan(5 + high);
+      expect(Math.hypot(x - t.at[0], z - t.at[1])).toBeGreaterThan(Math.hypot(at[0] - t.at[0], at[2] - t.at[1])); // outside the leaves
+      expect(Math.cos(way - Math.atan2(x - t.at[0], z - t.at[1]))).toBeGreaterThan(0.99); // and looking out of the tree
+    }
+    const ways = all.map((p) => ((p.way % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)).sort((a, b) => a - b);
+    ways.forEach((w, i) => expect((ways[(i + 1) % ways.length] - w + Math.PI * 2) % (Math.PI * 2)).toBeLessThan(Math.PI * 0.8));
+  }
 });
 
 // ---------- in the game ----------

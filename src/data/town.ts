@@ -44,8 +44,8 @@ export const town: Town = {
     ...[0.25, 0.75, 1.25, 1.75].map((q) => ({ build: 'flowerBed' as const, at: [-50 + Math.cos(q * Math.PI) * 4.9, 12.5 + Math.sin(q * Math.PI) * 4.9] as [number, number], turn: Math.PI / 2 - q * Math.PI })),
     { build: 'bench', at: [-57.7, 10.4], turn: EAST }, { build: 'bench', at: [-42.3, 10.4], turn: -EAST }, { build: 'bench', at: [-57.7, 16.8], turn: EAST + 0.3 }, { build: 'bench', at: [-42.3, 16.8], turn: -EAST - 0.3 },
     { build: 'bench', at: [-63.6, 30], turn: EAST }, { build: 'bench', at: [-36.4, 30], turn: -EAST },
-    { build: 'blossom', at: [-60, 6] }, { build: 'blossom', at: [-40, 6.4], turn: 2 }, { build: 'blossom', at: [-63.5, 24.5], turn: 1 }, { build: 'blossom', at: [-35.5, 35.6], turn: 3, scale: 0.9 }, { build: 'blossom', at: [-57.5, 37.5], turn: 4 },
-    { build: 'oak', at: [-70, 8] }, { build: 'oak', at: [-30, 8.5], turn: 2 }, { build: 'oak', at: [-69, 21], turn: 1, scale: 1.15 }, { build: 'pine', at: [-71.5, 29] }, { build: 'pine', at: [-66, 34.5], scale: 0.85 }, { build: 'oak', at: [-29, 22], turn: 3 }, { build: 'pine', at: [-28.5, 30], scale: 1.1 }, { build: 'oak', at: [-43.6, 37.6], turn: 5, scale: 0.8 },
+    { build: 'blossom', at: [-60, 6] }, { build: 'blossom', at: [-40, 6.4], turn: 2 }, { build: 'blossom', at: [-63.5, 24.5], turn: 1, birds: true }, { build: 'blossom', at: [-35.5, 35.6], turn: 3, scale: 0.9 }, { build: 'blossom', at: [-57.5, 37.5], turn: 4 },
+    { build: 'oak', at: [-70, 8], birds: true }, { build: 'oak', at: [-30, 8.5], turn: 2 }, { build: 'oak', at: [-69, 21], turn: 1, scale: 1.15 }, { build: 'pine', at: [-71.5, 29] }, { build: 'pine', at: [-66, 34.5], scale: 0.85 }, { build: 'oak', at: [-29, 22], turn: 3, birds: true }, { build: 'pine', at: [-28.5, 30], scale: 1.1 }, { build: 'oak', at: [-43.6, 37.6], turn: 5, scale: 0.8, birds: true },
     { build: 'flowers', at: [-61, 18.5] }, { build: 'flowers', at: [-38.5, 19.5], turn: 1 }, { build: 'flowers', at: [-66, 10.5], turn: 2 }, { build: 'flowers', at: [-33, 10.8], turn: 3 }, { build: 'flowers', at: [-46, 5], turn: 4 }, { build: 'flowers', at: [-54, 4.6], turn: 5 },
     // Gardens and verges.
     { build: 'oak', at: [-107, -8], turn: 1 }, { build: 'blossom', at: [-106, 6], turn: 2 }, { build: 'pine', at: [-107.5, 1] }, { build: 'oak', at: [-88.2, -14], turn: 4, scale: 0.8 }, { build: 'flowers', at: [-88.6, -5.4] }, { build: 'flowers', at: [-103, -5.6], turn: 2 },
@@ -54,7 +54,6 @@ export const town: Town = {
     { build: 'flowers', at: [-70, -7.6], turn: 1 }, { build: 'flowers', at: [-51, -8], turn: 2 }, { build: 'flowers', at: [-23.5, -7.6], turn: 3 }, { build: 'flowers', at: [-84.5, 5.5], turn: 4 }, { build: 'flowers', at: [-66, 48], turn: 1 }, { build: 'flowers', at: [-40, 47.6], turn: 2 }, { build: 'flowers', at: [-16.6, 13], turn: 3 },
   ],
   pond: { at: [-50, 30], half: [11.5, 6] },
-  park: { at: [-50, 20], r: 14 },
   bridge: { at: [-50, 30], length: 15, width: 2.7, rise: 1.15 },
   ducks: [{ at: [-56, 29.6], r: 1.7, round: 26, from: 0 }, { at: [-56, 29.6], r: 1.7, round: 26, from: 0.1 }, { at: [-56, 29.6], r: 1.7, round: 26, from: 0.18 }, { at: [-43.6, 30.6], r: 1.9, round: -34, from: 0.5 }],
   fountain: [-50, 12.5],

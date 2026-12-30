@@ -8,8 +8,9 @@ import { townModel } from '../models';
 import { townGround } from '../models/ground';
 import type { SignPicture } from '../models/labels';
 import { WALL } from '../models/street';
-import { bridge, drop, footRing, gate, gateLeaf, jet, pond, TOWN_MODELS, type TownModel } from '../models/town';
+import { BIRD_KINDS, bridge, drop, footRing, gate, gateLeaf, jet, leafOf, pond, songbird, TOWN_MODELS, twig, type TownModel } from '../models/town';
 import { paintedWords, standSigns } from './signs';
+import { perches } from './perches';
 import { placed } from './solids';
 
 const LEAF = 1.6; // meters from the middle of the gate to its hinges
@@ -21,6 +22,7 @@ export class TownScene {
   readonly lamps: LampSpec[] = [];
   private readonly leaves: Prop[];
   private readonly ducks: Prop[];
+  private readonly birds: { prop: Prop; at: Vec3; way: number }[];
   private readonly water: { jet: Prop; drops: Prop[] };
   private readonly ring: Prop;
   private open = 0;
@@ -50,6 +52,11 @@ export class TownScene {
 
     const duck = townModel('duck');
     this.ducks = town.ducks.map(() => this.stand(duck, M4.id()));
+    const birds = Array.from({ length: BIRD_KINDS }, (_, kind) => made((g) => songbird(g, kind), CONFIG.outline.person));
+    this.birds = town.things.filter((t) => t.birds).flatMap((t, n) => {
+      const branch = made((g) => twig(g, leafOf(t.build)), CONFIG.outline.rope);
+      return perches(t).map(({ at, way, seat }, i) => { this.stand(branch, M4.of(M4.move(...at), M4.ry(way))); return { prop: this.stand(birds[(i + n) % BIRD_KINDS], M4.id()), at: seat, way }; });
+    });
     const drops = made(drop, 0);
     this.water = { jet: this.stand(made(jet, 0), M4.id()), drops: Array.from({ length: 22 }, () => this.stand(drops, M4.id())) };
     this.ring = this.stand(made(footRing, 0), M4.id());
@@ -69,12 +76,19 @@ export class TownScene {
     if (at) this.ring.setMatrix(M4.of(M4.move(at[0], y + 0.01, at[1]), M4.scale(calm ? 1 : 1 + Math.sin(now * 7) * 0.09)));
   }
 
-  /** Ducks and water. They hold still for people who prefer less motion. */
+  /** Ducks, birds and water. They hold still for people who prefer less motion. */
   live(now: number, calm: boolean): void {
     const t = calm ? 0 : now, { ducks, fountain: [x, z] } = this.town;
     ducks.forEach((d, i) => {
       const a = (t / d.round + d.from) * Math.PI * 2, way = Math.sign(d.round);
       this.ducks[i].setMatrix(M4.of(M4.move(d.at[0] + Math.cos(a) * d.r, 0.01 + Math.sin(t * 1.7 + i) * 0.012, d.at[1] + Math.sin(a) * d.r), M4.ry(-a + (way < 0 ? Math.PI : 0)), M4.rz(Math.sin(t * 2.1 + i * 2) * 0.05)));
+    });
+    const { size, turn: [soon, late], hop, sing } = CONFIG.town.birds;
+    this.birds.forEach(({ prop, at: [bx, by, bz], way }, i) => {
+      // Each has its own rhythm. With every hop it looks another way, mostly out of the tree, and in between it sings now and then.
+      const every = soon + rnd(i + 60) * (late - soon), beat = t / every + rnd(i + 80), n = Math.floor(beat), since = (beat - n) * every, k = Math.min(1, since / hop.seconds), look = (m: number) => way + (rnd(i * 7 + m) - 0.5) * 2.6;
+      const puff = rnd(i * 3 + n) < 0.5 && k === 1 ? Math.max(0, Math.sin(since * sing.speed)) * sing.big : 0;
+      prop.setMatrix(M4.of(M4.move(bx, by + Math.sin(k * Math.PI) * hop.high * (calm ? 0 : 1), bz), M4.ry(calm ? way : look(n - 1) + (look(n) - look(n - 1)) * k), M4.scale(size * (1 + puff * 0.6), size * (1 + puff), size * (1 + puff * 0.6))));
     });
     this.water.jet.setMatrix(M4.of(M4.move(x, 2.2, z), M4.scale(1, 0.72 + Math.sin(t * 5) * 0.07, 1)));
     this.water.drops.forEach((p, i) => {

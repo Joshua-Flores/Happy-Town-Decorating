@@ -37,6 +37,8 @@ export interface AnimalHome {
   facts: [string, ...string[]];
   /** Which way it is from the middle of the zoo, in degrees. 0 is the way in, and 90 is to the right of it on the map (east). */
   way: number;
+  /** You hear birds here. */
+  birds?: true;
   /** It stands inside the big path, and not around it. */
   inside?: true;
   floor: string;
@@ -321,7 +323,7 @@ export const zoo: Zoo = {
       who: [{ size: 1.36 }, { size: 1.26 }, { size: 0.68 }, { size: 0.64 }],
     },
     {
-      animal: 'parrot', name: 'Parrots', many: 'parrots', way: 270, inside: true, floor: '#7DB56C', fence: '#5C9C6A',
+      animal: 'parrot', name: 'Parrots', many: 'parrots', way: 270, inside: true, birds: true, floor: '#7DB56C', fence: '#5C9C6A',
       facts: [
         'Parrots can copy sounds. Some of them even learn to say words!',
         'A parrot holds its food with one foot, like a hand.',

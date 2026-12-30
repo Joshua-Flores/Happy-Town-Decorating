@@ -66,7 +66,7 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - A wish plays two notes on a marimba. When the client is fully happy, it is a tune on a kalimba
 - Fireworks boom and crackle, without a whistle. You hear every burst, and the ones after the first are quieter
 - Her footsteps are soft shoes, very quiet, and sound like what she walks on: stone, grass, the bridge, wood, tiles or carpet. In the house that is whichever floor you chose. The panda's steps make no sound
-- Outdoors you hear birds, very quietly, and the most of them in the park. Ducks quack now and then near the pond. The fountain makes no sound
+- Every sound outdoors comes from a place, from its own side, and fades as you walk away. Nothing plays everywhere. Birds sing, very quietly, in a few trees around the park (`birds` in `src/data/town.ts`) and at the parrots in the zoo. Ducks quack now and then at the pond. The fountain makes no sound
 - Lantern Street starts silent. Guests arrive as you decorate, so you hear a murmur that grows, without any words
 - The panda has no voice for now, only its little marimba tunes
 - Later: music
@@ -102,8 +102,9 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - The happiness formula: 17 points per wish, 8 per extra decoration up to 32, done at 100. "Lots of red lanterns" means 4.
 - The camera feel and lighting values in `src/config.ts`
 - What each thing is made of (`material` in `src/data/decorations.ts` and `src/data/furniture.ts`), and that small things sound higher and quieter
+- The birds in the singing trees: four in each, blue, yellow or robin red, sitting on twigs. They hop, look around and puff up a little (`town.birds` in `src/config.ts`). With reduced motion they sit still
 - The marimba tunes for the panda, doors and talking, and the camera click for the photo
-- Fireworks sound quieter the further you walk into town, and with reduced motion you only hear the first burst
+- Fireworks are loudest right under them, get quieter the further you walk into town, and can't be heard at your house. With reduced motion you only hear the first burst
 - It is quiet inside your house, and all sound stops while you look at another tab
 - On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
 - A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)

@@ -352,9 +352,33 @@ const EARRINGS: Draw<'earrings'> = {
   hearts: (g, c) => { for (const s of SIDES) ear(g, s, (q) => { q.ball(0, 0.012, 0, 0.013, 0.013, 0.013, c, 8, 6); q.with(M4.move(0, -0.045, 0), (r) => plate(r, HEART, 0.045, 0.016, c)); }); },
 };
 
+interface Freckle { x: number; y: number; size: number; /** How much it stands out from the skin, from 0 to 1. */ strong: number; seed: number }
+/** Scattered like real ones: most over the nose and the tops of the cheeks, fewer further out, all a bit different, and not the same left and right. */
+const FRECKLES = ((): Freckle[] => {
+  let n = 0;
+  const random = () => { const v = Math.sin(++n * 127.1) * 43758.5453; return v - Math.floor(v); }, all: Freckle[] = [];
+  for (let tries = 0; tries < 4000 && all.length < 54; tries++) {
+    const x = (random() * 2 - 1) * 0.185, y = -0.028 - random() * 0.09, side = Math.abs(x), size = 0.0022 + 0.0034 * random() ** 2.2;
+    const likely = Math.exp(-(((side - 0.085) / 0.065) ** 2) - ((y + 0.078) / 0.026) ** 2) + 0.55 * Math.exp(-((side / 0.035) ** 2) - ((y + 0.05) / 0.018) ** 2);
+    const inEye = ((side - 0.092) / 0.05) ** 2 + ((y + 0.015) / 0.066) ** 2 < 1, onNose = (x / 0.018) ** 2 + ((y + 0.062) / 0.015) ** 2 < 1, byMouth = side < 0.066 && y < -0.088;
+    if (random() > likely || inEye || onNose || byMouth || all.some((f) => Math.hypot(f.x - x, f.y - y) < (f.size + size) * 1.25)) continue;
+    all.push({ x, y, size, strong: 0.35 + 0.5 * random(), seed: random() * TAU });
+  }
+  return all;
+})();
+/** A spot of darker skin that lies flat on the face and fades out at its edge. It has no thickness, so it gets no outline. */
+function freckle(g: MeshBuilder, { x, y, size, strong, seed }: Freckle, skin: Rgb): void {
+  const [a, b, c] = HEAD_SIZE, n = 10, color = mixc(skin, [skin[0] * 0.64, skin[1] * 0.52, skin[2] * 0.42], strong), pts: Vec3[] = [], tris: number[][] = [];
+  const on = (px: number, py: number, out: number): Vec3 => [px, hy + py, c * Math.sqrt(1 - (px / a) ** 2 - (py / b) ** 2) + out];
+  for (const k of [0.5, 1]) for (let i = 0; i < n; i++) { const t = (i / n) * TAU, r = size * k * (1 + 0.16 * Math.sin(2 * t + seed) + 0.09 * Math.sin(3 * t + seed * 2.3)); pts.push(on(x + Math.cos(t) * r, y + Math.sin(t) * r, k < 1 ? 0.0006 : 0.0004)); }
+  pts.push(on(x, y, 0.0006));
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; tris.push([2 * n, i, j], [i, n + i, n + j], [i, n + j, j]); }
+  g.add(pts, tris, (i) => (i >= n && i < 2 * n ? skin : color));
+}
+
 const PAINT: Record<Look['paint'], (g: MeshBuilder, skin: Rgb) => void> = {
   none: () => {},
-  freckles: (g, skin) => { for (const s of SIDES) for (const [x, y] of [[0.036, -0.052], [0.06, -0.072], [0.088, -0.086], [0.1, -0.112], [0.186, -0.05], [0.188, -0.092]]) onFace(g, s * x, y, (q) => q.ball(0, 0, 0.001, 0.0105, 0.0105, 0.006, shade(skin, 0.7), 8, 6)); },
+  freckles: (g, skin) => FRECKLES.forEach((f) => freckle(g, f, skin)),
   hearts: (g) => { for (const s of SIDES) onFace(g, s * 0.138, -0.085, (q) => q.with(M4.move(0, 0, 0.018), (r) => plate(r, HEART, 0.046, 0.01, rgb('#E8436A')))); },
   star: (g) => onFace(g, -0.134, -0.082, (q) => q.with(M4.move(0, 0, 0.018), (r) => plate(r, STAR, 0.058, 0.01, C.yolk))),
   whiskers: (g, skin) => {

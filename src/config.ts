@@ -74,6 +74,7 @@ export const CONFIG = {
       step: { long: { kid: 1.15, grown: 1.4 }, swing: 0.46, runSwing: 0.46, arms: 0.7, bounce: 0.022, sway: 0.03 }, // like `step` above
     },
     shadow: { half: 30, ahead: 13 }, // shadows are drawn this far around a spot in front of you
+    birds: { inTree: 4, size: 1.35, up: [-0.12, 0.5], out: 0.2, turn: [1.6, 4.5], hop: { seconds: 0.26, high: 0.07 }, sing: { speed: 9, big: 0.05 } }, // birds in the trees: how many, how steeply up from the middle of the leaves, how far out on their twig, seconds between hops, and how they puff up when they sing
     ground: { grass: '#86B863', grassTile: 9 },
   },
 
@@ -230,11 +231,11 @@ export const CONFIG = {
     echo: { loud: 0.22, seconds: 0.45, dull: 0.25, fade: 4 },
     notes: { apart: 0.11, loud: 0.85 }, // little tunes: seconds between notes
     steps: { loud: 0.06, every: 2 }, // footsteps. In town her legs go so fast that only every other step is heard; indoors and at a party you hear one each time the view bobs
-    fireworks: { first: 0.6, later: 0.21, near: 40 }, // how loud a firework's first burst is, and the ones after it. Within `near` meters they are at full loudness
-    around: { // what you hear around you outdoors. Each `loud` is how loud it gets at most, and `reach` is how many meters away you stop hearing it
-      birds: { loud: 0.1, least: 0.45, reach: 34, atParty: 0.25 }, // everywhere at least `least` of it, and all of it in the park
-      ducks: { loud: 0.13, reach: 34, wait: [4, 12], laugh: 0.14 }, // a quack every so many seconds, and how often it is the long laugh instead
-      murmur: { loud: 0.1, reach: 30, outside: 0.55 }, // guests at the party: silent at first, and more of them the happier the client is
+    fireworks: { first: 0.6, later: 0.21, near: 34, reach: 85 }, // how loud a firework's first burst is, and the ones after it. They burst high up, so within `near` meters is right under them, and from `reach` meters on you don't hear them
+    around: { // what you hear around you outdoors. Each `loud` is how loud it gets at most, `near` is how close that is, and `reach` is how many meters away you stop hearing it
+      birds: { loud: 0.1, near: 2.5, reach: 15, zoo: { near: 6, reach: 16 } }, // in the trees that have birds in them, and at the parrots in the zoo. Nowhere else
+      ducks: { loud: 0.13, near: 4, reach: 24, wait: [4, 12], laugh: 0.14 }, // a quack every so many seconds, and how often it is the long laugh instead
+      murmur: { loud: 0.1, near: 0, reach: 30, outside: 0.55 }, // guests at the party: silent at first, and more of them the happier the client is
       fade: 0.25, // seconds, so nothing starts or stops suddenly
     },
     wishAfter: 0.12, // seconds between putting something down and the tune for a wish

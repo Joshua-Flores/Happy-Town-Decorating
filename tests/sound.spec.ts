@@ -5,7 +5,7 @@ import { house } from '../src/data/house';
 import { lanternStreet } from '../src/data/levels/lantern-street';
 import { LOOP_EDGE, LOOPS, MARIMBA, SOUNDS } from '../src/data/sounds';
 import { town } from '../src/data/town';
-import { around } from '../src/game/around';
+import { around, fading, together } from '../src/game/around';
 import { HouseSite } from '../src/game/houseSite';
 import { townSurface } from '../src/game/underfoot';
 import { goIn, visitGate } from './visit';
@@ -143,6 +143,30 @@ test('every burst of a firework is heard, and the first one is the loudest', asy
   expect(await bursts()).toEqual([]);
 });
 
+test('a firework gets quieter as you walk away from it', async ({ page }) => {
+  const { later } = CONFIG.sound.fireworks, button = (name: string) => page.getByRole('button', { name, exact: true });
+  const bursts = () => page.evaluate(() => (window as unknown as Ears).bursts), forget = () => page.evaluate(() => { (window as unknown as Ears).bursts = []; });
+  const next = async () => { await forget(); await expect.poll(async () => (await bursts()).length, { timeout: 15_000 }).toBeGreaterThan(0); return (await bursts())[0].loud; };
+  await listen(page);
+  await goIn(page);
+  await button('Start decorating').click();
+  await button('Fireworks').click();
+  await page.mouse.click(500, 60);
+  await next();
+  await button('Back to town').click();
+  await expect(button('Back to town')).toBeHidden();
+  const gate = await next();
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w'); // west, into town
+  await page.waitForTimeout(4000);
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  const further = await next();
+  expect(gate).toBeLessThanOrEqual(later + 0.001);
+  expect(further).toBeLessThan(gate * 0.7);
+  expect(further).toBeGreaterThan(0);
+});
+
 test('with reduced motion a firework hangs still and is heard once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await listen(page);
@@ -205,29 +229,54 @@ test('you hear quiet steps while you walk, and none when you stand still', async
   expect(inside.every((s) => s.on === 'wood')).toBe(true); // the hall
 });
 
-test('birds are fullest in the park, ducks stay by the pond, and the murmur by the party', () => {
-  const hear = around(town, lanternStreet), { least } = CONFIG.sound.around.birds, home = hear([-96, -4]), park = hear(town.park.at), pond = hear(town.pond.at), gate = hear(lanternStreet.door.outside);
-  expect(park.birds).toBe(1);
-  expect(home.birds).toBeCloseTo(least);
-  expect(pond.ducks).toBe(1);
-  expect([home.ducks, gate.ducks, home.murmur, pond.murmur]).toEqual([0, 0, 0, 0]);
-  expect(gate.murmur).toBeGreaterThan(0.4);
-  expect(gate.murmur).toBeLessThan(CONFIG.sound.around.murmur.outside);
+test('birds sing in their trees, ducks stay by the pond, and the murmur by the party', () => {
+  const hear = around(town, lanternStreet), trees = town.things.filter((t) => t.birds), home = hear([-96, -4]), gate = hear(lanternStreet.door.outside);
+  const ducks = (at: [number, number]) => Math.max(...hear(at).ducks.map((d) => d.much));
+  expect(trees.length).toBeGreaterThan(0);
+  for (const { at: [x, z] } of trees) {
+    expect(hear([x + 1, z]).birds.much).toBe(1);
+    const away = [3, 6, 9, 12].map((d) => hear([x - d, z]).birds.much);
+    expect(away).toEqual([...away].sort((a, b) => b - a)); // quieter with every step away from it
+    expect(new Set(away).size).toBe(4);
+  }
+  // Away from the trees there are no birds at all: at your house, the shops and the party.
+  for (const quiet of [home, gate, hear([-34, -4.6]), hear([-44.2, -5.6])]) expect(quiet.birds.much).toBe(0);
+  for (const d of town.ducks) expect(ducks(d.at)).toBe(1);
+  expect([ducks([-96, -4]), ducks(lanternStreet.door.outside), home.murmur.much, hear(town.pond.at).murmur.much]).toEqual([0, 0, 0, 0]);
+  expect(gate.murmur.much).toBeGreaterThan(0.4);
+  expect(gate.murmur.much).toBeLessThan(CONFIG.sound.around.murmur.outside);
   // It grows with every step towards the gate.
-  const road = [-40, -32, -25, -18, -14].map((x) => hear([x, 0]).murmur);
+  const road = [-40, -32, -25, -18, -14].map((x) => hear([x, 0]).murmur.much);
   expect(road).toEqual([...road].sort((a, b) => a - b));
   expect(new Set(road).size).toBeGreaterThan(3);
 });
 
+test('between two trees the birds come from both sides, and never jump', () => {
+  const how = { near: 2, reach: 15 }, at = (x: number) => together([[-8, 0], [8, 0]], [x, 0], how);
+  expect(at(0).at[0]).toBeCloseTo(0);
+  expect(at(-8).at[0]).toBeLessThan(-7);
+  expect(at(8).at[0]).toBeGreaterThan(7);
+  for (let x = -20; x < 20; x += 0.1) expect(Math.abs(at(x + 0.1).much - at(x).much)).toBeLessThan(0.03);
+  expect(together([], [3, 4], how)).toEqual({ much: 0, at: [3, 4] });
+});
+
+test('fireworks are full right under them, faint from the shops, and gone at your house', () => {
+  const { near, reach } = CONFIG.sound.fireworks, from = (away: number) => fading(away, { near, reach });
+  expect(from(CONFIG.skyDistance)).toBe(1);
+  expect(from(50)).toBeLessThan(0.6);
+  expect(from(65)).toBeLessThan(0.2);
+  expect(from(65)).toBeGreaterThan(0);
+  expect(from(96)).toBe(0);
+});
+
 test('guests arrive as you decorate, and your house is quiet', async ({ page }) => {
-  const { birds, murmur } = CONFIG.sound.around, button = (name: string) => page.getByRole('button', { name, exact: true });
+  const { murmur } = CONFIG.sound.around, button = (name: string) => page.getByRole('button', { name, exact: true });
   const loops = () => page.evaluate(() => (window as unknown as Ears).loops()), loud = async (name: string) => (await loops())[name] ?? 0;
   await listen(page);
   await goIn(page);
-  await expect.poll(() => loud('birds')).toBeGreaterThan(0);
   await button('Start decorating').click();
-  await expect.poll(() => loud('birds')).toBeCloseTo(birds.loud * birds.atParty, 3);
-  expect(await loud('murmur')).toBe(0); // nobody is here yet
+  await page.waitForTimeout(1000);
+  expect([await loud('murmur'), await loud('birds')]).toEqual([0, 0]); // nobody is here yet, and there are no trees
 
   const place = async (name: string, x: number, y: number) => { await button(name).click(); await page.mouse.click(x, y); };
   await place('Red lantern', 560, 180); await place('Red lantern', 760, 170);
@@ -273,15 +322,33 @@ test('the long sounds go round without a gap or a click', async ({ page }) => {
   }
 });
 
-test('ducks quack when you walk towards the pond, and not at the gate', async ({ page }) => {
-  const { loud, wait } = CONFIG.sound.around.ducks, ducks = () => page.evaluate(() => (window as unknown as Ears).ducks);
+test('the birds in the zoo are where the parrots are, and outside you hear the pond', async ({ page }) => {
+  const { birds, ducks } = CONFIG.sound.around, birdsNow = () => page.evaluate(() => (window as unknown as Ears).loops().birds ?? 0), quacks = () => page.evaluate(() => (window as unknown as Ears).ducks);
+  await listen(page);
+  await page.addInitScript(() => localStorage.setItem('happy-town.look', '{}'));
+  await page.goto('/?start=zoo');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Start exploring' }).click();
+  await page.waitForTimeout(1000);
+  expect(await birdsNow()).toBe(0); // the way in is far from them
+  const walk = async (key: string, ms: number) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+  await walk('w', 4500); // up to the big path, left along it, and on to the parrots
+  await walk('a', 4500);
+  await page.keyboard.down('w');
+  await expect.poll(birdsNow, { timeout: 15_000 }).toBeGreaterThan(birds.loud * 0.2);
+  await page.keyboard.up('w');
+  expect(await birdsNow()).toBeLessThanOrEqual(birds.loud + 0.001);
+  expect(await quacks()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Back to town' }).click();
+  await expect.poll(async () => (await quacks()).length, { timeout: ducks.wait[1] * 4000 }).toBeGreaterThan(0);
+  for (const d of await quacks()) { expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(ducks.loud * 0.5); } // the pond is a little way off
+});
+
+test('there are no birds or ducks at the gate', async ({ page }) => {
   await listen(page);
   await visitGate(page);
-  await page.waitForTimeout(wait[1] * 1000);
-  expect(await ducks()).toEqual([]);
-  await page.keyboard.down('w'); // west along the main road, past the top of the park
-  await page.waitForTimeout(8000);
-  await page.keyboard.up('w');
-  await expect.poll(async () => (await ducks()).length, { timeout: wait[1] * 1000 + 3000 }).toBeGreaterThan(0);
-  for (const d of await ducks()) { expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(loud); }
+  await page.waitForTimeout(CONFIG.sound.around.ducks.wait[1] * 1000);
+  expect(await page.evaluate(() => (window as unknown as Ears).ducks)).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as Ears).loops().birds ?? 0)).toBe(0);
 });

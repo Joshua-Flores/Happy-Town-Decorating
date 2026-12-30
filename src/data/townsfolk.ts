@@ -57,7 +57,7 @@ export const townsfolk: Townsperson[] = [
   {
     id: 'jonah', name: 'Jonah', grown: false, size: 0.97,
     look: wears({ skin: 'cocoa', eyeColor: 'brown', hair: 'afro', fringe: 'none', hairColor: 'dark', top: 'heart', topColor: 'white', bottom: 'shorts', bottomColor: 'red', shoes: 'sneakers', shoeColor: 'black' }),
-    says: ['I’m learning the kalimba. I know one whole song now.', 'The best echo in town is on the bridge. Try it when nobody’s looking.', 'I like that you can hear the birds everywhere here.'],
+    says: ['I’m learning the kalimba. I know one whole song now.', 'The best echo in town is on the bridge. Try it when nobody’s looking.', 'I like to stand under the trees in the park and listen to the birds.'],
   },
   {
     id: 'mila', name: 'Mila', grown: false, size: 0.95, pace: 1.05,

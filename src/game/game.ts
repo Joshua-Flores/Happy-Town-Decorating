@@ -18,7 +18,7 @@ import { clamp, M4, type Vec3 } from '../engine/math';
 import { Renderer, type View } from '../engine/renderer';
 import { GROWN_UP } from '../models/avatar';
 import { placeOf, ray, type Item, type ThingId } from './aiming';
-import { around, type Around } from './around';
+import { around, fading, together, type Around } from './around';
 import type { Bubble, GameApi, HudState, Picture, SelectionSpot, TrayItem, Used } from './api';
 import { Controls } from './controls';
 import type { Passerby } from './crowd';
@@ -412,15 +412,16 @@ export class Game implements GameApi {
     if (material) this.sound.play(material, { from: at && this.from(at) });
   }
 
-  /** A firework is heard in the very frame that it bursts. With reduced motion they hang still, so only the first burst is heard. */
+  /** A firework is heard in the very frame that it bursts, from where it is: loudest right under it, and not at all from the other end of town. With reduced motion they hang still, so only the first burst is heard. */
   private hearFireworks(dt: number, calm: boolean): void {
-    const { loop, rise } = CONFIG.fireworks, { first, later, near } = CONFIG.sound.fireworks;
+    const { loop, rise } = CONFIG.fireworks, { first, later } = CONFIG.sound.fireworks;
     for (const i of this.site.items) {
       if (i.kind !== 'fireworks') continue;
       const age = this.now - i.born - rise, burst = Math.floor(age / loop);
       if (burst < 0 || burst === Math.floor((age - dt) / loop) || (calm && burst > 0)) continue;
       const { pan, far } = this.from(placeOf(this.level, i.spot));
-      this.sound.play('fireworks', { loud: burst ? later : first, from: { pan, far: Math.max(0, far - near) } });
+      const much = fading(far, CONFIG.sound.fireworks);
+      if (much) this.sound.play('fireworks', { loud: (burst ? later : first) * much, from: { pan, far: 0 } });
     }
   }
 
@@ -433,23 +434,28 @@ export class Game implements GameApi {
   /** Where you see through her eyes, a foot lands when the view is at its lowest. */
   private hearOwnSteps(on: () => Surface): void { this.hearSteps(this.you.walked, (Math.PI * 2) / CONFIG.bob.stride, 0.75, on); }
 
-  /** Birds, ducks and guests. More guests come the more you decorate, so a street you haven't touched is silent. In your house it is quiet. */
+  /** Birds, ducks and guests, each from where they are. More guests come the more you decorate, so a street you haven't touched is silent. Indoors it is quiet. */
   private hearAround(at: [number, number] | null | 'zoo'): void {
     const { birds, ducks, murmur } = CONFIG.sound.around, { done } = CONFIG.happiness, guests = clamp((this.last.happy - this.happyAtFirst) / (done - this.happyAtFirst), 0, 1);
-    if (at === 'zoo') { this.sound.hum('birds', birds.loud); this.sound.hum('murmur', 0); return; }
-    if (!at) {
-      const party = this.state.place === 'job';
-      this.sound.hum('birds', party ? birds.loud * birds.atParty : 0);
-      this.sound.hum('murmur', party ? murmur.loud * guests : 0);
+    const side = ([x, z]: [number, number]) => this.from([x, 0, z]).pan;
+    if (at === 'zoo') {
+      const [x, , z] = this.you.view.pos, here = together(this.zoo!.site.homes.flatMap((h) => (h.home.birds ? [h.at] : [])), [x, z], birds.zoo);
+      this.sound.hum('birds', birds.loud * here.much, side(here.at));
+      this.sound.hum('murmur', 0);
       return;
     }
-    const here = this.around(at), side = ([x, z]: [number, number]) => this.from([x, 0, z]).pan;
-    this.sound.hum('birds', birds.loud * here.birds);
-    this.sound.hum('murmur', murmur.loud * here.murmur * guests, here.murmur ? side(here.street) : 0);
+    if (!at) {
+      this.sound.hum('birds', 0);
+      this.sound.hum('murmur', this.state.place === 'job' ? murmur.loud * guests : 0);
+      return;
+    }
+    const here = this.around(at);
+    this.sound.hum('birds', birds.loud * here.birds.much, side(here.birds.at));
+    this.sound.hum('murmur', murmur.loud * here.murmur.much * guests, here.murmur.much ? side(here.murmur.at) : 0);
     if (this.now < this.quackAt) return;
-    const [soon, late] = ducks.wait, first = !this.quackAt, duck = this.town.ducks[Math.floor(Math.random() * this.town.ducks.length)];
+    const [soon, late] = ducks.wait, first = !this.quackAt, duck = here.ducks[Math.floor(Math.random() * here.ducks.length)];
     this.quackAt = this.now + soon + Math.random() * (late - soon);
-    if (here.ducks && !first) this.sound.play(Math.random() < ducks.laugh ? 'duck-laugh' : 'duck', { loud: ducks.loud * here.ducks, from: { pan: side(duck.at), far: 0 } });
+    if (duck?.much && !first) this.sound.play(Math.random() < ducks.laugh ? 'duck-laugh' : 'duck', { loud: ducks.loud * duck.much, from: { pan: side(duck.at), far: 0 } });
   }
 
   private placed(kind: DecorationId, item: Item<DecorationId> | null): void {

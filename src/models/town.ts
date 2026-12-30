@@ -7,7 +7,7 @@ import { fishAtRest, STORE_THINGS } from './storeThings';
 import { GATE_SOLIDS, STAND_SOLIDS, ticketStand, zooGate } from './zooThings';
 
 // Everything that stands around town, built from code. Fronts face +z, feet at y = 0.
-export interface TownModel { build: (g: MeshBuilder) => void; solid?: Solid[]; lamp?: LampSpec }
+export interface TownModel { build: (g: MeshBuilder) => void; solid?: Solid[]; lamp?: LampSpec; /** Where the leaves end, going out from the middle of them: which way, and how steeply up, in radians. */ edge?: (way: number, up: number) => Vec3 }
 
 const TAU = PI * 2, SIDES = [-1, 1], ORIGIN: [number, number] = [0, 0];
 const STONE = rgb('#C2AC9B'), PANE = lit(rgb('#FFE9A8'), 0.42), WHITE = rgb('#FFF6EA'), PLUM = rgb('#4B3658'), WATER = rgb('#5DB9CC'), FOAM = rgb('#D8F3F2');
@@ -202,11 +202,18 @@ const officeTower: TownModel = {
 };
 
 // ---------- trees and plants ----------
+const FLAT = 0.86; // the leaves are a little wider than they are high
 const tree = (leaf: Rgb, dark: Rgb, h: number, blobs: number[][]): TownModel => ({
   solid: [{ at: ORIGIN, r: 0.3, high: h, crown: { y: h + 0.5, r: 1.55 } }],
   build: (g) => {
     g.cyl(0, 0, 0, 0.24, h, C.dark, 0.15, 10); g.cyl(0, 0, 0, 0.36, 0.2, C.dark, 0.22, 10);
-    blobs.forEach(([x, y, z, r], i) => g.ball(x, h + y, z, r, r * 0.86, r, i % 2 ? dark : leaf, 14, 10));
+    blobs.forEach(([x, y, z, r], i) => g.ball(x, h + y, z, r, r * FLAT, r, i % 2 ? dark : leaf, 14, 10));
+  },
+  edge: (way, up) => {
+    const d = [Math.sin(way) * Math.cos(up), Math.sin(up), Math.cos(way) * Math.cos(up)], from = 0.3;
+    // The furthest point of any of the balls of leaves, squashed as they are.
+    const far = Math.max(...blobs.map(([x, y, z, r]) => { const q = [-x, (from - y) / FLAT, -z], e = [d[0], d[1] / FLAT, d[2]], a = e[0] ** 2 + e[1] ** 2 + e[2] ** 2, b = q[0] * e[0] + q[1] * e[1] + q[2] * e[2], c = q[0] ** 2 + q[1] ** 2 + q[2] ** 2 - r * r, k = b * b - a * c; return k < 0 ? 0 : (-b + Math.sqrt(k)) / a; }));
+    return [d[0] * far, h + from + d[1] * far, d[2] * far];
   },
 });
 const ROUND = [[0, 0.75, 0, 1.25], [0.75, 0.15, 0.4, 1.0], [-0.65, 0.2, -0.45, 1.05], [0.1, 0.12, -0.85, 0.9], [-0.45, 0.05, 0.7, 0.88]];
@@ -273,6 +280,32 @@ export const TOWN_MODELS = {
   },
 } satisfies Record<string, TownModel>;
 export type TownModelId = keyof typeof TOWN_MODELS;
+
+// ---------- birds in the trees ----------
+/** Their feathers, their bellies and their wings. */
+const FEATHERS = [['#4F9BE0', '#FFE9CF', '#3678BE'], ['#FFC83D', '#FFF0B8', '#E09A2C'], ['#9A6A4B', '#F0703C', '#7A5038']].map((c) => c.map(rgb));
+export const BIRD_KINDS = FEATHERS.length;
+/** A small round songbird, looking towards +z, with its feet at 0. */
+export function songbird(g: MeshBuilder, kind: number): void {
+  const [back, belly, wing] = FEATHERS[kind % BIRD_KINDS];
+  g.ball(0, 0.105, 0, 0.082, 0.08, 0.1, back, 16, 11);
+  g.ball(0, 0.094, 0.026, 0.07, 0.07, 0.083, belly, 14, 10);
+  g.ball(0, 0.198, 0.052, 0.067, 0.064, 0.065, back, 16, 11);
+  g.with(M4.of(M4.move(0, 0.19, 0.112), M4.rx(PI / 2)), (q) => q.cyl(0, 0, 0, 0.018, 0.045, C.orange, 0.002, 8));
+  g.with(M4.of(M4.move(0, 0.115, -0.085), M4.rx(0.35)), (q) => q.ball(0, 0, -0.055, 0.03, 0.012, 0.085, wing, 10, 7));
+  for (const s of SIDES) {
+    g.with(M4.of(M4.move(s * 0.075, 0.115, -0.018), M4.rx(0.3)), (q) => q.ball(0, 0, 0, 0.02, 0.046, 0.082, wing, 11, 8));
+    g.ball(s * 0.041, 0.212, 0.098, 0.0115, 0.014, 0.009, C.ink, 8, 6);
+    g.cyl(s * 0.028, 0, 0.012, 0.007, 0.045, C.orange, 0.007, 6);
+  }
+}
+/** The twig it sits on. It sticks out of the leaves towards +z, and its top is at 0. */
+export function twig(g: MeshBuilder, leaf: Rgb): void {
+  g.tube((t) => [0, -0.02 + t * t * 0.03, -0.3 + t * 0.78], (t) => 0.024 - t * 0.012, C.dark, 8, 7);
+  for (const [x, z, r] of [[0.05, 0.42, 0.7], [-0.045, 0.47, -0.5], [0.05, 0.06, 1.1]]) g.with(M4.of(M4.move(x, 0.005, z), M4.ry(r)), (q) => q.ball(0, 0, 0.03, 0.035, 0.012, 0.06, leaf, 9, 6));
+}
+/** The color of the leaves of a tree with birds in it. */
+export const leafOf = (tree: TownModelId): Rgb => (tree === 'blossom' ? rgb('#F7A9BF') : C.leaf);
 
 // ---------- the pond and its bridge ----------
 export function pond(g: MeshBuilder, [w, d]: readonly [number, number]): void {
