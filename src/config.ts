@@ -45,6 +45,25 @@ export const CONFIG = {
     step: { long: 1.75, swing: 0.62, runSwing: 0.95, arms: 0.8, bounce: 0.035, sway: 0.035 }, // `long` is meters for a left and a right step
     enter: { walk: 1.1, fade: 0.35 }, // seconds walking through the gate, then fading into the street
     gateSpeed: 3.2,
+    people: { // everyone else who walks around town
+      walk: { kid: 1.4, grown: 1.25 }, // meters per second
+      ease: 5, // how quickly they reach full speed
+      turnEase: 6,
+      lane: [0.45, 1.25], // how far to the right of the middle of a road they walk, so people coming the other way fit past
+      arrive: 0.55, // this close to the next bit of road counts as there
+      notice: 2, // they start to walk around someone this far ahead
+      dodge: 1.5, // how strongly
+      apart: 0.62, // nobody comes closer than this
+      quick: 5, // the fastest they step aside for her, meters per second
+      stuck: 1.2, // after this many seconds without getting anywhere, they turn around
+      keepOff: 4, // they stay this far from doors and Aunt Mei, so nobody is in the way there
+      stub: 9, // roads with a dead end shorter than this are left alone
+      reach: 1.9, // how close she has to be for the button
+      clickFar: 24, // the furthest away she can click someone
+      hide: 0.75, // too close to the camera to draw
+      bubble: 0.35, // what they say floats this far over their head
+      step: { long: { kid: 1.15, grown: 1.4 }, swing: 0.46, runSwing: 0.46, arms: 0.7, bounce: 0.022, sway: 0.03 }, // like `step` above
+    },
     shadow: { half: 30, ahead: 13 }, // shadows are drawn this far around a spot in front of you
     ground: { grass: '#86B863', grassTile: 9 },
   },
@@ -59,7 +78,88 @@ export const CONFIG = {
     fill: { sky: '#E6DDF4', ground: '#F0DAD2', strength: 2.8 },
     windowGlow: 0.55,
     bedSign: { at: [0, 0.625, -0.545] as Vec3, wide: 1.0, high: 0.31 }, // the panda's name over its bed
-    pictures: { size: 120, tilt: 0.42, turn: 0.5, roomy: 1.18 }, // the tray's pictures: pixels, how far from above, how far turned, and space around them
+    papersKept: 30, // wallpapers and floors kept ready; the oldest ones nobody wears are let go
+    pictures: { size: 160, big: 520, tilt: 0.42, turn: 0.5, roomy: 1.18 }, // the picker's pictures: pixels, pixels on the card in the store, how far from above, how far turned, and space around them
+    fish: { count: 9, size: 1.25, round: [15, 27] as [number, number], bob: 0.035, wag: { speed: 6, wide: 0.22 } }, // in the giant aquarium: how many, seconds to swim around once, and how much they move
+  },
+
+  // ---------- the shops ----------
+  shop: {
+    body: 0.3, // how close you can get to stands and walls
+    apart: { body: 0.3, keeper: 0.3 }, // how wide you and the shopkeeper are
+    hop: 0.05, // how high things jump when you point at them, in meters
+    ease: 10, // how quickly
+    click: { size: 0.4, keeper: 0.55 }, // how close to the middle of something a click has to be
+    high: { jacket: 0.8, hat: 0.6, back: 0.42, shoes: 0.28 }, // how tall things are on their stands
+    tag: { wide: 0.34, high: 0.17, down: 0.05 }, // price tags, and how far under the edge they hang
+    price: { up: 0.62, low: 0.03, wide: 0.27, high: 0.135, aside: 0.12, front: 0.14 }, // price signs by furniture: how high they are on the floor and on a table, how big, how far in from the side of it and how far in front
+    otherFloor: { from: 0.9, to: 0.4 }, // in the store, upstairs shows when she is this high up the stairs, and downstairs goes away this far below the top
+    bubble: 0.2, // what the shopkeeper says floats this far over their head
+    hello: 6, // seconds
+    lookAt: 1.3, // how high on the shopkeeper she looks then
+    turnTo: 5, // how quickly she turns to the shopkeeper when they talk
+  },
+
+  // ---------- your office ----------
+  office: {
+    boss: {
+      walk: 1.55, // meters per second
+      ease: 6, // how quickly he gets up to speed
+      turnEase: 7,
+      apart: 0.62, // how close you can get to him
+      wait: 0.85, // he waits when you are this close in front of him
+      stay: 0.4, // she has to be this far into her office before he comes along
+      step: { long: 1.4, swing: 0.46, runSwing: 0.46, arms: 0.7, bounce: 0.022, sway: 0.03 },
+    },
+    reach: 3.1, // how close you have to be to talk
+    facing: 0.88, // and in your own office, how straight you have to look at him (1 is exactly)
+    hears: 7.5, // and to see what he says
+    click: 0.5, // how close to the middle of him a click has to be
+    bubble: 0.22,
+    lookAt: 1.45, // how high on him she looks when they talk
+    sign: { wide: 1.5, high: 0.3, deep: 0.03 }, // the names over the doors
+    frame: 0.055, // how wide the frames in the hallway are
+    kept: 6, // photos
+    photo: { size: [512, 288] as [number, number], room: 0.36, apart: 0.75, clear: { x: 0.95, z: -0.9, high: 0.6 } }, // the small copy for the wall, in pixels; how much room everyone needs, how far apart they stand, and what is left out right in front of the camera
+    drawing: { size: [480, 360] as [number, number], brushes: [6, 16, 38] }, // in pixels
+  },
+
+  // ---------- the zoo ----------
+  zoo: {
+    body: 0.3, // how close you can get to fences
+    reach: { home: 3.4, keeper: 3.4 }, // how close to a fence or the zookeeper the button shows
+    ahead: 0.35, // and how much she has to look that way: 1 is straight at it
+    click: { far: 30, keeper: 0.5, sign: 0.75 }, // how close to the middle of something a click has to be
+    bubble: 0.35, // what people say floats this far over their head
+    welcome: 7, // seconds
+    hears: 9, // meters
+    turnTo: 5, // how quickly she turns to someone when they talk
+    picture: { size: 520, space: 1.22, tilt: 0.1 }, // on the card: pixels, room around the animal, and how much from above
+    animals: {
+      speed: { penguin: 0.42, otter: 0.5, redPanda: 0.55, fox: 0.95, monkey: 0.7, sloth: 0.035, seal: 0.36, flamingo: 0.4, deer: 0.62, owl: 2.1, tiger: 0.72, parrot: 2.5 }, // walking, meters per second. For the sloth, along its branch. Owls and parrots fly
+      act: { swim: 0.85, slide: 2.3, float: 0.13, nap: 0 } as Record<string, number>, // moving while they do something, meters per second
+      step: { penguin: 0.34, otter: 0.6, redPanda: 0.72, fox: 0.95, monkey: 0.8, sloth: 0.5, seal: 0.4, flamingo: 0.75, deer: 1.05, owl: 1, tiger: 0.85, parrot: 1 }, // meters for a left and a right step
+      swing: { penguin: 0.55, otter: 0.3, redPanda: 0.5, fox: 0.55, monkey: 0.55, sloth: 0.1, seal: 0.35, flamingo: 0.32, deer: 0.45, owl: 0, tiger: 0.5, parrot: 0 }, // how far their legs go, in radians
+      waddle: { penguin: 0.13, otter: 0, redPanda: 0.035, fox: 0.015, monkey: 0.04, sloth: 0, seal: 0.07, flamingo: 0.015, deer: 0.012, owl: 0, tiger: 0.02, parrot: 0 },
+      gap: 1.05, // they stay this far behind the one in front
+      roomy: { seal: 1.35, deer: 1.5, tiger: 1.9 } as Record<string, number>, // and long animals this many times further
+      stop: 0.7, // how often they stop to do something when nobody else is
+      again: 9, // seconds before the same one stops again
+      rest: { every: [7, 16], seconds: [1.5, 4] }, // standing still for a moment
+      hop: { seconds: 0.5, perMeter: 0.13, height: 0.4 },
+      ease: 6, // how quickly they speed up
+      turnEase: 6,
+      poseEase: 6, // how quickly they lie down and get up
+      notice: 9, // they look at her when she is this close
+      head: { most: 0.9, floating: 1.5, sloth: 1.75, owl: 2.7, ease: 3 }, // how far they turn their heads, in radians. Sloths and owls can look behind them
+      breath: { speed: 1.7, size: 0.018 },
+      sway: { speed: 2.3, wide: 0.5 }, // on the swing
+      paddle: { speed: 7, wide: 0.45 },
+      flap: { speed: 11, wide: 0.6 }, // wings
+      bob: { speed: 1.6, height: 0.018 }, // in the water
+      pounce: { seconds: 0.75, height: 0.42, wait: 0.7 }, // fox jumps, and how long it waits between them
+      wag: { speed: 1.9, wide: 0.16 },
+    },
   },
 
   // ---------- your panda ----------
@@ -102,7 +202,7 @@ export const CONFIG = {
     cheer: 1.3, // seconds she celebrates after a surprise
     spin: 0.012, // radians per pixel dragged
     hop: { seconds: 0.35, size: 0.05 }, // the little bounce after each choice
-    portrait: { size: 176, head: { y: 1.2, high: 0.94, turn: 0.4 }, face: { y: 1.1, high: 0.52, turn: 0.22 }, body: { y: 0.58, high: 0.84, turn: 0.32 }, feet: { y: 0.18, high: 0.5, turn: 0.5 }, panda: { y: 0.53, high: 1.25, turn: 0.45 }, pandaFace: { y: 0.83, high: 0.7, turn: 0.2 } }, // pictures on the buttons: pixels, then the middle and height in meters and how far she is turned
+    portrait: { size: 176, big: 400, head: { y: 1.2, high: 0.94, turn: 0.4 }, face: { y: 1.1, high: 0.52, turn: 0.22 }, body: { y: 0.58, high: 0.84, turn: 0.32 }, feet: { y: 0.18, high: 0.5, turn: 0.5 }, panda: { y: 0.53, high: 1.25, turn: 0.45 }, pandaFace: { y: 0.83, high: 0.7, turn: 0.2 } }, // pictures on the buttons: pixels, then the middle and height in meters and how far she is turned
   },
 
   // ---------- happiness ----------

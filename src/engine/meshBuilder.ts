@@ -55,9 +55,9 @@ export class MeshBuilder {
     return this.add(p, [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [3, 7, 6], [3, 6, 2], [1, 2, 6], [1, 6, 5], [0, 4, 7], [0, 7, 3]], color, true);
   }
   tube(path: Path, radius: number | ((t: number) => number), color: Rgb | ((u: number, v: number) => Rgb), nv = 24, nu = 8): this {
-    const rad = typeof radius === 'function' ? radius : () => radius, e = 0.004;
+    const rad = typeof radius === 'function' ? radius : () => radius, e = 0.004, z = path(0)[2], facing = [0.13, 0.31, 0.5, 0.77, 1].every((v) => Math.abs(path(v)[2] - z) < 1e-6); // a ring or a bow that faces you would twist where it goes straight up
     return this.grid((u, v) => {
-      const p = path(v), t = V.norm(V.sub(path(Math.min(1, v + e)), path(Math.max(0, v - e)))), up = Math.abs(t[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0];
+      const p = path(v), t = V.norm(V.sub(path(Math.min(1, v + e)), path(Math.max(0, v - e)))), up = facing ? [0, 0, 1] : Math.abs(t[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0];
       const s = V.norm(V.cross(t, up)), n = V.cross(s, t), a = u * 6.28318, r = Math.max(0.0005, rad(v) * (v === 0 || v === 1 ? 0.55 : 1));
       return V.add(p, V.add(V.mul(s, Math.cos(a) * r), V.mul(n, Math.sin(a) * r)));
     }, nu, nv, color);

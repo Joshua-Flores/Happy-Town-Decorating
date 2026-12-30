@@ -1,11 +1,14 @@
 import type { FloorPiece, House, Inset, Room } from '../data/house';
 import { M4 } from '../engine/math';
-import type { MeshBuilder } from '../engine/meshBuilder';
+import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { build, C, PI, rgb, shade } from './palette';
 
 // The inside of the house: walls, floors, stairs, doors and windows. Everything you can move is in furniture.ts.
 const TRIM = rgb('#FFF6EA'), CEILING = rgb('#FFF4E4'), STEP = rgb('#E3B47C'), RISER = rgb('#FFF6EA'), RUNNER = rgb('#F08FA6'), DOOR = rgb('#2E9C7A');
 const DEEP = 0.09;
+
+/** What the walls, floors and windows are drawn from. A shop has these too. */
+export type Inside = Pick<House, 'rooms' | 'doorways' | 'windows' | 'exit'>;
 
 /** One side of a room, seen from inside. It runs from `from` to `to` along the other axis. */
 export interface Face { room: Room; axis: 0 | 2; at: number; /** Which way is into the room. */ into: 1 | -1; turn: number; from: number; to: number }
@@ -14,32 +17,33 @@ export const facesOf = (r: Room): Face[] => [
   { room: r, axis: 2, at: r.z[0], into: 1, turn: 0, from: r.x[0], to: r.x[1] }, { room: r, axis: 2, at: r.z[1], into: -1, turn: PI, from: r.x[0], to: r.x[1] },
 ];
 /** The gaps in one side of a room: where they start and stop, and how high they are. */
-export const gapsIn = (h: House, f: Face) => h.doorways.filter((d) => { const across = f.axis === 0 ? d.x : d.z; return across.some((v) => Math.abs(v - f.at) < 0.01) && d.y[0] >= f.room.y[0] && d.y[1] <= f.room.y[1]; }).map((d) => ({ span: f.axis === 0 ? d.z : d.x, y: d.y }));
+export const gapsIn = (h: Inside, f: Face) => h.doorways.filter((d) => { const across = f.axis === 0 ? d.x : d.z; return across.some((v) => Math.abs(v - f.at) < 0.01) && d.y[0] >= f.room.y[0] && d.y[1] <= f.room.y[1] && Math.min(...(f.axis === 0 ? d.z : d.x)) < f.to && Math.max(...(f.axis === 0 ? d.z : d.x)) > f.from; }).map((d) => ({ span: f.axis === 0 ? d.z : d.x, y: d.y }));
 
 const point = (f: Face, u: number, y: number, out = 0) => (f.axis === 0 ? [f.at + f.into * out, y, u] : [u, y, f.at + f.into * out]);
 
 /** Walls of one room. Texture positions are in meters, so any wallpaper fits. */
-export const roomWalls = (h: House, r: Room): MeshBuilder => build((g) => {
+export const roomWalls = (h: Inside, r: Room): MeshBuilder => build((g) => {
   for (const f of facesOf(r)) {
     const quad = (a: number, b: number, y0: number, y1: number) => { if (b - a > 0.001 && y1 - y0 > 0.001) g.add([point(f, a, y0), point(f, b, y0), point(f, b, y1), point(f, a, y1)], [[0, 1, 2], [0, 2, 3]], C.white, true, [[a, -y0], [b, -y0], [b, -y1], [a, -y1]]); };
-    let from = f.from;
-    for (const { span, y } of gapsIn(h, f).sort((a, b) => a.span[0] - b.span[0])) {
-      // Two gaps over each other, as in the hall, would each need their own strip; here they are never at the same place.
-      quad(from, span[0], r.y[0], r.y[1]); quad(span[0], span[1], r.y[0], y[0]); quad(span[0], span[1], y[1], r.y[1]);
-      from = span[1];
+    // One strip for each stretch of wall, with the wall under, between and over its gaps. Next to stairs there can be two over each other.
+    const gaps = gapsIn(h, f), edges = [...new Set([f.from, f.to, ...gaps.flatMap((k) => k.span)])].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < edges.length; i++) {
+      const [a, b] = [edges[i], edges[i + 1]];
+      let low = r.y[0];
+      for (const { y } of gaps.filter((k) => k.span[0] < b - 0.001 && k.span[1] > a + 0.001).sort((p, q) => p.y[0] - q.y[0])) { quad(a, b, low, y[0]); low = y[1]; }
+      quad(a, b, low, r.y[1]);
     }
-    quad(from, f.to, r.y[0], r.y[1]);
   }
 });
 const flat = (g: MeshBuilder, { x, z }: Pick<FloorPiece, 'x' | 'z'>, y: number, color: readonly number[] = C.white) => g.add([[x[0], y, z[0]], [x[1], y, z[0]], [x[1], y, z[1]], [x[0], y, z[1]]], [[0, 2, 1], [0, 3, 2]], color, true, [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]);
-export const roomFloors = (h: House, r: Room): MeshBuilder => build((g) => {
+export const roomFloors = (h: Inside, r: Room): MeshBuilder => build((g) => {
   r.floors.forEach((p) => flat(g, p, p.y));
-  if (r.id === 'hall') for (const d of h.doorways) flat(g, d, d.y[0]); // the doorways carry on the hall's floor
+  if (r.id === 'hall') for (const d of h.doorways) if (!d.rail) flat(g, d, d.y[0]); // the doorways carry on the hall's floor
 });
 
-export const ceilings = (h: House): MeshBuilder => build((g) => h.rooms.forEach((r) => flat(g, r, r.y[1], CEILING)));
+export const ceilings = (h: Inside): MeshBuilder => build((g) => h.rooms.forEach((r) => flat(g, r, r.y[1], CEILING)));
 
-export const woodwork = (h: House): MeshBuilder => build((g) => {
+export const woodwork = (h: Inside): MeshBuilder => build((g) => {
   // Boards along the bottom of the walls, and a thin one along the top.
   for (const r of h.rooms) for (const f of facesOf(r)) for (const { y, x, z } of r.floors) {
     const along = f.axis === 0 ? z : x, across = f.axis === 0 ? x : z;
@@ -51,14 +55,22 @@ export const woodwork = (h: House): MeshBuilder => build((g) => {
     board(along[0], along[1], r.y[1] - 0.07, 0.07, 0.035);
   }
   // Frames around the doorways.
-  for (const { x, z, y } of h.doorways) {
+  for (const { x, z, y, rail } of h.doorways) {
     const mx = (x[0] + x[1]) / 2, wide = x[1] - x[0] + 0.07, high = y[1] - y[0];
+    if (z[1] - z[0] < x[1] - x[0]) { // you walk through this one north and south
+      const mz = (z[0] + z[1]) / 2, deep = z[1] - z[0] + 0.07;
+      for (const [edge, s] of [[x[0], -1], [x[1], 1]]) g.box(edge + (s * DEEP) / 2, y[0], mz, DEEP + 0.004, high + DEEP, deep, TRIM);
+      g.box(mx, y[1], mz, x[1] - x[0], DEEP, deep, TRIM);
+      continue;
+    }
+    if (rail) g.box(mx, y[0] - 0.02, (z[0] + z[1]) / 2, wide + 0.06, 0.07, z[1] - z[0], STEP);
     for (const [edge, s] of [[z[0], -1], [z[1], 1]]) g.box(mx, y[0], edge + (s * DEEP) / 2, wide, high + DEEP, DEEP + 0.004, TRIM);
     g.box(mx, y[1], (z[0] + z[1]) / 2, wide, DEEP, z[1] - z[0], TRIM);
   }
 });
 
-export const staircase = (h: House): MeshBuilder => build((g) => {
+export const staircase = (h: Pick<House, 'stairs'>): MeshBuilder => build((g) => {
+  if (!h.stairs.steps) return;
   const { x, z, y, steps } = h.stairs, run = (z[1] - z[0]) / steps, rise = (y[1] - y[0]) / steps, mx = (x[0] + x[1]) / 2, wide = x[1] - x[0];
   for (let i = 0; i < steps; i++) {
     const front = z[1] - i * run, top = y[0] + (i + 1) * rise, last = i === steps - 1;
@@ -75,9 +87,12 @@ export const staircase = (h: House): MeshBuilder => build((g) => {
   }
 });
 
+/** Closes off what is under the stairs, on the side where a wall is open. */
+export const stairSide = ({ x, z, y }: House['stairs'], side: 0 | 1, color: Rgb): MeshBuilder => build((g) => { const at = x[side] + (side ? -0.012 : 0.012); g.add([[at, y[0], z[1]], [at, y[0], z[0]], [at, y[1] - 0.02, z[0]]], [[0, 1, 2]], color, true); });
+
 const inset = (g: MeshBuilder, { at, turn }: Inset, fn: (g: MeshBuilder) => void) => g.with(M4.of(M4.move(...at), M4.ry(turn)), fn);
 
-export const windowFrames = (h: House): MeshBuilder => build((g) => {
+export const windowFrames = (h: Inside): MeshBuilder => build((g) => {
   for (const w of h.windows) inset(g, w, (q) => {
     const { wide, high } = w, t = 0.075;
     for (const s of [-1, 1]) q.box((s * (wide + t)) / 2, -t, 0.025, t, high + t * 2, 0.07, TRIM);
@@ -97,7 +112,7 @@ export const windowFrames = (h: House): MeshBuilder => build((g) => {
   g.box(x, y, z - 0.5, 1.0, 0.02, 0.55, rgb('#C98F5A')); g.box(x, y + 0.002, z - 0.5, 0.86, 0.021, 0.41, rgb('#F0D0A4'));
 });
 /** What you see through the windows, one picture each. */
-export const windowViews = (h: House): MeshBuilder => build((g) => h.windows.forEach((w, i) => inset(g, w, (q) => {
+export const windowViews = (h: Inside): MeshBuilder => build((g) => h.windows.forEach((w, i) => inset(g, w, (q) => {
   const { wide, high } = w, x = wide / 2, across = wide / 4, u = (i * 0.37) % 1, v = high / 2;
   q.add([[-x, 0, 0.008], [x, 0, 0.008], [x, high, 0.008], [-x, high, 0.008]], [[0, 1, 2], [0, 2, 3]], C.white, true, [[u, 0.98], [u + across, 0.98], [u + across, Math.max(0, 0.98 - v)], [u, Math.max(0, 0.98 - v)]]);
 })));

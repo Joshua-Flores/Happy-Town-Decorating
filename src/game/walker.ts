@@ -106,6 +106,13 @@ export class Walker {
     return { pos, yaw: this.yaw, pitch: this.pitch, fov: camera.fov };
   }
 
+  /** Whether nothing solid stands between two points. */
+  sees(from: Vec3, to: Vec3): boolean {
+    const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / 0.3);
+    for (let i = 1; i < n; i++) if (this.hidden([0, 1, 2].map((k) => from[k] + ((to[k] - from[k]) * i) / n) as Vec3)) return false;
+    return true;
+  }
+
   private hidden(p: Vec3): boolean {
     for (const s of this.solids) {
       const [x, z] = local(s, [p[0], p[2]]);
@@ -138,7 +145,8 @@ export class Walker {
   }
 }
 
-export function heightAt({ bridge: b }: Town, [x, z]: Spot): number {
+export function heightAt({ bridge: b }: { bridge?: Town['bridge'] }, [x, z]: Spot): number {
+  if (!b) return 0;
   const t = Math.abs(z - b.at[1]) / (b.length / 2);
   return Math.abs(x - b.at[0]) <= b.width / 2 && t < 1 ? arch(t, b.rise) : 0;
 }

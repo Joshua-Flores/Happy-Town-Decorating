@@ -71,6 +71,13 @@ export class Renderer {
 
   /** The last drawn frame. Call it right after draw(). */
   snapshot(): string { return this.canvas.toDataURL('image/jpeg', 0.92); }
+  /** The same picture, but small and cut to this shape. */
+  smallSnapshot(width: number, height: number): string {
+    const { canvas } = this, out = document.createElement('canvas'), k = Math.min(canvas.width / width, canvas.height / height), w = width * k, h = height * k;
+    out.width = width; out.height = height;
+    out.getContext('2d')!.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, width, height);
+    return out.toDataURL('image/jpeg', 0.84);
+  }
 
   /** A small square picture of one model on a plain background. It is made in a corner of the canvas, so call it just before draw(), which paints over it. */
   portrait(model: Model, { y, high, turn, tilt = 0 }: { y: number; high: number; turn: number; /** How far it is seen from above, in radians. */ tilt?: number }, size: number): string {

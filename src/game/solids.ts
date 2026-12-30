@@ -15,5 +15,5 @@ export function solidsOf(town: Town, level: Level): Solid[] {
     const rest = { at: [p[0], p[2]] as [number, number], high: s.high * scale, turn, crown: s.crown && { y: s.crown.y * scale, r: s.crown.r * scale } };
     return 'half' in s ? { ...rest, half: [s.half[0] * scale, s.half[1] * scale] } : { ...rest, r: s.r * scale };
   }));
-  return [...door.solid, { at: [door.client[0], door.client[2]], r: 0.35, high: 0 }, ...town.signs.map((s): Solid => ({ at: s.at, r: 0.2, high: 2 })), ...things];
+  return [...door.solid, { at: [door.client[0], door.client[2]], r: 0.35, high: 0 }, ...town.places.flatMap((p): Solid[] => (p.leads.to === 'zoo' ? [{ at: [p.facing[0], p.facing[2]], r: 0.35, high: 0 }] : [])), ...town.signs.map((s): Solid => ({ at: s.at, r: 0.2, high: 2 })), ...things];
 }

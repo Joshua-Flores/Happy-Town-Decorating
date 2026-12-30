@@ -3,6 +3,8 @@ import { M4, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { C, lit, PI, rgb, shade } from './palette';
 import { awning } from './shops';
+import { fishAtRest, STORE_THINGS } from './storeThings';
+import { GATE_SOLIDS, STAND_SOLIDS, ticketStand, zooGate } from './zooThings';
 
 // Everything that stands around town, built from code. Fronts face +z, feet at y = 0.
 export interface TownModel { build: (g: MeshBuilder) => void; solid?: Solid[]; lamp?: LampSpec }
@@ -137,6 +139,68 @@ const shop: TownModel = {
     for (const x of [-3.5, 3.5]) { g.cyl(x, 0, z + 0.75, 0.3, 0.5, C.orange, 0.38, 14); g.ball(x, 0.95, z + 0.75, 0.46, 0.5, 0.46, C.leaf, 14, 10); }
   },
 };
+
+/** Two floors with windows as tall as the rooms. The windows are deep, and real furniture from the store stands in them. */
+const furnitureStore: TownModel = {
+  solid: [{ at: [0, 0], half: [5.1, 3.3], high: 7.6 }, ...SIDES.map((s): Solid => ({ at: [s * 4.4, 3.8], r: 0.42, high: 1.4 }))],
+  build: (g) => {
+    const wall = rgb('#3F9A9C'), wood = rgb('#C08552'), z = 3.2, deep = 1.25, back = z - deep, trim = WHITE;
+    g.box(0, 0, 0, 10.3, 0.36, 6.6, STONE); g.box(0, 0.3, (back - z) / 2, 10, 6.6, back + z, wall);
+    // The front: a frame around the windows, and the door in the middle.
+    for (const s of SIDES) g.box(s * 4.82, 0.3, z - deep / 2, 0.36, 6.6, deep, wall);
+    for (const [y, h] of [[0.3, 0.3], [3.0, 1.0], [6.35, 0.55]]) g.box(0, y, z - deep / 2, 9.7, h, deep, wall);
+    g.box(0, 0.5, z - deep / 2, 2.0, 2.6, deep, wood); for (let i = 0; i < 9; i++) g.box(-0.92 + i * 0.23, 0.5, z + 0.01, 0.1, 2.5, 0.04, shade(wood, i % 2 ? 0.86 : 1.1));
+    g.box(0, 3.9, z - deep / 2, 0.36, 2.5, deep, wall);
+    const show = (x: number, y: number, w: number, h: number, bars: number, inside: (q: MeshBuilder) => void) => {
+      g.box(x, y, back + 0.03, w, h, 0.05, PANE); g.box(x, y, z - deep / 2, w, 0.06, deep - 0.05, shade(C.wood, 1.25)); // the wall behind it, and its floor
+      for (const s of SIDES) g.box(x + (s * (w + 0.02)) / 2, y - 0.06, z, 0.12, h + 0.12, 0.14, trim); for (const k of [y - 0.08, y + h - 0.02]) g.box(x, k, z, w + 0.14, 0.12, 0.16, trim);
+      for (let i = 1; i < bars; i++) g.box(x - w / 2 + (i * w) / bars, y, z, 0.06, h, 0.08, trim);
+      g.with(M4.move(x, y + 0.06, back + 0.62), inside);
+    };
+    const put = (q: MeshBuilder, x: number, turn: number, size: number, draw: (g: MeshBuilder) => void, high = 0) => q.with(M4.of(M4.move(x, high, 0), M4.ry(turn), M4.scale(size)), draw);
+    const { curvySofa, globeLamp, loungeChair, archShelf, acornChair, branchDesk, fireflyLamp, giantAquarium } = STORE_THINGS;
+    show(-2.8, 0.6, 3.55, 2.4, 3, (q) => { put(q, -0.25, 0, 1.02, curvySofa); put(q, 1.4, 0, 1.1, globeLamp); });
+    show(2.8, 0.6, 3.55, 2.4, 3, (q) => { put(q, -0.75, 0.3, 1.1, loungeChair); put(q, 0.85, 0, 1.1, archShelf); });
+    show(-2.42, 4.0, 4.4, 2.35, 3, (q) => { put(q, -0.35, 0, 1.1, branchDesk); put(q, 1.3, -0.35, 1.1, acornChair); put(q, -0.1, 0, 1, fireflyLamp, 0.86); });
+    show(2.42, 4.0, 4.4, 2.35, 3, (q) => put(q, 0, 0, 1, (r) => { giantAquarium(r); fishAtRest(r); }));
+    // The door, the board for the name, and a flat roof with plants on it.
+    doorway(g, 0, z + 0.02, rgb('#E9A23B'), trim); g.box(0, 3.08, z + 0.04, 4.1, 0.84, 0.12, shade(wall, 0.62));
+    g.box(0, 6.9, 0, 10.4, 0.26, 6.8, trim); g.box(0, 7.16, 0, 10, 0.3, 6.4, shade(wall, 0.8)); g.box(0, 7.44, 0, 10.2, 0.12, 6.6, trim);
+    for (const [x, r] of [[-3.6, 0.5], [-2.7, 0.38], [3.3, 0.46], [4.1, 0.36]]) g.ball(x, 7.6 + r * 0.6, 2.2, r, r * 0.9, r, r > 0.4 ? C.leaf : C.lime, 14, 10);
+    for (const s of SIDES) { g.cyl(s * 4.4, 0, z + 0.6, 0.32, 0.55, C.orange, 0.4, 14); g.ball(s * 4.4, 1.02, z + 0.6, 0.48, 0.52, 0.48, C.leaf, 14, 10); }
+    for (const x of SIDES) pane(g, { x: x * 5, y: 4.2, z: -0.8, w: 1.4, h: 1.7, trim, turn: (x * PI) / 2 });
+  },
+};
+/** The office building: a tall glass tower in three steps, with gold edges and a big sign over the doors. */
+const officeTower: TownModel = {
+  solid: [{ at: [0, 0], half: [4.7, 3.3], high: 14.5 }, ...SIDES.map((s): Solid => ({ at: [s * 3.5, 3.95], r: 0.42, high: 1.5 }))],
+  build: (g) => {
+    const glass = ['#7FC4E8', '#93D2EE', '#6DB4DD', '#A9DDF2'].map(rgb), frame = rgb('#F4F7FB'), gold = C.gold, z = 3.2;
+    g.box(0, 0, 0, 9.5, 0.3, 6.7, STONE);
+    // One step of the tower: a solid block, with panes on all four sides and thin bars between them.
+    const block = (y: number, w: number, h: number, d: number, back: number, across: number, floors: number, seed: number) => g.with(M4.move(0, y, back), (q) => {
+      q.box(0, 0, 0, w, h, d, shade(glass[2], 0.8));
+      const side = (turn: number, wide: number, deep: number, n: number) => q.with(M4.of(M4.ry(turn), M4.move(0, 0, deep / 2)), (f) => {
+        const pw = wide / n, ph = h / floors;
+        for (let i = 0; i < n; i++) for (let k = 0; k < floors; k++) { const r = rnd(seed + turn * 3 + i * 7.3 + k * 13.9); f.box(-wide / 2 + (i + 0.5) * pw, k * ph + 0.05, 0.015, pw - 0.09, ph - 0.1, 0.05, r > 0.86 ? PANE : glass[Math.floor(r * 4.6) % 4]); }
+        for (let i = 1; i < n; i++) f.box(-wide / 2 + i * pw, 0, 0.03, 0.07, h, 0.08, frame);
+        for (let k = 1; k < floors; k++) f.box(0, k * ph - 0.05, 0.035, wide, 0.1, 0.09, frame);
+      });
+      side(0, w, d, across); side(PI, w, d, across); for (const s of SIDES) side((s * PI) / 2, d, w, Math.max(2, across - 2));
+      for (const s of SIDES) for (const t of SIDES) q.box((s * w) / 2, 0, (t * d) / 2, 0.16, h, 0.16, gold);
+      q.box(0, h, 0, w + 0.26, 0.2, d + 0.26, gold);
+    });
+    block(0.3, 9, 5.4, 6.2, 0, 6, 3, 1); block(5.9, 7.2, 4.6, 5.2, -0.3, 5, 3, 40); block(10.7, 5, 2.9, 4, -0.6, 4, 2, 80);
+    g.cyl(0, 13.8, -0.6, 0.5, 0.25, frame, 0.4, 16); g.cyl(0, 14, -0.6, 0.06, 1.5, gold, 0.03, 8); g.ball(0, 15.6, -0.6, 0.2, 0.2, 0.2, lit(gold, 0.4), 14, 10);
+    // The entrance: two glass doors under a gold roof.
+    g.box(0, 0.3, z - 0.02, 3.3, 2.6, 0.16, gold); g.box(0, 0.3, z + 0.06, 2.9, 2.35, 0.08, shade(glass[3], 0.72));
+    for (const s of SIDES) { g.box(s * 0.68, 0.36, z + 0.1, 1.28, 2.22, 0.06, glass[3]); g.box(s * 0.16, 1.0, z + 0.17, 0.06, 0.9, 0.07, gold); g.with(M4.of(M4.move(s * 0.76, 1.1, z + 0.135), M4.rz(-0.5)), (q) => { q.box(0, 0, 0, 0.09, 1.0, 0.012, C.white); q.box(0.19, 0.12, 0, 0.04, 0.8, 0.012, C.white); }); }
+    g.box(0, 0, z + 0.65, 3.6, 0.13, 1.2, STONE); g.box(0, 0.13, z + 0.6, 1.5, 0.03, 1.1, rgb('#DD5F93'));
+    g.box(0, 2.9, z + 0.42, 5.7, 0.14, 1.1, gold); g.box(0, 3.04, z + 0.5, 5.3, 1.12, 0.16, PLUM);
+    for (const s of SIDES) { g.box(s * 3.5, 0, z + 0.75, 0.74, 0.6, 0.74, frame); g.cyl(s * 3.5, 0.55, z + 0.75, 0.06, 0.4, C.dark, 0.05, 8); for (const [y, r] of [[1.05, 0.4], [1.5, 0.29], [1.84, 0.18]]) g.ball(s * 3.5, y, z + 0.75, r, r, r, C.leaf, 14, 10); }
+  },
+};
+
 // ---------- trees and plants ----------
 const tree = (leaf: Rgb, dark: Rgb, h: number, blobs: number[][]): TownModel => ({
   solid: [{ at: ORIGIN, r: 0.3, high: h, crown: { y: h + 0.5, r: 1.55 } }],
@@ -157,6 +221,10 @@ const TREES = {
 export const TOWN_MODELS = {
   myHouse,
   shop,
+  furnitureStore,
+  officeTower,
+  zooGate: { build: (g) => zooGate(g, true), solid: GATE_SOLIDS },
+  ticketStand: { build: ticketStand, solid: STAND_SOLIDS },
   cottageRose: cottage({ w: 7.4, d: 5.6, h: 3.1, rise: 2.5, wall: rgb('#F6C6BC'), roof: rgb('#B4566A'), door: C.teal, doorAt: 1.9, windows: [-2.1, 0], seed: 1 }),
   cottageMint: cottage({ w: 6.6, d: 6, h: 3.1, rise: 2.9, wall: rgb('#BFE0C6'), roof: rgb('#5A7FA0'), door: C.orange, doorAt: 0, windows: [-2.1, 2.1], front: true, seed: 30 }),
   cottageSun: cottage({ w: 8, d: 5.4, h: 3.1, rise: 2.2, wall: rgb('#FBE0A0'), roof: rgb('#C8743E'), door: rgb('#7B5BA6'), doorAt: -2.4, windows: [0, 2.4], seed: 60 }),

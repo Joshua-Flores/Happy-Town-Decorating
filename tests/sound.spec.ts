@@ -66,10 +66,11 @@ test('things in the house sound like what they are made of', async ({ page }) =>
   await page.waitForLoadState('networkidle'); // the recordings are here
   await page.getByRole('button', { name: 'Start decorating' }).click();
   expect(await heard()).toEqual(['tap']);
-  const tray = page.locator('#housetray');
-  for (const [tab, thing, material] of [['Stuffed animals', 'Teddy bear', 'soft'], ['Furniture', 'Chair', 'wood'], ['Kitchen and bath', 'Toaster', 'metal'], ['Kitchen and bath', 'Tea set', 'glass'], ['Walls', 'Hearts', 'paper'], ['Floors', 'Pink carpet', 'soft']]) {
-    await tray.getByRole('button', { name: tab, exact: true }).click();
-    await tray.getByRole('button', { name: thing, exact: true }).click();
+  const picker = page.locator('#picker');
+  for (const [tab, thing, material] of [['Stuffed animals', 'Teddy bear', 'soft'], ['Beds and seats', 'Chair', 'wood'], ['Kitchen', 'Toaster', 'metal'], ['Food', 'Tea set', 'glass'], ['Walls', 'Hearts', 'paper'], ['Floors', 'Plain carpet', 'soft']]) {
+    await page.keyboard.press('e');
+    await picker.getByRole('button', { name: tab, exact: true }).click();
+    await picker.getByRole('button', { name: thing, exact: true }).click();
     await page.mouse.click(480, tab === 'Walls' ? 240 : 480);
     expect(await heard(), thing).toEqual(['tap', 'choose', material]);
   }

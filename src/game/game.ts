@@ -1,33 +1,46 @@
 import { CONFIG } from '../config';
+import { canWear, COLOR_OF, productOf, wearing, type ProductId } from '../data/clothes';
+import { stores } from '../data/stores';
+import { wareOf, type WareId } from '../data/wares';
+import type { ColorId } from '../data/colors';
 import { DECORATIONS } from '../data/decorations';
 import { FURNITURE, type FurnitureId } from '../data/furniture';
 import type { House } from '../data/house';
 import { FIRST_LOOK, mendLook, surprise, type Frame, type Look, type Part } from '../data/looks';
 import type { PandaPart } from '../data/panda';
+import { office as building } from '../data/office';
+import { shops } from '../data/shops';
 import type { Surface, Touch } from '../data/sounds';
 import type { DecorationId, Level, Town } from '../data/types';
+import { zoo, type AnimalId } from '../data/zoo';
 import type { EffectName } from '../engine/effects';
 import { clamp, M4, type Vec3 } from '../engine/math';
 import { Renderer, type View } from '../engine/renderer';
+import { GROWN_UP } from '../models/avatar';
 import { placeOf, ray, type Item, type ThingId } from './aiming';
 import { around, type Around } from './around';
-import type { Bubble, GameApi, HudState, SelectionSpot, TrayItem } from './api';
+import type { Bubble, GameApi, HudState, Picture, SelectionSpot, TrayItem, Used } from './api';
 import { Controls } from './controls';
+import type { Passerby } from './crowd';
 import { Decorator } from './decorator';
 import { Home } from './home';
 import { Maker, type PandaPictureRequest, type PictureRequest } from './maker';
 import { Player, StreetGround } from './movement';
 import type { Leader, PandaGround } from './panda';
 import { Pet } from './pet';
+import { OfficeVisit } from './officeVisit';
 import { takePhoto } from './photo';
+import { buy, earn, loadPurse, pay, savePurse, type Purse } from './purse';
 import { loadLook, saveLook } from './save';
 import { score, type Score } from './scoring';
+import { ShopVisit } from './shopVisit';
 import { Sound, type From } from './sound';
 import { StreetSite } from './streetSite';
 import { Stroll } from './stroll';
-import { townSurface } from './underfoot';
+import { pavingOf, townSurface } from './underfoot';
 import { heightAt } from './walker';
 import { World } from './world';
+import { ZooVisit } from './zooVisit';
 
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -46,6 +59,20 @@ export class Game implements GameApi {
   private readonly maker: Maker;
   readonly stroll: Stroll;
   readonly pet: Pet;
+  /** The shops she has been in, and the one she is in now. */
+  private readonly visits = new Map<string, ShopVisit>();
+  private shopping: ShopVisit | null = null;
+  /** The zoo, once she has been there, and whether she is there now. */
+  private zoo: ZooVisit | null = null;
+  /** The office building, once she has been there. */
+  private office: OfficeVisit | null = null;
+  readonly animals = zoo.homes;
+  private readonly zooPaving = pavingOf(zoo);
+  private purse: Purse = loadPurse();
+  /** She got her money for this party. A new party can be paid again. */
+  private paid = false;
+  /** What she wore before she put on something from the shop. */
+  private wornBefore: Partial<Look> = {};
   private readonly sound = new Sound();
   private readonly townSurface: (at: [number, number]) => Surface;
   private readonly around: (at: [number, number]) => Around;
@@ -71,7 +98,7 @@ export class Game implements GameApi {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly level: Level, private readonly town: Town, house: House) {
     const { client } = level;
     this.renderer = new Renderer(canvas);
-    const saved = loadLook(), look = saved ?? FIRST_LOOK;
+    const saved = loadLook(this.purse.owned), look = saved ?? FIRST_LOOK;
     this.world = new World(level, town, this.renderer, look);
     this.maker = new Maker(town);
     this.ground = new StreetGround(level);
@@ -80,9 +107,14 @@ export class Game implements GameApi {
     this.player = new Player(this.ground);
     this.stroll = new Stroll(town, level, this.world.town, {
       tell: (change) => this.tell(change),
-      progress: () => ({ visited: this.visited, done: this.last.happy >= CONFIG.happiness.done }),
+      progress: () => ({ visited: this.visited, done: this.last.happy >= CONFIG.happiness.done, paid: this.paid }),
       enter: () => this.startJob(),
       goHome: () => this.leaveFor(() => this.enterHome()),
+      goShopping: (shop) => this.leaveFor(() => this.enterShop(shop)),
+      money: () => this.purse.money,
+      goToZoo: () => { const purse = pay(this.purse, zoo.ticket); if (!purse) return; this.keep(purse); this.sound.play('wish'); this.leaveFor(() => this.enterZoo()); },
+      goToOffice: () => this.leaveFor(() => this.enterOffice()),
+      startOver: () => { this.site.startOver(); this.paid = false; this.rescore(); this.say(client.lines.hello); },
       chime: (notes) => this.sound.notes(notes),
     });
     this.pet = new Pet({ tell: (change) => this.tell(change), notes: (n) => this.sound.notes(n) });
@@ -92,24 +124,24 @@ export class Game implements GameApi {
     const tell = (change: Partial<HudState>) => this.tell(change), pointing = () => this.pointing(), now = () => this.now, touched = (how: Touch) => this.sound.play(how);
     this.site = new StreetSite(level);
     this.street = new Decorator(this.site, { tell, pointing, now, view: () => this.player.view, changed: () => void this.rescore(), placed: (kind, item) => this.placed(kind as DecorationId, item as Item<DecorationId> | null), touched });
-    this.home = new Home(house, this.renderer, this.pet, { tell, pointing, now, touched, put: (kind, at) => this.putDown(kind, at) });
+    this.home = new Home(house, this.renderer, this.pet, this.purse.owned, { tell, pointing, now, touched, put: (kind, at) => this.putDown(kind, at) });
     this.last = this.score();
     this.happyAtFirst = this.last.happy;
-    this.state = { place: 'town', near: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
+    this.state = { place: 'town', ...this.purse, shop: null, office: null, drawing: null, animal: null, near: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, picking: false, used: this.home.used, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
     this.townView = this.stroll.walker.view(0);
     this.controls = new Controls(canvas, {
       look: (dx, dy) => (this.inTown ? this.stroll.walker : this.you).lookBy(dx, dy),
       dragStart: () => this.you.stop(), // in town you can look around while you walk
       click: (again) => this.click(again),
       walkKey: () => { this.you.stop(); this.stroll.walker.stop(); },
-      act: () => { if (this.inTown) this.stroll.act(); },
+      act: (key) => { if (this.inTown || this.visiting || this.atOffice) this.act(); else if (key === 'e') this.openPicker(); },
       spin: (a) => this.decor?.spin(a),
       cancel: () => { this.pet.pick(false); if (this.decor?.hold) this.decor.cancel(); else this.decor?.select(null); },
       remove: () => this.deleteSelected(),
-      number: (n) => { const kind = level.tray[n]; if (kind && this.state.place === 'job') this.street.choose(kind); },
+      number: (n) => { const kind = level.tray[n], used = this.home.used[n], thing = this.state.office?.things[n]; if (this.atOffice) { if (thing) this.decor?.choose(thing.id); } else if (this.state.place === 'home') { if (used) this.home.decor.choose(used.id, used.color); } else if (kind && this.state.place === 'job') this.street.choose(kind); },
       trayDrop: () => this.decor?.drop(),
       isHolding: () => !!this.decor?.hold,
-      isPaused: () => this.state.menuOpen || !!this.state.making || !!this.state.photo || this.state.faded || (this.inTown && this.stroll.busy),
+      isPaused: () => this.state.menuOpen || this.state.picking || !!this.state.making || !!this.state.photo || this.state.faded || !!this.state.shop?.browsing || !!this.state.shop?.looking || !!this.state.animal || !!this.state.talk || !!this.state.drawing || !!this.state.office?.naming || (this.inTown && this.stroll.busy),
     });
     this.nameTheView();
     this.pet.arrive(this.walkerNow, this.townGround, null);
@@ -120,16 +152,25 @@ export class Game implements GameApi {
   private get walkerNow(): Leader { const { walker } = this.stroll; return { at: walker.feet, yaw: walker.facing + Math.PI, inside: false }; }
   private get playerNow(): Leader { const { pos, yaw } = this.player.view; return { at: [pos[0], 0, pos[2]], yaw, inside: true }; }
 
+  /** The zoo, while she is in it. */
+  private get atZoo(): ZooVisit | null { return this.state.place === 'zoo' ? this.zoo : null; }
+  /** The office building, while she is in it. */
+  private get atOffice(): OfficeVisit | null { return this.state.place === 'office' ? this.office : null; }
+  /** Somewhere you look around and nothing can be decorated. */
+  private get visiting(): ShopVisit | ZooVisit | null { return this.shopping ?? this.atZoo; }
   private get inTown(): boolean { return this.state.place === 'town'; }
   private get view(): View { return this.inTown ? this.townView : this.you.view; }
   /** You, wherever you are decorating. */
-  private get you(): Player { return this.state.place === 'home' ? this.home.player : this.player; }
-  /** Null in town, where there is nothing to decorate. */
-  private get decor(): Decorator | null { return this.inTown ? null : this.state.place === 'home' ? this.home.decor : this.street; }
+  private get you(): Player { return (this.visiting ?? this.atOffice)?.player ?? (this.state.place === 'home' ? this.home.player : this.player); }
+  /** Null in town, in shops and at the zoo, where there is nothing to decorate. In the office building it is there while she is in her own office. */
+  private get decor(): Decorator | null { if (this.atOffice) return this.atOffice.isDecorating ? this.atOffice.decor : null; return this.inTown || this.visiting ? null : this.state.place === 'home' ? this.home.decor : this.street; }
   private townView: View;
   private nameTheView(): void {
     this.canvas.setAttribute('aria-label', this.inTown
       ? `${this.town.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E next to a person or a door.`
+      : this.atZoo ? `${zoo.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E at a fence to learn about the animals, or next to a person to talk.`
+      : this.atOffice ? `${building.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E to talk to ${building.boss.name}. In your own office, click something to move, turn or delete it.`
+      : this.shopping ? `${this.shopping.shop.name}. Walk with W A S D, turn with the arrow keys or by dragging. Click something to look at it, or press E to talk.`
       : `${this.state.place === 'home' ? 'My House' : this.level.name}. Walk with W A S D, turn with the arrow keys or by dragging. Click something to move, turn or delete it.`);
   }
 
@@ -141,25 +182,38 @@ export class Game implements GameApi {
   onSelectionSpot(fn: (s: SelectionSpot) => void): () => void { this.spotListeners.add(fn); return () => this.spotListeners.delete(fn); }
   focus(): void { this.controls.focus(); }
 
-  pressTray(id: ThingId, x: number, y: number): void { this.pet.pick(false); this.controls.pressTray(x, y); this.decor?.choose(id); }
+  pressTray(id: ThingId, x: number, y: number, color?: ColorId): void { this.pet.pick(false); this.controls.pressTray(x, y); this.decor?.choose(id, color); }
 
-  placeFromKeyboard(id: ThingId): void {
+  placeFromKeyboard(id: ThingId, color?: ColorId): void {
     const { decor } = this, zone = id in FURNITURE ? FURNITURE[id as FurnitureId].zone : DECORATIONS[id as DecorationId].zone, low = zone === 'ground' || zone === 'floor' || zone === 'small' || zone === 'flooring';
     if (!decor) return;
     Object.assign(this.controls.mouse, { x: innerWidth / 2, y: innerHeight * (low ? 0.62 : 0.3) });
     decor.cancel();
-    decor.take(id);
+    decor.take(id, color);
     decor.drop();
+  }
+
+  openPicker(): void { if (this.state.place !== 'home') return; this.pet.pick(false); this.decor?.rest(); this.controls.stop(); this.you.stop(); this.tell({ picking: true }); }
+  closePicker(): void { this.tell({ picking: false }); this.focus(); }
+  pickThing({ id, color }: Used, x: number, y: number): void {
+    this.closePicker();
+    Object.assign(this.controls.mouse, { x, y, in: true });
+    this.decor?.choose(id, color);
   }
 
   cancel(): void { this.decor?.cancel(); }
   moveSelected(): void { this.decor?.move(); }
   turnSelected(): void { this.decor?.turn(); }
   deleteSelected(): void { if (this.decor?.selected) { this.decor.remove(); this.focus(); } }
-  thingPictures(ids: FurnitureId[], done: (id: FurnitureId, src: string) => void): void { this.home.pictures(ids, done); }
+  paintSelected(color: ColorId | null): void { this.decor?.paint(color); }
+  thingPictures(things: Picture[], done: (key: string, src: string) => void): void { this.home.pictures(things, done); }
 
-  act(): void { this.stroll.act(); }
-  answer(n: number): void { this.stroll.answer(n); this.focus(); }
+  draw(): void { const src = this.atOffice?.paper; if (src === undefined) return; this.controls.stop(); this.you.stop(); this.tell({ drawing: { src } }); }
+  endDrawing(src: string | null): void { this.tell({ drawing: null }); if (src) { this.atOffice?.keepDrawing(src); this.sound.play('wish'); } this.focus(); }
+  nameOffice(name: string | null): void { this.atOffice?.nameIt(name); this.focus(); }
+
+  act(): void { if (this.atOffice) this.atOffice.talk(); else if (this.shopping) this.shopping.talk(); else (this.atZoo ?? this.stroll).act(); }
+  answer(n: number): void { (this.visiting ?? this.atOffice ?? this.stroll).answer(n); if (!this.state.shop?.browsing) this.focus(); }
 
   /** The first time, the menu opens by itself to show how decorating works. */
   private startJob(): void {
@@ -184,18 +238,91 @@ export class Game implements GameApi {
     this.bubbleListeners.forEach((fn) => fn({ text: '', at: null }));
   }
 
+  /** Goes straight into a shop. */
+  enterShop(id: string): void {
+    const shop = [...shops, ...stores].find((s) => s.id === id)!;
+    const visit = this.visits.get(id) ?? new ShopVisit(shop, this.renderer, this.pet, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), browse: () => this.browse(true) });
+    this.visits.set(id, visit);
+    this.shopping = visit;
+    this.controls.stop();
+    visit.enter();
+    this.tell({ place: 'shop', near: visit.near, faded: false, shop: { name: shop.name, keeper: shop.keeper.name, sells: visit.sells, browsing: false, looking: null } });
+    this.nameTheView();
+    this.spotListeners.forEach((fn) => fn(null));
+  }
+
+  /** Goes straight into the zoo. The ticket is paid at the gate. */
+  enterZoo(): void {
+    this.zoo ??= new ZooVisit(zoo, this.level.sky, this.renderer, this.pet, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), lookAt: (id) => this.lookAtAnimal(id) });
+    this.controls.stop();
+    this.zoo.enter();
+    this.tell({ place: 'zoo', near: null, faded: false, animal: null });
+    this.nameTheView();
+    this.spotListeners.forEach((fn) => fn(null));
+  }
+  /** Goes straight into the office building. */
+  enterOffice(): void {
+    this.office ??= new OfficeVisit(building, this.renderer, this.pet, {
+      tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, touched: (how) => this.sound.play(how), put: (kind, at) => this.putDown(kind, at),
+      chime: (notes) => this.sound.notes(notes), granted: (all) => this.sound.play(all ? 'happy' : 'wish', { after: CONFIG.sound.wishAfter }), photo: () => this.takePhoto(),
+    });
+    this.controls.stop();
+    this.tell({ place: 'office', near: null, faded: false });
+    this.office.enter();
+    this.nameTheView();
+    this.spotListeners.forEach((fn) => fn(null));
+  }
+  lookAtAnimal(id: AnimalId | null): void {
+    if (!this.atZoo) return;
+    this.controls.stop();
+    this.you.stop();
+    this.pet.pick(false);
+    if (id) this.sound.play('choose');
+    this.tell({ animal: id });
+    if (!id) this.focus();
+  }
+  animalPicture(id: AnimalId, done: (src: string) => void): void { this.zoo?.picture(id, done); }
+
+  // ---------- in a shop ----------
+  private tellShop(change: Partial<NonNullable<HudState['shop']>>): void {
+    if (!this.state.shop) return;
+    this.controls.stop();
+    this.you.stop();
+    this.pet.pick(false);
+    const shop = { ...this.state.shop, ...change };
+    this.tell({ shop });
+    if (!shop.browsing && !shop.looking) this.focus();
+  }
+  browse(open: boolean): void { this.tellShop({ browsing: open, looking: null }); }
+  lookAt(id: WareId | null): void { if (id) this.sound.play('choose'); this.tellShop({ looking: id }); }
+  buy(id: WareId): void {
+    const purse = buy(this.purse, wareOf(id));
+    if (!purse) return;
+    this.keep(purse);
+    this.shopping?.thank();
+    this.sound.play('wish');
+  }
+  putOn(id: ProductId, on: boolean): void {
+    const product = productOf(id)!, { part } = product, { look } = this.state, color = COLOR_OF[part];
+    if (!this.purse.owned.includes(id) || (look[part] === id) === on) return;
+    this.sound.play('soft');
+    if (on) { if (!productOf(look[part])) Object.assign(this.wornBefore, { [part]: look[part], [color]: look[color] }); this.wear(wearing(look, product, product.color)); }
+    else this.wear({ ...look, [part]: this.wornBefore[part] ?? FIRST_LOOK[part], [color]: this.wornBefore[color] ?? FIRST_LOOK[color] });
+  }
+  private keep(purse: Purse): void { this.purse = purse; savePurse(purse); this.tell({ ...purse }); }
+
   leave(): void {
     if (this.inTown || this.fade) return;
-    const { place } = this.state;
+    const { place } = this.state, shop = this.shopping?.shop.id;
     this.decor?.rest();
     this.you.stop();
     if (place === 'home') this.pet.leaving(); else this.pet.pick(false);
-    this.leaveFor(() => { if (place === 'home') this.stroll.leaveHome(); else this.stroll.comeOut(); this.pet.arrive(this.walkerNow, this.townGround, null); this.tell({ place: 'town', faded: false }); this.nameTheView(); this.focus(); });
+    this.leaveFor(() => { if (place === 'job') this.stroll.comeOut(); else this.stroll.leaveThrough(shop ? { to: 'shop', shop } : { to: place === 'zoo' || place === 'office' ? place : 'home' }); this.shopping = null; this.pet.arrive(this.walkerNow, this.townGround, null); this.tell({ place: 'town', faded: false, shop: null, office: null, drawing: null, animal: null }); this.rescore(); this.nameTheView(); this.focus(); });
   }
   /** Covers the screen, then goes somewhere else. */
   private leaveFor(then: () => void): void {
     this.controls.stop();
-    this.tell({ faded: true, photo: null, menuOpen: false, near: null });
+    this.tell({ faded: true, photo: null, menuOpen: false, near: null, talk: null });
     this.fade = { at: this.now + CONFIG.town.enter.fade, then };
   }
 
@@ -216,7 +343,7 @@ export class Game implements GameApi {
   napPanda(): void { if (this.pet.state.asleep) this.pet.wake(); else this.pet.sleep(); this.focus(); }
   callPanda(come: boolean): void { if (come) this.pet.follow(); else this.pet.goHome(this.state.place === 'home' ? null : this.wayHome()); this.focus(); }
   /** From a party it leaves through the gate, and in town it goes the way your house is. */
-  private wayHome(): [number, number] { if (!this.inTown) return [-60, 0]; const door = this.town.places.find((p) => p.leads.to === 'home')!; return door.at; }
+  private wayHome(): [number, number] { if (this.shopping) { const [x, , z] = this.shopping.exit; return [x, z]; } if (this.atZoo) return [0, zoo.exit.z]; if (this.atOffice) { const [x, , z] = building.plan.exit.at; return [x, z]; } if (!this.inTown) return [-60, 0]; const door = this.town.places.find((p) => p.leads.to === 'home')!; return door.at; }
   changePanda(): void { this.decor?.rest(); this.pet.pick(false); this.controls.stop(); this.you.stop(); this.stroll.walker.stop(); this.maker.open(); this.maker.frame = 'panda'; this.tell({ making: 'panda' }); }
   setPanda(part: PandaPart, id: string): void { this.pet.setPart(part, id); this.changedLookAt = this.now; }
   namePanda(name: string): void { this.pet.setName(name); }
@@ -224,8 +351,8 @@ export class Game implements GameApi {
   pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void { this.maker.pandaPictures(batch, done); }
   /** The first click says hi, and after that it shows what you can do. */
   private clickPanda(): void { if (!this.pet.met) { this.changePanda(); return; } this.stroll.walker.stop(); this.pet.pick(!this.pet.isPicked); }
-  setLook(part: Part, id: string): void { this.wear(mendLook({ ...this.state.look, [part]: id })); }
-  surpriseLook(): void { this.wear(surprise()); this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784]); }
+  setLook(part: Part, id: string): void { if (canWear(part, id, this.purse.owned)) this.wear(mendLook({ ...this.state.look, [part]: id })); }
+  surpriseLook(): void { this.wear(surprise((part, id) => canWear(part, id, this.purse.owned))); this.cheerUntil = this.now + CONFIG.maker.cheer; this.sound.notes([523, 659, 784]); }
   spinLook(by: number): void { this.maker.spin += by; }
   frameLook(frame: Frame): void { this.maker.frame = frame; }
   pictures(batch: PictureRequest[], done: (key: string, src: string) => void): void { this.maker.pictures(batch, done); }
@@ -238,16 +365,31 @@ export class Game implements GameApi {
 
   setEffect(name: EffectName, on: boolean): void { this.renderer.effects.on[name] = on; this.tell({ effects: { ...this.renderer.effects.on } }); }
 
-  clearStreet(): void { this.street.rest(); this.site.items = []; this.rescore(); this.say(this.level.client.lines.cleared); }
+  /** Decorating it again from nothing is a new party. */
+  clearStreet(): void { this.paid = false; this.street.rest(); this.site.items = []; this.rescore(); this.say(this.level.client.lines.cleared); }
 
   takePhoto(): void {
+    if (this.atOffice) { this.officePhoto(this.atOffice); return; }
     if (this.last.happy < CONFIG.happiness.done) return;
     this.pet.pick(false);
     this.pet.hide();
     this.street.rest();
     const src = takePhoto(this.level, this.world, this.renderer, this.site.items, this.now, calmQuery.matches, this.pet.isWithYou ? this.pet : null);
     this.controls.stop();
-    this.tell({ photo: { src, title: this.level.photo.title, earned: this.level.client.pay } });
+    const earned = this.paid ? 0 : this.level.client.pay;
+    this.paid = true;
+    if (earned) this.keep(earn(this.purse, earned));
+    this.tell({ photo: { src, title: this.level.photo.title, of: 'party', earned } });
+    this.sound.play('photo');
+  }
+  private officePhoto(office: OfficeVisit): void {
+    this.pet.pick(false);
+    const photo = office.takePhoto(this.state.look);
+    if (!photo) return;
+    this.controls.stop();
+    this.you.stop();
+    if (photo.earned) this.keep(earn(this.purse, photo.earned));
+    this.tell({ photo: { ...photo, of: 'office' } });
     this.sound.play('photo');
   }
 
@@ -292,8 +434,9 @@ export class Game implements GameApi {
   private hearOwnSteps(on: () => Surface): void { this.hearSteps(this.you.walked, (Math.PI * 2) / CONFIG.bob.stride, 0.75, on); }
 
   /** Birds, ducks and guests. More guests come the more you decorate, so a street you haven't touched is silent. In your house it is quiet. */
-  private hearAround(at: [number, number] | null): void {
+  private hearAround(at: [number, number] | null | 'zoo'): void {
     const { birds, ducks, murmur } = CONFIG.sound.around, { done } = CONFIG.happiness, guests = clamp((this.last.happy - this.happyAtFirst) / (done - this.happyAtFirst), 0, 1);
+    if (at === 'zoo') { this.sound.hum('birds', birds.loud); this.sound.hum('murmur', 0); return; }
     if (!at) {
       const party = this.state.place === 'job';
       this.sound.hum('birds', party ? birds.loud * birds.atParty : 0);
@@ -318,6 +461,13 @@ export class Game implements GameApi {
   }
 
   private click(again: boolean): void {
+    if (this.shopping) {
+      const what = this.shopping.click();
+      if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); else if (what === 'keeper') this.shopping.talk(); else if (what) this.lookAt(what);
+      return;
+    }
+    if (this.atZoo) { const what = this.atZoo.click(); if (what === 'gate') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
+    if (this.atOffice) { const what = this.atOffice.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
     if (this.state.place === 'home') { const what = this.home.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
     if (this.overPanda()) { this.decor?.select(null); this.clickPanda(); return; }
     const picked = this.pet.isPicked;
@@ -335,7 +485,12 @@ export class Game implements GameApi {
   }
 
   /** Outside your house, whether you point at the panda. */
-  private overPanda(): boolean { return !this.decor?.hold && this.pet.hit(this.view, this.pointing()) !== null; }
+  private overPanda(): boolean {
+    const d = this.pointing(), far = this.decor?.hold ? null : this.pet.hit(this.view, d);
+    return far !== null && far < ((this.inTown && this.stroll.pointedAt(this.view.pos, d)?.far) || Infinity);
+  }
+  /** Whoever the mouse is on in town. */
+  private get pointedAt(): Passerby | null { const { mouse, down } = this.controls; return mouse.in && !down && !this.state.menuOpen && !this.state.talk ? this.stroll.pointedAt(this.view.pos, this.pointing())?.person ?? null : null; }
   private get hovering(): boolean { const { mouse, down } = this.controls; return mouse.in && !down && !this.state.menuOpen && !this.state.talk && this.overPanda(); }
 
   // ---------- score and speech ----------
@@ -361,12 +516,43 @@ export class Game implements GameApi {
     if (this.fade && now >= this.fade.at) { const { then } = this.fade; this.fade = null; then(); }
     if (this.state.making) { this.makerFrame(dt, calm); return; }
     if (this.inTown) { this.townFrame(dt, calm); return; }
+    if (this.shopping) {
+      const { menuOpen, faded, talk, shop, owned } = this.state, open = !!shop?.browsing || !!shop?.looking, paused = menuOpen || faded || open;
+      this.maker.drawPicture(this.renderer);
+      this.home.drawPicture();
+      const bubble = this.shopping.frame(dt, controls, { still: paused || !!talk, talking: !!talk, paused, calm, owned, canvas: this.canvas });
+      this.hearOwnSteps(() => this.shopping?.underfoot ?? 'wood');
+      this.hearAround(null);
+      this.bubbleListeners.forEach((fn) => fn(paused ? { text: '', at: null } : bubble));
+      const spot = this.pandaSpot();
+      this.spotListeners.forEach((fn) => fn(spot));
+      return;
+    }
+    if (this.atZoo) {
+      const { menuOpen, faded, talk, animal } = this.state, paused = menuOpen || faded || !!animal, bubble = this.atZoo.frame(dt, controls, { still: paused || !!talk, paused, calm, canvas: this.canvas });
+      this.hearOwnSteps(() => { const [x, , z] = this.you.view.pos; return this.zooPaving([x, z]) ? 'stone' : 'grass'; });
+      this.hearAround('zoo');
+      this.bubbleListeners.forEach((fn) => fn(paused ? { text: '', at: null } : bubble));
+      const spot = this.pandaSpot();
+      this.spotListeners.forEach((fn) => fn(spot));
+      return;
+    }
+    if (this.atOffice) {
+      const { menuOpen, faded, talk, drawing } = this.state, paused = menuOpen || faded || !!drawing;
+      this.home.drawPicture();
+      const { bubble, spot } = this.atOffice.frame(dt, controls, { paused, still: !!talk, calm, canvas: this.canvas });
+      this.hearOwnSteps(() => this.office!.underfoot);
+      this.hearAround(null);
+      this.bubbleListeners.forEach((fn) => fn(paused ? { text: '', at: null } : bubble));
+      this.spotListeners.forEach((fn) => fn(paused ? null : spot));
+      return;
+    }
     if (this.state.place === 'home') {
-      const spot = this.home.frame(dt, controls, this.state.menuOpen || this.state.faded, calm, this.canvas);
+      const spot = this.home.frame(dt, controls, { paused: this.state.menuOpen || this.state.picking || this.state.faded, calm, canvas: this.canvas });
       this.hearOwnSteps(() => this.home.underfoot);
       this.hearAround(null);
       this.spotListeners.forEach((fn) => fn(spot));
-      const hello = this.pet.met || this.state.menuOpen || this.state.faded || this.state.holding ? '' : 'Hi! Click me!', bubble = { text: hello, at: this.renderer.toScreen(this.pet.ends[0]) };
+      const hello = this.pet.met || this.state.menuOpen || this.state.picking || this.state.faded || this.state.holding ? '' : 'Hi! Click me!', bubble = { text: hello, at: this.renderer.toScreen(this.pet.ends[0]) };
       this.bubbleListeners.forEach((fn) => fn(bubble));
       return;
     }
@@ -415,11 +601,13 @@ export class Game implements GameApi {
     this.townView = walker.view(dt);
     this.hearAround(walker.at);
     renderer.aim(this.townView);
-    const friend = this.hovering;
+    const friend = this.hovering, someone = friend ? null : this.pointedAt;
     this.canvas.classList.remove('hold');
-    this.canvas.classList.toggle('over', friend);
+    this.canvas.classList.toggle('over', friend || !!someone);
     this.pet.step(this.state.menuOpen ? 0 : dt, this.walkerNow, this.townGround, null);
     this.pet.draw(renderer.scene, this.townView, calm, friend);
+    const { panda } = this.pet;
+    stroll.stepCrowd(this.state.menuOpen ? 0 : dt, [{ at: [at[0], at[2]] }, ...(panda.gone ? [] : [{ at: [panda.at[0], panda.at[2]] as [number, number] }])]);
 
     const feet = walker.feet, away = Math.hypot(feet[0] - at[0], feet[2] - at[2]), hears = away < town.hearFrom, mood = stroll.cheered && this.clientMood() === 'worried' ? 'happy' : this.clientMood();
     world.things.show(this.site.items, now, calm);
@@ -427,8 +615,10 @@ export class Game implements GameApi {
     world.tintRopes(null);
     world.hidePeople();
     world.showWalker(feet, walker.facing, walker.walked, walker.pace / town.walk, now, calm);
+    world.showCrowd(stroll.crowd.people, someone, now, calm);
     const up = calm || mood !== 'joy' ? 0 : Math.abs(Math.sin(now * CONFIG.clientHop.joySpeed)) * CONFIG.clientHop.joyHeight;
     world.showPerson(level.client.model, mood, [at[0], up, at[2]], hears ? Math.atan2(feet[0] - at[0], feet[2] - at[2]) : -Math.PI / 2, level.client.scale);
+    for (const { leads, facing: [x, , z], at: [tx, tz] } of this.town.places) if (leads.to === 'zoo') { const close = Math.hypot(feet[0] - x, feet[2] - z) < town.hearFrom; world.showPerson('zookeeper', close && !stroll.host ? 'happy' : 'calm', [x, 0, z], close ? Math.atan2(feet[0] - x, feet[2] - z) : Math.atan2(tx - x, tz - z), 1); }
     world.town.live(now, calm);
     world.town.mark(this.state.menuOpen || stroll.busy ? null : walker.goTo, walker.goTo ? heightAt(this.town, walker.goTo) : 0, now, calm);
     const { ahead } = town.shadow;
@@ -437,7 +627,8 @@ export class Game implements GameApi {
     this.hearFireworks(dt, calm);
     world.draw();
 
-    const text = this.state.menuOpen || this.state.faded ? '' : stroll.line ?? (hears && !this.visited && !stroll.busy ? level.client.talk.waiting : ''), bubble = { text, at: renderer.toScreen([at[0], 1.95 + up, at[2]]) };
+    const text = this.state.menuOpen || this.state.faded ? '' : stroll.line ?? (hears && !this.visited && !stroll.busy ? level.client.talk.waiting : ''), { speaker } = stroll;
+    const bubble = { text, at: renderer.toScreen(speaker ? [speaker.at[0], speaker.height + speaker.high + town.people.bubble, speaker.at[1]] : stroll.host ? [stroll.host.facing[0], GROWN_UP.high + town.people.bubble + 0.1, stroll.host.facing[2]] : [at[0], 1.95 + up, at[2]]) };
     this.bubbleListeners.forEach((fn) => fn(bubble));
     const spot = this.pandaSpot();
     this.spotListeners.forEach((fn) => fn(spot));

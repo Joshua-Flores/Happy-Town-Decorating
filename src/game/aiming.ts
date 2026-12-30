@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import { DECORATIONS } from '../data/decorations';
+import type { ColorId } from '../data/colors';
 import type { FurnitureId } from '../data/furniture';
 import type { DecorationId, Level, Rope, Spot } from '../data/types';
 import { clamp, M4, V, type Vec3 } from '../engine/math';
@@ -8,7 +9,7 @@ import type { View } from '../engine/renderer';
 /** Anything you can place, on the street or in your house. */
 export type ThingId = DecorationId | FurnitureId;
 /** `on` is the thing it stands on; then the spot is measured from the middle of that thing, and turns with it. */
-export interface Item<K extends ThingId = ThingId> { id: number; kind: K; spot: Spot | { on: number; at: Vec3 }; rot: number; born: number }
+export interface Item<K extends ThingId = ThingId> { id: number; kind: K; /** The color she chose. Without one it looks the way it was made. */ color?: ColorId; spot: Spot | { on: number; at: Vec3 }; rot: number; born: number }
 
 export const ropePoint = (r: Rope, z: number): Vec3 => [r.x, r.height - r.sag * (1 - (z / r.end) ** 2), z];
 export const placeOf = (level: Level, spot: Spot): Vec3 => ('rope' in spot ? ropePoint(level.ropes[spot.rope], spot.z) : spot.at);

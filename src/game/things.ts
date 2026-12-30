@@ -1,26 +1,31 @@
 import { CONFIG } from '../config';
 import { M4, type Mat4 } from '../engine/math';
 import type { Scene } from 'three';
+import type { ColorId } from '../data/colors';
 import { Prop, type Model } from '../engine/toon';
 import type { Item, ThingId } from './aiming';
 
+/** What something looks like. */
+type Looks = Pick<Item, 'kind' | 'color'>;
+const same = ({ kind, color }: Looks): string => `${kind}/${color ?? ''}`;
+
 /** Shows a set of placed items, and the see-through copy of the one you are about to place. */
 export class Things {
-  private readonly shown = new Map<number, { kind: ThingId; prop: Prop }>();
+  private readonly shown = new Map<number, { looks: string; prop: Prop }>();
   private readonly ghosts = new Map<string, Prop>();
 
-  constructor(private readonly scene: Scene, private readonly model: (kind: ThingId) => Model | null, private readonly matrix: (i: Item, now: number, calm: boolean) => Mat4) {}
+  constructor(private readonly scene: Scene, private readonly model: (kind: ThingId, color?: ColorId) => Model | null, private readonly matrix: (i: Item, now: number, calm: boolean) => Mat4) {}
 
   /** Adds, moves and removes props to match the items. */
   show(items: Item[], now: number, calm: boolean, hidden: (i: Item) => boolean = () => false): void {
-    const live = new Map(items.map((i) => [i.id, i.kind]));
-    for (const [id, { kind, prop }] of this.shown) if (live.get(id) !== kind) { prop.removeFromParent(); prop.dispose(); this.shown.delete(id); }
+    const live = new Map(items.map((i) => [i.id, same(i)]));
+    for (const [id, { looks, prop }] of this.shown) if (live.get(id) !== looks) { prop.removeFromParent(); prop.dispose(); this.shown.delete(id); }
     for (const i of items) {
       let prop = this.shown.get(i.id)?.prop;
       if (!prop) {
-        const model = this.model(i.kind);
+        const model = this.model(i.kind, i.color);
         if (!model) continue;
-        prop = new Prop(model); this.shown.set(i.id, { kind: i.kind, prop }); this.scene.add(prop);
+        prop = new Prop(model); this.shown.set(i.id, { looks: same(i), prop }); this.scene.add(prop);
       }
       prop.visible = !hidden(i);
       prop.highlight(false);
@@ -31,14 +36,14 @@ export class Things {
   highlight(id: number): void { this.shown.get(id)?.prop.highlight(true); }
 
   /** Null hides it. `on` is what stands on it. */
-  ghost(g: { kind: ThingId; at: Mat4; now: number; on?: { kind: ThingId; at: Mat4 }[] } | null): void {
+  ghost(g: Looks & { at: Mat4; now: number; on?: (Looks & { at: Mat4 })[] } | null): void {
     for (const p of this.ghosts.values()) p.visible = false;
-    if (g) [g, ...(g.on ?? [])].forEach(({ kind, at }, n) => this.showGhost(`${n}/${kind}`, kind, at, g.now));
+    if (g) [g, ...(g.on ?? [])].forEach((thing, n) => this.showGhost(`${n}/${same(thing)}`, thing, thing.at, g.now));
   }
-  private showGhost(key: string, kind: ThingId, at: Mat4, now: number): void {
+  private showGhost(key: string, { kind, color }: Looks, at: Mat4, now: number): void {
     let prop = this.ghosts.get(key);
     if (!prop) {
-      const model = this.model(kind);
+      const model = this.model(kind, color);
       if (!model) return;
       prop = new Prop(model, { opacity: CONFIG.ghost.alpha }); this.ghosts.set(key, prop); this.scene.add(prop);
     }

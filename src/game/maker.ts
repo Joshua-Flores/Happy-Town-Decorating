@@ -7,9 +7,9 @@ import { disposeModel, type Model } from '../engine/toon';
 import type { PandaLook } from '../data/panda';
 import { avatarModel, sittingPandaModel } from '../models';
 
-export interface PictureRequest { key: string; look: Look; crop: Crop }
+export interface PictureRequest { key: string; look: Look; crop: Crop; /** Seen from behind. */ back?: boolean; /** Sharp enough to be shown large. */ big?: boolean }
 export interface PandaPictureRequest { key: string; look: PandaLook; crop: 'whole' | 'face' }
-interface Shot { key: string; /** The same for the same picture. */ is: string; model: () => Model; frame: { y: number; high: number; turn: number } }
+interface Shot { key: string; /** The same for the same picture. */ is: string; model: () => Model; frame: { y: number; high: number; turn: number }; big?: boolean }
 
 /** The place where you make your character: the camera in front of her, and small pictures of every choice. */
 export class Maker {
@@ -28,7 +28,7 @@ export class Maker {
 
   /** Pictures arrive one per frame, so the game never stutters. A new batch replaces whatever is still waiting. */
   pictures(batch: PictureRequest[], done: (key: string, src: string) => void): void {
-    this.waiting = batch.map(({ key, look, crop }) => ({ key, is: crop + JSON.stringify(look), model: () => avatarModel(look, 'calm'), frame: CONFIG.maker.portrait[crop] }));
+    this.waiting = batch.map(({ key, look, crop, back, big }) => { const frame = CONFIG.maker.portrait[crop]; return { key, big, is: `${crop}${back ? '/back' : ''}${big ? '/big' : ''}${JSON.stringify(look)}`, model: () => avatarModel(look, 'calm'), frame: back ? { ...frame, turn: Math.PI - frame.turn } : frame }; });
     this.done = done;
   }
   pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void {
@@ -44,7 +44,7 @@ export class Maker {
     for (let next = this.waiting.shift(); next; next = this.waiting.shift()) {
       const key = next.is, had = this.made.get(key);
       if (had) { this.done(next.key, had); continue; }
-      const model = next.model(), src = renderer.portrait(model, next.frame, portrait.size);
+      const model = next.model(), src = renderer.portrait(model, next.frame, next.big ? portrait.big : portrait.size);
       disposeModel(model);
       this.made.set(key, src);
       this.done(next.key, src);

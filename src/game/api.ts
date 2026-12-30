@@ -1,7 +1,11 @@
 import type { Frame, Look, Part } from '../data/looks';
+import type { ColorId } from '../data/colors';
 import type { FurnitureId } from '../data/furniture';
 import type { PandaLook, PandaPart } from '../data/panda';
+import type { ProductId } from '../data/clothes';
+import type { WareId } from '../data/wares';
 import type { DecorationId } from '../data/types';
+import type { AnimalHome, AnimalId } from '../data/zoo';
 import type { EffectName } from '../engine/effects';
 import type { ThingId } from './aiming';
 import type { PandaPictureRequest, PictureRequest } from './maker';
@@ -20,14 +24,33 @@ export interface PandaState {
   picked: boolean;
 }
 
+/** Something for the house, in the color she chose for it. */
+export interface Used { id: FurnitureId; color?: ColorId }
+/** A picture of it. The big one is for looking at it up close in the store. */
+export interface Picture extends Used { big?: true }
+/** One picture has one key, for each thing in each color. */
+export const pictureKey = ({ id, color, big }: Picture): string => `${id}/${color ?? ''}${big ? '/big' : ''}`;
+
 /** What the HUD draws. The game sends a new one whenever something in it changes. */
 export interface HudState {
-  /** Walking around town, decorating a party, or in your own house. */
-  place: 'town' | 'job' | 'home';
-  /** What the button says when you are close to a person or a door in town. */
+  /** Walking around town, decorating a party, in your own house, in a shop, at the zoo, or in the office building. */
+  place: 'town' | 'job' | 'home' | 'shop' | 'zoo' | 'office';
+  /** What she has to spend. She earns it at parties. */
+  money: number;
+  /** What she has bought. */
+  owned: readonly WareId[];
+  /** The shop she is in: what it sells, whether she sees all of it at once, and what she is looking at up close. */
+  shop: { name: string; keeper: string; sells: WareId[]; browsing: boolean; looking: WareId | null } | null;
+  /** The office building: who owns it, her theme and everything she can use for it, whether she is in her own office now, and the name on her door. `naming` is while she types that. */
+  office: { boss: string; theme: string | null; things: Used[]; decorating: boolean; naming: boolean; owner: string } | null;
+  /** The picture she is drawing. `src` is what was on the paper before. */
+  drawing: { src: string | null } | null;
+  /** The animal she is reading about. */
+  animal: AnimalId | null;
+  /** What the button says when you are close to a person or a door in town, or to an animal in the zoo. */
   near: string | null;
-  /** Talking to someone. People say their lines in a speech bubble; `text` is for notes nobody says. */
-  talk: { title: string; text: string | null; choices: string[] } | null;
+  /** Talking to someone. They say their lines in a speech bubble. */
+  talk: { title: string; choices: string[] } | null;
   /** The screen is covered while you go in or out. */
   faded: boolean;
   /** 0 to 100. */
@@ -38,8 +61,12 @@ export interface HudState {
   /** The thing you are about to place. Null most of the time. */
   holding: ThingId | null;
   hint: string | null;
-  /** The thing you clicked, which can be moved, turned or deleted. */
-  selected: { name: string; canTurn: boolean } | null;
+  /** The thing you clicked, which can be moved, turned or deleted, and sometimes get another color. */
+  selected: { name: string; canTurn: boolean; canPaint: boolean; /** It has paper to draw on. */ canDraw: boolean; color: ColorId | null } | null;
+  /** The big picker is open. */
+  picking: boolean;
+  /** The things in the bar in your house: the last ones you used. */
+  used: Used[];
   menuOpen: boolean;
   /** Making your character, or your panda. */
   making: 'you' | 'panda' | null;
@@ -48,7 +75,8 @@ export interface HudState {
   listOpen: boolean;
   soundOn: boolean;
   effects: EffectSwitches;
-  photo: { src: string; title: string; earned: number } | null;
+  /** `earned` is 0 when she was already paid for this party or office. */
+  photo: { src: string; title: string; of: 'party' | 'office'; earned: number } | null;
 }
 
 export interface TrayItem { id: DecorationId; name: string; icon?: string }
@@ -71,22 +99,48 @@ export interface GameApi {
   onBubble(listener: (b: Bubble) => void): () => void;
   onSelectionSpot(listener: (s: SelectionSpot) => void): () => void;
   /** Mouse down on a tray button: chooses it, or lets go of it if it was chosen. Letting go outside the tray places it. */
-  pressTray(id: ThingId, x: number, y: number): void;
+  pressTray(id: ThingId, x: number, y: number, color?: ColorId): void;
   /** Tray button used from the keyboard: places it in front of you. */
-  placeFromKeyboard(id: ThingId): void;
+  placeFromKeyboard(id: ThingId, color?: ColorId): void;
+  /** The big picker, with everything for the house. */
+  openPicker(): void;
+  closePicker(): void;
+  /** Closes the picker with this in your hands. It shows where the mouse is. */
+  pickThing(thing: Used, x: number, y: number): void;
   /** Changes your mind about placing. Something you were moving goes back where it was. */
   cancel(): void;
   moveSelected(): void;
   turnSelected(): void;
   deleteSelected(): void;
+  /** Null gives it back its own color. */
+  paintSelected(color: ColorId | null): void;
+  /** Opens the paper she has selected, to draw on it. */
+  draw(): void;
+  /** Puts away the pencils. Null leaves the paper the way it was. */
+  endDrawing(src: string | null): void;
+  /** What it says on the door of her office. Null if she changed her mind. */
+  nameOffice(name: string | null): void;
   /** Uses the person or door you are close to in town. */
   act(): void;
   /** Picks one of the things to say, counted from 0. */
   answer(n: number): void;
+  /** In a shop: shows everything it sells, or closes that again. */
+  browse(open: boolean): void;
+  /** Looks at one thing up close, or puts it back. */
+  lookAt(id: WareId | null): void;
+  /** Pays for it with her money. Nothing happens if she doesn't have enough. */
+  buy(id: WareId): void;
+  /** Puts on something she bought, or takes it off. */
+  putOn(id: ProductId, on: boolean): void;
+  /** The animals in the zoo, with their facts. */
+  readonly animals: readonly AnimalHome[];
+  /** Opens the card with facts about an animal, or closes it. */
+  lookAtAnimal(id: AnimalId | null): void;
+  animalPicture(id: AnimalId, done: (src: string) => void): void;
   /** Goes back out to town. What you decorated stays. */
   leave(): void;
   /** Asks for pictures of things for the house. They arrive one at a time, and asking again forgets the ones still waiting. */
-  thingPictures(ids: FurnitureId[], done: (id: FurnitureId, src: string) => void): void;
+  thingPictures(things: Picture[], done: (key: string, src: string) => void): void;
   openMenu(): void;
   closeMenu(): void;
   toggleList(): void;

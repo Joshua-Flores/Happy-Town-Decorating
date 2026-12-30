@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PRODUCTS } from '../src/data/clothes';
 import { FIRST_LOOK, PARTS, TABS } from '../src/data/looks';
 
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('happy-town.look')!));
@@ -33,6 +34,7 @@ test('the first visit makes your character, and later visits remember her', asyn
 });
 
 test('every choice has its own picture', async ({ page }) => {
+  await page.addInitScript((owned) => localStorage.setItem('happy-town.purse', JSON.stringify({ money: 0, owned })), PRODUCTS.map((p) => p.id)); // with everything from the shop
   await page.goto('/');
   for (const { name, parts } of TABS) await test.step(name, async () => {
     await tab(page, name);

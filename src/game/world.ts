@@ -9,15 +9,18 @@ import type { Renderer } from '../engine/renderer';
 import { Sky } from '../engine/sky';
 import { disposeModel, makeModel, Prop, type Model } from '../engine/toon';
 import { avatarModel, decorationModel, personModel, walkingModels, type DecorationModelId } from '../models';
-import { HIP, SHOULDER } from '../models/avatar';
+import { KID } from '../models/avatar';
 import { C, rgb } from '../models/palette';
 import type { Look } from '../data/looks';
-import { SIDES, type Mood } from '../models/body';
+import type { Mood } from '../models/body';
 import type { Who } from '../models/people';
 import { buildScenery } from '../models/street';
 import { placeOf, ropePoint, type Item } from './aiming';
+import type { Passerby } from './crowd';
+import { CrowdBodies } from './crowdBodies';
 import { bounce, sway, Things } from './things';
 import { TownScene } from './townScene';
+import { WalkingBody } from './walkingBody';
 
 const SHELLS = SHELL_COLORS.map(([a, b]) => [rgb(a), rgb(b)] as const);
 
@@ -35,7 +38,9 @@ export class World {
   /** You, in each mood you have been seen in so far. */
   private you: { look: Look; moods: Map<Mood, { model: Model; prop: Prop }> };
   /** You again, in pieces that swing as you walk. */
-  private walker: { models: Model[]; trunk: Prop; legs: Prop[]; arms: Prop[] } | null = null;
+  private walker: WalkingBody | null = null;
+  /** Everyone else who walks around town. */
+  private readonly crowd: CrowdBodies;
   readonly town: TownScene;
   private readonly ropes: Prop[];
   private readonly lights: Lights;
@@ -45,6 +50,7 @@ export class World {
   constructor(private readonly level: Level, town: Town, private readonly renderer: Renderer, look: Look) {
     this.you = { look, moods: new Map() };
     const { scene } = renderer;
+    this.crowd = new CrowdBodies(scene);
     this.things = new Things(scene, (kind) => (kind === 'fireworks' ? null : decorationModel(kind as DecorationModelId)), (i, now, calm) => {
       const kind = i.kind as DecorationId, at = M4.move(...placeOf(level, i.spot)), turn = M4.ry(i.rot);
       return DECORATIONS[kind].zone === 'hang' ? M4.of(at, sway(i, now, calm), turn) : M4.of(at, turn, bounce(i, now, calm));
@@ -66,32 +72,23 @@ export class World {
 
   tintRopes(color: Vec3 | null): void { this.ropes.forEach((r) => r.tint(color)); }
 
-  hidePeople(): void { for (const p of this.people.values()) p.visible = false; for (const { prop } of this.you.moods.values()) prop.visible = false; this.walkerProps().forEach((p) => { p.visible = false; }); }
+  hidePeople(): void { for (const p of this.people.values()) p.visible = false; for (const { prop } of this.you.moods.values()) prop.visible = false; this.crowd.hide(); if (this.walker) this.walker.visible = false; }
 
   setLook(look: Look): void {
     for (const { model, prop } of this.you.moods.values()) { prop.removeFromParent(); prop.dispose(); disposeModel(model); }
     this.you = { look, moods: new Map() };
-    this.walkerProps().forEach((p) => { p.removeFromParent(); p.dispose(); });
-    this.walker?.models.forEach(disposeModel);
+    this.walker?.dispose();
     this.walker = null;
   }
 
-  private walkerProps(): Prop[] { const w = this.walker; return w ? [w.trunk, ...w.legs, ...w.arms] : []; }
-
   /** You, walking. `walked` is in meters, and `pace` is 0 when standing, 1 walking and more when running. */
   showWalker(at: Vec3, facing: number, walked: number, pace: number, now: number, calm: boolean): void {
-    if (!this.walker) {
-      const { trunk, legs, arms } = walkingModels(this.you.look), prop = (m: Model) => { const p = new Prop(m); this.renderer.scene.add(p); return p; };
-      this.walker = { models: [trunk, ...legs, ...arms], trunk: prop(trunk), legs: legs.map(prop), arms: arms.map(prop) };
-    }
-    const { step } = CONFIG.town, { trunk, legs, arms } = this.walker, a = (walked / step.long) * Math.PI * 2, go = Math.min(1, pace), swing = (step.swing + (step.runSwing - step.swing) * Math.max(0, Math.min(1, pace - 1))) * go;
-    const up = calm ? 0 : Math.abs(Math.cos(a)) * step.bounce * go + Math.sin(now * 2.2) * 0.004 * (1 - go);
-    const body = M4.of(M4.move(at[0], at[1] + up, at[2]), M4.ry(facing), M4.rz(calm ? 0 : Math.sin(a) * step.sway * go));
-    const hang = (p: Prop, [x, y]: readonly [number, number], s: number, turn: number) => p.setMatrix(M4.of(body, M4.move(s * x, y, 0), M4.rx(turn), M4.move(-s * x, -y, 0)));
-    trunk.setMatrix(body);
-    SIDES.forEach((s, i) => { hang(legs[i], HIP, s, Math.sin(a) * swing * s); hang(arms[i], SHOULDER, s, -Math.sin(a) * swing * step.arms * s); });
-    this.walkerProps().forEach((p) => { p.visible = true; });
+    this.walker ??= new WalkingBody(this.renderer.scene, walkingModels(this.you.look), KID);
+    this.walker.show(at, facing, walked, pace, now, calm, CONFIG.town.step);
   }
+
+  /** Everyone walking around town. */
+  showCrowd(people: Passerby[], lit: Passerby | null, now: number, calm: boolean): void { this.crowd.show(people, lit, this.renderer.camera.position.toArray(), now, calm); }
 
   showPerson(who: Who | 'you', mood: Mood, at: Vec3, facing: number, scale: number | Vec3): void {
     const p = this.person(who, mood), m: Mat4 = M4.of(M4.move(...at), M4.ry(facing), typeof scale === 'number' ? M4.scale(scale) : M4.scale(...scale));

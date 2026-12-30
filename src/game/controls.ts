@@ -13,7 +13,7 @@ export interface ControlEvents {
   /** A number key, counted from 0. */
   number(n: number): void;
   /** E, Enter or the space bar. */
-  act(): void;
+  act(key: string): void;
   trayDrop(): void;
   isHolding(): boolean;
   isPaused(): boolean;
@@ -72,7 +72,7 @@ export class Controls {
       } else if (k === 'r') on.spin(CONFIG.spinKey);
       else if (k === 'escape') on.cancel();
       else if (k === 'delete' || k === 'backspace') on.remove();
-      else if (/^(e|enter| )$/.test(k) && e.target instanceof Element && !e.target.closest('button')) { e.preventDefault(); on.act(); } // on a button, these press the button
+      else if (/^(e|enter| )$/.test(k) && e.target instanceof Element && !e.target.closest('button')) { e.preventDefault(); if (!e.repeat) on.act(k); } // on a button, these press the button
       else if (/^[1-9]$/.test(k)) on.number(Number(k) - 1);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));

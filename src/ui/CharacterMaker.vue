@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { canWear } from '../data/clothes';
 import { PARTS, TABS, type Choice, type Look, type Part } from '../data/looks';
 import ChoiceGroup from './ChoiceGroup.vue';
 import MakerPanel from './MakerPanel.vue';
@@ -7,8 +8,9 @@ import { useGame } from './useGame';
 
 const { game, state } = useGame();
 const tab = ref(0), pictures = reactive<Record<string, string>>({});
-const choices = (part: Part) => PARTS[part] as readonly Choice[];
-const sections = computed(() => TABS[tab.value].parts.filter((p) => !p.colorOf || state.value.look[p.colorOf] !== 'none'));
+/** What she can wear. Clothes from the shop are here once she has bought them. */
+const choices = (part: Part) => (PARTS[part] as readonly Choice[]).filter((c) => canWear(part, c.id, state.value.owned));
+const sections = computed(() => TABS[tab.value].parts.filter((p) => choices(p.part).length > 1 && (!p.colorOf || state.value.look[p.colorOf] !== 'none')));
 
 // Every shape is shown as a picture of her wearing it, so they are drawn again whenever something else about her changes.
 function draw() {

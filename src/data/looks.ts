@@ -76,8 +76,14 @@ export const PARTS = {
   topColor: PAINTS,
   bottom: [{ id: 'overalls', name: 'Overalls' }, { id: 'pinafore', name: 'Overall dress' }, { id: 'dress', name: 'Dress' }, { id: 'skirt', name: 'Skirt' }, { id: 'tutu', name: 'Tutu' }, { id: 'shorts', name: 'Shorts' }, { id: 'pants', name: 'Pants' }],
   bottomColor: PAINTS,
-  shoes: [{ id: 'boots', name: 'Boots' }, { id: 'sneakers', name: 'Sneakers' }, { id: 'straps', name: 'Strap shoes' }, { id: 'rain', name: 'Rain boots' }, { id: 'bunny', name: 'Bunny slippers' }],
+  shoes: [{ id: 'boots', name: 'Boots' }, { id: 'sneakers', name: 'Sneakers' }, { id: 'straps', name: 'Strap shoes' }, { id: 'rain', name: 'Rain boots' }, { id: 'bunny', name: 'Bunny slippers' }, { id: 'highTops', name: 'High-tops' }],
   shoeColor: PAINTS,
+  jacket: [{ id: 'none', name: 'No jacket' }, { id: 'denim', name: 'Denim jacket' }, { id: 'varsity', name: 'Varsity jacket' }, { id: 'starJacket', name: 'Star jacket' }],
+  jacketColor: PAINTS,
+  hat: [{ id: 'none', name: 'Nothing' }, { id: 'beanie', name: 'Beanie' }, { id: 'cap', name: 'Cap' }, { id: 'headphones', name: 'Headphones' }],
+  hatColor: PAINTS,
+  back: [{ id: 'none', name: 'No bag' }, { id: 'sling', name: 'Sling bag' }, { id: 'backpack', name: 'Backpack' }],
+  backColor: PAINTS,
   glasses: [{ id: 'none', name: 'Nothing' }, { id: 'round', name: 'Round' }, { id: 'square', name: 'Square' }, { id: 'hearts', name: 'Hearts' }, { id: 'stars', name: 'Stars' }, { id: 'shades', name: 'Sunglasses' }],
   glassesColor: PAINTS,
   earrings: [{ id: 'none', name: 'Nothing' }, { id: 'studs', name: 'Studs' }, { id: 'hoops', name: 'Hoops' }, { id: 'stars', name: 'Stars' }, { id: 'hearts', name: 'Hearts' }],
@@ -92,6 +98,7 @@ export type Look = { [P in Part]: (typeof PARTS)[P][number]['id'] };
 export const FIRST_LOOK: Look = {
   skin: 'peach', eyes: 'round', eyeColor: 'blue', paint: 'none', hair: 'buns', fringe: 'spiky', hairColor: 'brown', top: 'tee', topColor: 'yellow', bottom: 'overalls', bottomColor: 'denim',
   shoes: 'boots', shoeColor: 'brown', glasses: 'none', glassesColor: 'red', earrings: 'none', earringColor: 'gold',
+  jacket: 'none', jacketColor: 'denim', hat: 'none', hatColor: 'teal', back: 'none', backColor: 'sky',
 };
 
 /** What the camera looks at while you choose. */
@@ -102,9 +109,9 @@ export type Crop = Frame | 'face';
 export const TABS: { name: string; frame: Frame; parts: { part: Part; name: string; colorOf?: Part; crop?: Crop }[] }[] = [
   { name: 'Face', frame: 'head', parts: [{ part: 'skin', name: 'Skin' }, { part: 'eyes', name: 'Eyes', crop: 'face' }, { part: 'eyeColor', name: 'Eye color' }, { part: 'paint', name: 'Face paint', crop: 'face' }] },
   { name: 'Hair', frame: 'head', parts: [{ part: 'hair', name: 'Hair' }, { part: 'hairColor', name: 'Hair color' }, { part: 'fringe', name: 'Bangs', crop: 'face' }] },
-  { name: 'Clothes', frame: 'body', parts: [{ part: 'top', name: 'Top' }, { part: 'topColor', name: 'Top color' }, { part: 'bottom', name: 'Bottom' }, { part: 'bottomColor', name: 'Bottom color' }] },
+  { name: 'Clothes', frame: 'body', parts: [{ part: 'top', name: 'Top' }, { part: 'topColor', name: 'Top color' }, { part: 'jacket', name: 'Jacket' }, { part: 'jacketColor', name: 'Jacket color', colorOf: 'jacket' }, { part: 'bottom', name: 'Bottom' }, { part: 'bottomColor', name: 'Bottom color' }] },
   { name: 'Shoes', frame: 'feet', parts: [{ part: 'shoes', name: 'Shoes' }, { part: 'shoeColor', name: 'Shoe color' }] },
-  { name: 'Extras', frame: 'head', parts: [{ part: 'glasses', name: 'Glasses', crop: 'face' }, { part: 'glassesColor', name: 'Glasses color', colorOf: 'glasses' }, { part: 'earrings', name: 'Earrings', crop: 'head' }, { part: 'earringColor', name: 'Earring color', colorOf: 'earrings' }] },
+  { name: 'Extras', frame: 'head', parts: [{ part: 'hat', name: 'Hat' }, { part: 'hatColor', name: 'Hat color', colorOf: 'hat' }, { part: 'back', name: 'Bag', crop: 'body' }, { part: 'backColor', name: 'Bag color', colorOf: 'back' }, { part: 'glasses', name: 'Glasses', crop: 'face' }, { part: 'glassesColor', name: 'Glasses color', colorOf: 'glasses' }, { part: 'earrings', name: 'Earrings', crop: 'head' }, { part: 'earringColor', name: 'Earring color', colorOf: 'earrings' }] },
 ];
 
 export function pick<P extends Part>(look: Look, part: P): (typeof PARTS)[P][number] {
@@ -118,9 +125,13 @@ export function mendLook(saved: unknown): Look {
   return look as Look;
 }
 
-export function surprise(random: () => number = Math.random): Look {
+/** `canWear` leaves out what she hasn't bought. */
+export function surprise(canWear: (part: Part, id: string) => boolean, random: () => number = Math.random): Look {
   const look: Record<string, string> = {};
   // Half the time an extra is left off, or everyone would end up in glasses and whiskers.
-  for (const [part, choices] of Object.entries(PARTS)) look[part] = choices[0].id === 'none' && random() < 0.5 ? 'none' : choices[Math.floor(random() * choices.length)].id;
+  for (const [part, all] of Object.entries(PARTS) as [Part, readonly Choice[]][]) {
+    const choices = all.filter((c) => canWear(part, c.id));
+    look[part] = choices[0].id === 'none' && random() < 0.5 ? 'none' : choices[Math.floor(random() * choices.length)].id;
+  }
   return look as Look;
 }

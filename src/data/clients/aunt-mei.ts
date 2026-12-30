@@ -7,10 +7,10 @@ export const auntMei: Client = {
   scale: 1.12,
   pay: 120,
   wishes: [
-    { text: 'Lots of red lanterns', kind: 'lantern', count: 4 },
-    { text: 'Hot ramen for everyone', kind: 'ramen', count: 1 },
-    { text: 'Somewhere to sit', kind: 'table', count: 1 },
-    { text: 'Fireworks!', kind: 'fireworks', count: 1 },
+    { text: 'Lots of red lanterns', kinds: ['lantern'], count: 4 },
+    { text: 'Hot ramen for everyone', kinds: ['ramen'], count: 1 },
+    { text: 'Somewhere to sit', kinds: ['table'], count: 1 },
+    { text: 'Fireworks!', kinds: ['fireworks'], count: 1 },
   ],
   extras: 'Add your own ideas',
   talk: {
@@ -19,6 +19,7 @@ export const auntMei: Client = {
     yes: 'Oh, yes please! Come in, come in!',
     again: 'You came back! Do you want to decorate some more?',
     done: 'Everyone loves the party! Do you want to change anything?',
+    fresh: 'Another party? I would love that! I’ll put everything away first, so you can start fresh. Ready?',
   },
   lines: {
     hello: 'I made you a list. Can you make it feel like a party?',

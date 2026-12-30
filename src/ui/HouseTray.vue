@@ -1,58 +1,51 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, useTemplateRef } from 'vue';
-import { FURNITURE, HOUSE_TABS, type FurnitureId } from '../data/furniture';
+import { computed, ref, watch } from 'vue';
+import { FURNITURE } from '../data/furniture';
+import type { Used } from '../game/api';
 import { useGame } from './useGame';
+import { useThingPictures } from './useThingPictures';
 
-const { game, state } = useGame();
-const tab = ref(0), pictures = reactive<Partial<Record<FurnitureId, string>>>({}), row = useTemplateRef('row');
-/** The name over the button you point at. It is drawn outside the row, because the row scrolls and would cut it off. */
+const { game, state } = useGame(), { picture, ask } = useThingPictures(game);
+/** The name over the button you point at. */
 const label = ref<{ name: string; x: number } | null>(null);
+/** In the office: only what belongs to the theme. At home: what she used last, and a button for all the rest. */
+const things = computed(() => state.value.office?.things ?? state.value.used);
+watch(things, (now, before) => { if (JSON.stringify(now) !== JSON.stringify(before)) ask(now); }, { immediate: true });
 
-function open(n: number) {
-  tab.value = n;
-  label.value = null;
-  if (row.value) row.value.scrollLeft = 0;
-  game.thingPictures(HOUSE_TABS[n].things, (id, src) => { pictures[id] = src; });
-}
-onMounted(() => open(0));
-
-function point(e: Event, id: FurnitureId) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); label.value = { name: FURNITURE[id].name, x: r.left + r.width / 2 }; }
-function press(e: PointerEvent, id: FurnitureId) {
+function point(e: Event, { id }: Used) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); label.value = { name: FURNITURE[id].name, x: r.left + r.width / 2 }; }
+function press(e: PointerEvent, { id, color }: Used) {
   if (e.button !== 0) return;
   // Let go of the pointer so that dragging into the room reaches the canvas.
   (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
-  game.pressTray(id, e.clientX, e.clientY);
+  game.pressTray(id, e.clientX, e.clientY, color);
 }
 // detail is 0 when the button was pressed from the keyboard.
-function click(e: MouseEvent, id: FurnitureId) { if (e.detail === 0) game.placeFromKeyboard(id); else game.focus(); }
-function wheel(e: WheelEvent) { if (row.value) row.value.scrollLeft += e.deltaY + e.deltaX; label.value = null; }
+function click(e: MouseEvent, { id, color }: Used) { if (e.detail === 0) game.placeFromKeyboard(id, color); else game.focus(); }
 </script>
 
 <template>
-  <div id="housetray">
-    <nav><button v-for="(t, n) in HOUSE_TABS" :key="t.name" :aria-pressed="tab === n" @click="open(n); game.focus()">{{ t.name }}</button></nav>
-    <div ref="row" class="row" role="group" :aria-label="HOUSE_TABS[tab].name" @wheel.prevent="wheel" @pointerleave="label = null">
-      <button v-for="id in HOUSE_TABS[tab].things" :key="id" data-sound="own" :aria-label="FURNITURE[id].name" :aria-pressed="state.holding === id" @pointerenter="point($event, id)" @focus="point($event, id)" @blur="label = null" @pointerdown="press($event, id)" @click="click($event, id)">
-        <img v-if="pictures[id]" :src="pictures[id]" alt="" draggable="false">
-      </button>
-    </div>
+  <div id="housetray" role="group" :class="{ rows: state.office }" :aria-label="state.office ? `Things for your office: ${state.office.theme}` : 'Things for your house'" @pointerleave="label = null">
+    <button v-if="!state.office" class="all" @click="game.openPicker()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z" /></svg>All things
+    </button>
+    <button v-for="u in things" :key="u.id" class="thing" data-sound="own" :aria-label="FURNITURE[u.id].name" :aria-pressed="state.holding === u.id" @pointerenter="point($event, u)" @focus="point($event, u)" @blur="label = null" @pointerdown="press($event, u)" @click="click($event, u)">
+      <img v-if="picture(u)" :src="picture(u)" alt="" draggable="false">
+    </button>
   </div>
   <div v-if="label && !state.hint" id="thingname" :style="{ left: `${label.x}px` }">{{ label.name }}</div>
 </template>
 
 <style scoped>
-#housetray { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); padding: 5px; border-radius: 18px; background: var(--plum); color: #fff; }
-nav { display: flex; justify-content: center; gap: 2px; padding-bottom: 4px; }
-nav button { height: 32px; padding: 4px 12px 0; border-radius: 12px; font-size: 15px; white-space: nowrap; }
-nav button:hover { background: #4C3266; }
-nav button[aria-pressed=true] { background: #fff; color: var(--ink); }
-.row { display: flex; gap: 4px; padding: 3px; overflow-x: auto; scrollbar-width: none; }
-.row::before, .row::after { content: ""; margin: auto; }
-.row button { flex: none; width: 52px; height: 52px; padding: 0; border-radius: 13px; background: #F3E4EC; overflow: hidden; touch-action: none; }
-.row button:hover { box-shadow: 0 0 0 3px #B99BC8; }
-.row button[aria-pressed=true] { box-shadow: 0 0 0 4px var(--gold); }
-.row button:focus-visible { outline-offset: -4px; }
-.row img { display: block; width: 100%; height: 100%; }
-#thingname { position: fixed; bottom: 118px; transform: translateX(-50%); padding: 5px 11px 2px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; white-space: nowrap; pointer-events: none; }
-@media (max-width: 860px) { nav { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } nav button { flex: none; padding-inline: 9px; } }
+#housetray { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px; width: max-content; max-width: calc(100vw - 20px); padding: 6px; border-radius: 18px; background: var(--plum); color: #fff; overflow-x: auto; scrollbar-width: none; }
+#housetray.rows { flex-wrap: wrap; justify-content: center; max-width: min(calc(100vw - 20px), 1140px); overflow: visible; }
+.rows + #thingname { bottom: auto; top: calc(100vh - 116px); }
+.all { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; margin-right: 4px; padding: 4px 16px 0 12px; border-radius: 13px; background: var(--gold); color: var(--ink); font: 400 19px "Bagel Fat One", Grandstander, sans-serif; white-space: nowrap; }
+.all svg { width: 24px; height: 24px; margin-top: -4px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.all:hover { filter: brightness(1.06); }
+.thing { flex: none; width: 52px; height: 52px; padding: 0; border-radius: 13px; background: #F3E4EC; overflow: hidden; touch-action: none; }
+.thing:hover { box-shadow: 0 0 0 3px #B99BC8; }
+.thing[aria-pressed=true] { box-shadow: 0 0 0 4px var(--gold); }
+button:focus-visible { outline-offset: -4px; }
+.thing img { display: block; width: 100%; height: 100%; }
+#thingname { position: fixed; bottom: 82px; transform: translateX(-50%); padding: 5px 11px 2px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; white-space: nowrap; pointer-events: none; }
 </style>

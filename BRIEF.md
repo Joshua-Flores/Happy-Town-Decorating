@@ -19,14 +19,40 @@ Runs in a desktop browser with keyboard and mouse.
 - Your house is a nice modern house from the outside
 - Inside it has two floors with real stairs: living room and kitchen downstairs, bedroom and bathroom upstairs. On the first visit each room has two basic things in it, and she can move or delete them
 - Decorating your house works exactly like decorating a party: through her eyes, with the same choosing, placing, moving, turning and deleting
-- Wallpaper and floors are chosen from the tray like decorations. A click changes that whole room
+- Wallpaper and floors are chosen like decorations. A click changes that whole room
+- In your house there is a lot to choose from: a few different shapes of everything (five fridges, not one), and a color for most of them, so she can match a whole room. Walls and floors come in colors too
+- The bar at the bottom of the house shows the last nine things she used. "All things" or the E key opens a big picker with tabs, rows and search. Picking something closes it, and she places it like anything else
+- Things for the house also include food and baking, art, music and science, holidays and parties, and garden and nature
 - Stuffed animals matter most, so they have their own tab
 - The park has a pond with a bridge, and a fountain with flowers
 - To start a job, you walk up to the person there and ask if they want help decorating. If they say yes, you walk in and start
 - Wooden signposts show the way. There is no map on the screen
 - A pet follows you around town
+- The town is busy: about 20 kids and grown-ups walk around it. She can click anyone, and they stop and chat. Each has a name and a few things to say
+- The pink shop in town is open. It sells special clothes: cool everyday things like jackets, high-tops, a beanie, headphones and a backpack. The house things and the clothes that were already there stay free
+- She pays with money she earns at parties. It is never real money. Each party pays once, and she can ask Aunt Mei for a new party to earn more
+- Prices are a mix: small things from $15, and a few big ones up to $200 to save up for. One party buys two or three small things
+- In the shop she walks around and sees through her own eyes, like in her house. Things stand there with price tags, and clicking one shows it up close. Or she asks the shopkeeper to see everything at once
+- The shopkeeper is someone new, with a tape measure and a stylish outfit
+- The furniture store is open, next to the pink shop. It sells brand-new special furniture only. Everything that was free stays free
+- It sells matching sets (the first one is the forest: a leafy bed, a tree-branch desk, a firefly lamp and a mossy rug), big wow things (a treehouse bed and an aquarium as big as a wall), and cool, grown-up things
+- She buys something once. After that she can put as many as she wants in her house, in every color
+- The store is tall, with two floors and big windows, so you can see furniture inside from the street. Stairs go up inside, and each floor has different furniture
+- The shopkeeper there is a teenage boy, new and cool, with paint on his overalls, who designs everything. He isn't British
 - Later, you can walk inside all the shops, not only the one that sells things. So every shop door in the town should be able to lead somewhere
-- Later, a zoo with animals, and people who visit it
+- The zoo is open. It has twelve kinds of animals. Water: penguins, sea otters, seals and flamingos. Forest: red pandas, foxes, deer and owls. Jungle: monkeys, sloths, tigers and parrots
+- In the zoo you look and learn: walk around, watch what the animals do, and read fun facts about each kind. There is no feeding, petting or decorating
+- Each kind of animal has its own big open place with grass, rocks or water, and you look over a low fence
+- A ticket is $10, each time she goes in
+- She sees the zoo through her own eyes, like in her house and in the shop
+- The zookeeper is a grown-up and someone new, with a big hat and boots, who knows everything about animals
+- There is an office building where someone who is super good at decorating gives her an office of her own. He gives her a theme, and she decorates with what belongs to that theme
+- The boss is a man, fancy and famous: big sunglasses, a scarf, very stylish, and he says things are "fabulous"
+- The first themes are Under the sea and Art studio
+- In the office she only has the theme's things. They are all new, they are all free, and none of them are for her house
+- The boss has a few wishes, like Aunt Mei. When he is happy she takes a photo and gets paid, and then she can ask for a new theme
+- A new theme starts with an empty room. Photos of the old offices hang in the hallway
+- From outside it is a tall, shiny glass building with lots of windows and a big sign. Inside there is a lobby, the boss's fabulous office, and hers next door with her name on it
 - Point and click, with one rule: dragging looks around, clicking acts. Minecraft's controls (captured mouse, crosshair, always holding something) were tried and dropped
 - Nothing is chosen until you choose it, and nothing stays chosen after you place it
 - First level is the whole street, both sides: a Lunar New Year party with shops and food stands
@@ -49,7 +75,30 @@ Runs in a desktop browser with keyboard and mouse.
 
 - Every client name, line of dialogue, price and job after the first (Theo's dog party, Ms. Okafor's library sleepover)
 - What Aunt Mei says in town, the neighbors' houses, and the colors of your house and the shop
-- Which furniture, wallpapers and floors there are, and how they look
+- Who the people walking around are: their names, looks and everything they say (`src/data/townsfolk.ts`). They find their own way along the roads, step aside for her so nobody can block her, and keep away from doors and Aunt Mei
+- The shop: the shopkeeper's name (Juno), looks and lines, and how the room looks (`src/data/shops.ts`)
+- The nine things for sale, their prices, and what Juno says about each (`src/data/clothes.ts`). Once something is hers, she can wear it in every color
+- The furniture store: the shopkeeper's name (Leo), looks and lines, how the store looks and where everything stands (`src/data/stores.ts`). The forest is upstairs, and the aquarium and the stylish things are downstairs
+- The fourteen things for sale there, their prices ($15 to $200), and what Leo says about each (`src/data/specials.ts`). Claude added an acorn chair to the forest set, and picked the cool things: a curvy sofa, a swivel chair, a glass table, a lamp with three moons, a movie star mirror, an arch shelf and twisty candles
+- What she bought is in All things, under "From the store". What she hasn't bought doesn't show there, or when she searches
+- The pink shop's sign now says "Clothes", and the signposts say "Shops"
+- Clothes she hasn't bought don't show in the character maker, and "Surprise me" never picks them
+- A new party with Aunt Mei puts everything on the street away first. Clearing the street also counts as a new party
+- The zoo: the zookeeper's name (Fern), looks and lines, where everything is, what the animals do all day, and the three facts about each kind (`src/data/zoo.ts`)
+- How the zoo is laid out: eight homes around a big path, and four inside it around a tree
+- The twelve people who visit the zoo, and what they say (`src/data/zooVisitors.ts`)
+- The panda comes along to the zoo. The animals look at her when she is close, and make no sound yet
+- The office: the boss's name (Mr. Glitz), looks and lines, the name of the building (Glitz Design), and how the rooms look and where everything stands (`src/data/office.ts`)
+- The 39 things, wallpapers and floors for the two themes, what Mr. Glitz says about each, his wishes, and the $150 he pays (`src/data/themes.ts`). After the last theme he starts again with the first
+- She types the name for her door herself, and can change it by talking to him. It is only saved on this computer
+- In the Art studio, "My art" and the easel have paper she can really draw on
+- Mr. Glitz walks along to her office while she decorates, and goes back to his own when she leaves
+- The hallway has room for six photos. A seventh takes the place of the oldest
+- The office building stands where one of the neighbors' houses was, on the main road, and the signposts point to it
+- The people are only in town. She doesn't see them while she makes her character or decorates a party
+- Which furniture, wallpapers and floors there are, how they look, the 18 colors, and how the picker's tabs and rows are named and sorted
+- Things already in the bar keep their place, and the one she hasn't used for longest makes room for something new
+- Something she placed has a Color button next to Move, Turn and Delete
 - The happiness formula: 17 points per wish, 8 per extra decoration up to 32, done at 100. "Lots of red lanterns" means 4.
 - The camera feel and lighting values in `src/config.ts`
 - What each thing is made of (`material` in `src/data/decorations.ts` and `src/data/furniture.ts`), and that small things sound higher and quieter
@@ -61,7 +110,7 @@ Runs in a desktop browser with keyboard and mouse.
 
 - Vite, TypeScript (strict), Three.js with `WebGLRenderer`
 - Vue 3 `<script setup>` for the HUD, phone and menus only
-- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, the sounds, the character maker, the town and the house
+- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, the sounds, the character maker, the town, the house, the shop, the furniture store, the zoo and the office
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
@@ -149,13 +198,13 @@ Done when:
 
 ### 3. The town
 
-Walk from your house to Lantern Street on one connected map, with the camera behind you. The shop is an outside only for now.
+Walk from your house to Lantern Street on one connected map, with the camera behind you. The shop is an outside only for now (it opened in milestone 6).
 
 Done when:
 
 - You start outside your house, and can walk to Lantern Street, the park and the shop without getting stuck. House to street is 23 seconds walking
 - Talking to Aunt Mei takes you in to decorate, and "Back to town" takes you out again with everything you made still there
-- The shop door says it isn't ready yet
+- The shop door says it isn't ready yet (until milestone 6)
 - The town is data in `src/data/town.ts`. Every door is a `place` there, so any of them can lead inside later
 
 Add `?start=lantern-street` to the game's address to skip the walk. A second party street needs an engine change: only one level can be on the map for now.
@@ -168,10 +217,10 @@ Done when:
 
 - Walking up to your front door and going in takes you inside, and the door or "Back to town" takes you out
 - You can walk and click your way to every room and up and down the stairs, and never get stuck, however full it is
-- Everything in the tray can be placed. Furniture turns its back to a wall when it is close to one, small things stand on furniture, and nothing hangs over a door or window
+- Everything in the picker can be placed. Furniture turns its back to a wall when it is close to one, small things stand on furniture, and nothing hangs over a door or window
 - The house is remembered in the browser. The rest of the saving comes with milestone 6
 
-The rooms are data in `src/data/house.ts` and the things in `src/data/furniture.ts`. Add `?start=home` to the game's address to start inside.
+The rooms are data in `src/data/house.ts`, the things in `src/data/furniture.ts`, the picker's tabs and rows in `src/data/picker.ts` and the colors in `src/data/colors.ts`. Add `?start=home` to the game's address to start inside.
 
 ### 5. A pet
 
@@ -192,6 +241,56 @@ Its looks, and what it does with each thing, are data in `src/data/panda.ts`.
 
 Get paid, spend it on special clothes, decorations and things for the house. Saves between visits.
 
+The first part is the clothes shop, and the second part is the furniture store. Party decorations are not for sale yet, and the party street is not saved yet.
+
+Done when, for the clothes shop:
+
+- The photo pays her, once for each party. Her money shows in town and in the shop
+- Walking up to the pink shop and going in takes you inside, and the door or "Back to town" takes you out
+- You can walk up to everything in it, and never get stuck
+- She can buy something, put it on and take it off again. If she can't pay for it yet, it says how much more she needs
+- What she bought is in the character maker, and she wears it everywhere, also in the party photo
+- Her money and clothes are remembered in the browser
+
+Done when, for the furniture store:
+
+- The store stands next to the pink shop, with real furniture in its windows, and the signs show the way
+- You can walk up to everything on both floors, up and down the stairs, and never get stuck. You can't click things through a floor or a ceiling, there or in your house
+- Clicking something shows it up close, in every color, with its price. If she can't pay for it yet, it says how much more she needs
+- What she bought is in the picker at home, she can put in as many as she wants, and it is all still there the next time
+- The fish in the aquarium swim, in the store and at home. With reduced motion they hang still
+
+Clothes shops are data in `src/data/shops.ts`, and what they sell is in `src/data/clothes.ts`. Furniture stores are data in `src/data/stores.ts`, and what they sell is in `src/data/specials.ts`, with a model in `src/models/storeThings.ts` and its size in `src/data/furniture.ts`. A new shop or store like these needs no engine change. One that sells other kinds of things does. Add `?start=shop-clothes` or `?start=shop-furniture` to the game's address to start inside.
+
+### 7. The zoo
+
+Buy a ticket, look at the animals and learn about them. Antonella asked for six kinds first, and then the other six.
+
+Done when:
+
+- Signs show the way to the zoo, between two houses on the far side of the park. The zookeeper at the gate sells her a ticket for $10. If she can't pay for it yet, the zookeeper says how to earn money
+- You can walk up to every fence, sign and person, and never get stuck
+- The animals stay in their homes, keep apart and always have something to do: penguins slide and swim, otters float on their backs, red pandas climb and stand up tall, foxes pounce, monkeys swing, sloths hang around, seals sun themselves on rocks, flamingos wade and stand on one leg, deer graze, owls and parrots fly between their perches, and tigers nap and take a bath
+- Pressing the button at a fence, or clicking an animal or its sign, shows it up close with three facts
+- "Back to town" or the gate takes you out, and the next visit needs a new ticket
+
+The zoo is data in `src/data/zoo.ts`. A new kind of animal needs a model in `src/models/animals.ts`, its speeds in `src/config.ts` and a home in the data. All twelve places for homes are taken, so more kinds need a bigger zoo. Add `?start=zoo` to the game's address to start inside, without a ticket.
+
+### 8. The office
+
+A famous decorator gives you an office and a theme. This needed changes to the engine: before, only the party street and the house could be decorated. Now a place can have one room that is hers, a list of things that are allowed there, and somebody with wishes.
+
+Done when:
+
+- Signs show the way to the glass building on the main road. Mr. Glitz waits inside the first time, asks what name goes on her door, and gives her a theme
+- She can walk to every room and never get stuck, and nobody walks through anybody
+- In her own office the bar shows only the theme's things, and they can't end up outside that room. What stands in the other rooms can't be moved
+- The list ticks off his wishes. When everything is there he wants a photo with her, and pays once for each office
+- The photo hangs in the hallway right away, and stays there when a new theme empties the room
+- Her office, her drawings and the photos are still there the next time she plays
+
+The building and the boss are data in `src/data/office.ts`, and the themes are data in `src/data/themes.ts`. A new theme needs models in `src/models/themeThings.ts`, wallpapers and floors in `src/models/papers.ts`, and names and sizes in `src/data/furniture.ts`. Add `?start=office` to the game's address to start inside.
+
 ## Not yet
 
 Theo's dog party and the phone (dropped for now), mobile, accounts, sharing. The generated 3D dragon is dropped: everyone likes the art style as it is.
@@ -201,4 +300,6 @@ Theo's dog party and the phone (dropped for now), mobile, accounts, sharing. The
 - Is walking too slow or too fast? Does dragging to look turn the way she expects?
 - After finishing, does she want to play again? If not, what would change that?
 - Is making Aunt Mei happy too easy?
-- What are the special clothes in the shop?
+- Does earning $120 a party feel right, or is it too slow or too fast?
+- Should the zoo animals make sounds?
+- What should the next theme for the office be?

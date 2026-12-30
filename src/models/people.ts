@@ -1,10 +1,24 @@
+import { FIRST_LOOK, type Look } from '../data/looks';
 import { M4 } from '../engine/math';
 import type { MeshBuilder } from '../engine/meshBuilder';
+import { avatar } from './avatar';
 import { armPath, face, hairCap, hand, head, HEAD, MOUTH, SIDES, tuft, wireLens, type Mood } from './body';
 import { build, C, rgb, shade } from './palette';
 
 /** The people who live in Happy Town. Your own character is in avatar.ts. */
-export type Who = 'mei';
+export type Who = 'mei' | 'zookeeper';
+
+/** The zookeeper, with braids that show under the hat, and boots. */
+const KEEPER: Look = { ...FIRST_LOOK, skin: 'honey', eyes: 'smiley', hair: 'braids', hairColor: 'auburn', fringe: 'swept', paint: 'freckles', top: 'tee', topColor: 'lime', bottom: 'overalls', bottomColor: 'brown', shoes: 'boots', shoeColor: 'brown' };
+/** A hat with a wide brim and a green band. */
+function sunHat(g: MeshBuilder): void {
+  const straw = rgb('#E9CF94'), band = rgb('#3F9B7A');
+  g.with(M4.of(M4.move(0, HEAD + 0.13, -0.025), M4.rx(-0.13)), (q) => {
+    q.lathe([[0.262, 0.0], [0.4, -0.012], [0.47, 0.012], [0.475, 0.026], [0.4, 0.012], [0.27, 0.026], [0.268, 0.09], [0.25, 0.16], [0.19, 0.212], [0.001, 0.222]], straw, 36);
+    q.lathe([[0.274, 0.024], [0.28, 0.03], [0.276, 0.078], [0.268, 0.084]], band, 36);
+    q.with(M4.of(M4.move(0.0, 0.056, 0.282), M4.rx(-0.05)), (p) => { p.ball(0, -0.006, 0, 0.022, 0.018, 0.008, C.white, 12, 7); for (const [x, y] of [[-0.026, 0.012], [-0.01, 0.024], [0.01, 0.024], [0.026, 0.012]]) p.ball(x, y, 0, 0.0085, 0.01, 0.006, C.white, 8, 6); });
+  });
+}
 
 export const PEOPLE: Record<Who, (mood: Mood) => MeshBuilder> = {
   mei: (mood) => build((g) => {
@@ -29,4 +43,5 @@ export const PEOPLE: Record<Who, (mood: Mood) => MeshBuilder> = {
     for (const s of SIDES) wireLens(g, s * 0.092, C.gold);
     g.tube((t) => [-0.026 + t * 0.052, hy + 0.0, 0.226], 0.007, C.gold, 3, 6);
   }),
+  zookeeper: (mood) => avatar(KEEPER, mood, true, sunHat),
 };

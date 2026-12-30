@@ -24,7 +24,7 @@ function over(g: MeshBuilder, uv: (x: number, z: number) => [number, number]): v
 }
 
 /** Grass, roads and plazas. */
-export function townGround(town: Town, renderer: Renderer): Prop[] {
+export function townGround(town: Pick<Town, 'edge' | 'roads' | 'plazas'>, renderer: Renderer): Prop[] {
   const grass = new MeshBuilder(), { edge } = town, far = 90, tile = CONFIG.town.ground.grassTile;
   const x = [edge.x[0] - far, 70], z = [edge.z[0] - far, edge.z[1] + far];
   grass.add([[x[0], GRASS_Y, z[0]], [x[1], GRASS_Y, z[0]], [x[1], GRASS_Y, z[1]], [x[0], GRASS_Y, z[1]]], [[0, 2, 1], [0, 3, 2]], [1, 1, 1], true);

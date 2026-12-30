@@ -8,9 +8,12 @@ import type { Site } from './decorator';
 
 /** The party street: ropes to hang things on, ground to stand them on, and the sky. */
 export class StreetSite implements Site {
-  items: Item<DecorationId>[];
+  items: Item<DecorationId>[] = [];
   readonly turnStep = CONFIG.spinKey;
-  constructor(private readonly level: Level) { this.items = level.items.map(({ kind, spot, rot = 0 }, i) => ({ id: i + 1, kind, spot, rot, born: -9 })); }
+  constructor(private readonly level: Level) { this.startOver(); }
+
+  /** Puts everything away except what is there at the start. */
+  startOver(): void { this.items = this.level.items.map(({ kind, spot, rot = 0 }, i) => ({ id: i + 1, kind, spot, rot, born: -9 })); }
 
   name(kind: DecorationId): string { return DECORATIONS[kind].name; }
   hint(kind: DecorationId): string { return ZONE_HINTS[DECORATIONS[kind].zone]; }

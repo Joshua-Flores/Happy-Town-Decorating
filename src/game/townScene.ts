@@ -6,9 +6,10 @@ import type { Renderer } from '../engine/renderer';
 import { makeModel, Prop, type Model } from '../engine/toon';
 import { townModel } from '../models';
 import { townGround } from '../models/ground';
-import { paintLabel, type SignPicture } from '../models/labels';
+import type { SignPicture } from '../models/labels';
 import { WALL } from '../models/street';
-import { board, BOARD, bridge, drop, footRing, gate, gateLeaf, jet, pond, signPost, TOWN_MODELS, type TownModel } from '../models/town';
+import { bridge, drop, footRing, gate, gateLeaf, jet, pond, TOWN_MODELS, type TownModel } from '../models/town';
+import { paintedWords, standSigns } from './signs';
 import { placed } from './solids';
 
 const LEAF = 1.6; // meters from the middle of the gate to its hinges
@@ -36,19 +37,7 @@ export class TownScene {
     this.stand(made((g) => pond(g, town.pond.half)), M4.move(town.pond.at[0], 0, town.pond.at[1]));
     this.stand(made((g) => bridge(g, town.bridge)), M4.move(town.bridge.at[0], 0, town.bridge.at[1]));
 
-    const arrow = made((g) => board(g)), plain = made((g) => board(g, true));
-    for (const { at: [x, z], facing, boards } of town.signs) {
-      this.stand(made((g) => signPost(g, boards.length)), M4.move(x, 0, z));
-      boards.forEach(({ text, picture, toward }, i) => {
-        // How far to the reader's right it points: 1 is right, -1 is left, near 0 is straight on.
-        const dx = toward[0] - x, dz = toward[1] - z, right = (Math.cos(facing) * dx - Math.sin(facing) * dz) / Math.hypot(dx, dz), ahead = Math.abs(right) < 0.55, left = !ahead && right < 0;
-        const m = M4.of(M4.move(x, 1.72 + (boards.length - 1 - i) * 0.56, z), M4.ry(facing), M4.move(ahead ? 0 : left ? -0.3 : 0.3, 0, 0.12), M4.ry(left ? Math.PI : 0));
-        this.stand(ahead ? plain : arrow, m);
-        const front = M4.of(M4.ry(left ? Math.PI : 0), M4.move(0, -BOARD.high / 2, 0.052));
-        this.words(text, picture, M4.of(m, front), BOARD.wide, BOARD.high, ahead);
-        if (!ahead) this.words(text, picture, M4.of(m, M4.ry(Math.PI), front), BOARD.wide, BOARD.high); // left and right are true from behind too
-      });
-    }
+    standSigns(town.signs, renderer, (p, m) => this.put(p, m));
     for (const n of town.notices) this.words(n.text, n.picture, M4.of(M4.move(...n.at), M4.ry(n.turn)), n.wide, n.wide * 0.255);
 
     // The way into the party street.
@@ -95,14 +84,9 @@ export class TownScene {
     });
   }
 
-  private stand(model: Model, m: Mat4): Prop { const p = new Prop(model); p.setMatrix(m); this.renderer.scene.add(p); return p; }
-
-  /** A flat painted sign. */
-  private words(text: string, picture: SignPicture, m: Mat4, wide: number, high: number, arrow = false): void {
-    const map = this.renderer.texture(paintLabel(text, picture, Math.round((192 * wide) / high), 192, () => { map.needsUpdate = true; }, arrow));
-    const g = new MeshBuilder(); g.panel(wide, high, 0);
-    this.stand(makeModel(g, { line: 0, map, mapGlow: 0.3, castShadow: false }), m);
-  }
+  private put(p: Prop, m: Mat4): Prop { p.setMatrix(m); this.renderer.scene.add(p); return p; }
+  private stand(model: Model, m: Mat4): Prop { return this.put(new Prop(model), m); }
+  private words(text: string, picture: SignPicture, m: Mat4, wide: number, high: number): void { this.put(paintedWords(this.renderer, text, picture, wide, high), m); }
 
   /** The hedge around town, with woods behind it. */
   private border(): void {

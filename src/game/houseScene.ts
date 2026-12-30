@@ -1,5 +1,6 @@
 import { Fog, Scene, type Texture } from 'three';
 import { CONFIG } from '../config';
+import { hexOf, type ColorId } from '../data/colors';
 import { FURNITURE, type FlooringId, type FurnitureId, type WallpaperId } from '../data/furniture';
 import type { House, Room } from '../data/house';
 import { PANDA_BED } from '../data/panda';
@@ -14,6 +15,7 @@ import { ceilings, paintView, roomFloors, roomWalls, staircase, windowFrames, wi
 import { paintLabel } from '../models/labels';
 import { FLOORINGS, paintPaper, WALLPAPERS } from '../models/papers';
 import type { Item } from './aiming';
+import { Fish } from './fish';
 import type { HouseSite, Papers } from './houseSite';
 import { bounce, sway, Things } from './things';
 
@@ -22,7 +24,8 @@ export class HouseScene {
   readonly scene = new Scene();
   readonly things: Things;
   private readonly lights: Lights;
-  private readonly rooms: { id: string; wall: Prop; floor: Prop; wears: { wall?: WallpaperId; floor?: FlooringId } }[];
+  private readonly fish = new Fish(this.scene);
+  private readonly rooms: { id: string; wall: Prop; floor: Prop; wears: { wall?: string; floor?: string } }[] = [];
   private readonly papers = new Map<string, Texture>();
   private showing: Item[] = [];
   /** The panda's name, painted on its bed. */
@@ -31,7 +34,7 @@ export class HouseScene {
   constructor(private readonly house: House, private readonly site: HouseSite, private readonly renderer: Renderer) {
     const { scene } = this, { home, light } = CONFIG, still = (g: MeshBuilder, o: ModelOptions = {}) => { const p = new Prop(makeModel(g, { castShadow: false, ...o })); scene.add(p); return p; };
     scene.fog = new Fog(light.haze.color, 200, 400); // never seen indoors, but it keeps the outlines the same as outside
-    this.things = new Things(scene, (kind) => furnitureModel(kind as FurnitureModelId), (i, now, calm) => {
+    this.things = new Things(scene, (kind, color) => furnitureModel(kind as FurnitureModelId, color), (i, now, calm) => {
       const m = site.matrix(i as Item<FurnitureId>), { zone } = FURNITURE[i.kind as FurnitureId];
       return zone === 'ceiling' ? M4.of(m, sway(i, now, calm)) : M4.of(m, bounce(i, now, calm));
     });
@@ -45,22 +48,25 @@ export class HouseScene {
     this.lights = new Lights(scene, { at: [mid(xs), house.stairs.y[1], mid(zs)], half, tall: half }, home);
   }
 
-  private paper(id: WallpaperId | FlooringId): Texture {
-    let t = this.papers.get(id);
+  /** Only so many are kept, because she can try hundreds and each one takes a lot of memory. */
+  private paper(id: WallpaperId | FlooringId, color?: ColorId): Texture {
+    const key = `${id}/${color ?? ''}`, { papers } = this;
+    let t = papers.get(key);
     if (!t) {
-      const p = id in WALLPAPERS ? WALLPAPERS[id as WallpaperId] : FLOORINGS[id as FlooringId];
-      t = this.renderer.texture(paintPaper(p));
+      const p = id in WALLPAPERS ? WALLPAPERS[id as WallpaperId] : FLOORINGS[id as FlooringId], worn = new Set(this.rooms.flatMap(({ wears }) => [wears.wall, wears.floor]));
+      for (const [old, texture] of papers) if (papers.size >= CONFIG.home.papersKept && !worn.has(old)) { texture.dispose(); papers.delete(old); }
+      t = this.renderer.texture(paintPaper(p, color && hexOf(color)));
       t.repeat.setScalar(1 / p.meters); // walls and floors are measured in meters
-      this.papers.set(id, t);
+      papers.set(key, t);
     }
     return t;
   }
 
   wear(papers: Papers): void {
     for (const r of this.rooms) {
-      const { wall, floor } = papers[r.id];
-      if (r.wears.wall !== wall) { r.wall.cover(this.paper(wall)); r.wears.wall = wall; }
-      if (r.wears.floor !== floor) { r.floor.cover(this.paper(floor)); r.wears.floor = floor; }
+      const { wall, wallColor, floor, floorColor } = papers[r.id], up = `${wall}/${wallColor ?? ''}`, down = `${floor}/${floorColor ?? ''}`;
+      if (r.wears.wall !== up) { r.wall.cover(this.paper(wall, wallColor)); r.wears.wall = up; }
+      if (r.wears.floor !== down) { r.floor.cover(this.paper(floor, floorColor)); r.wears.floor = down; }
     }
   }
 
@@ -70,8 +76,9 @@ export class HouseScene {
     return room.id !== 'hall' && (room.y[0] > middle ? feet < middle : feet > y[1] - 0.4);
   }
 
-  showItems(now: number, calm: boolean, feet: number): void {
-    const { items } = this.site, away = new Set(items.filter((i) => { const m = this.site.matrix(i); return this.hidden(this.site.roomOf([m[12], m[13], m[14]]), feet); }).map((i) => i.id));
+  /** `without` are left out of a photo. */
+  showItems(now: number, calm: boolean, feet: number, without?: (i: Item) => boolean): void {
+    const { items } = this.site, away = new Set(items.filter((i) => { if (without?.(i)) return true; const m = this.site.matrix(i); return this.hidden(this.site.roomOf([m[12], m[13], m[14]]), feet); }).map((i) => i.id));
     this.things.show(items, now, calm, (i) => away.has(i.id));
     this.showing = items.filter((i) => !away.has(i.id));
   }
@@ -93,9 +100,11 @@ export class HouseScene {
     sign.props.forEach((p, n) => { p.visible = n < beds.length; if (beds[n]) p.setMatrix(M4.of(this.site.matrix(beds[n] as Item<FurnitureId>), M4.move(...CONFIG.home.bedSign.at))); });
   }
 
-  draw(dt: number, eye: Vec3): void {
+  /** `instant` turns the right lamps on right away, for a photo. */
+  draw(dt: number, eye: Vec3, now: number, calm: boolean, instant = false): void {
+    this.fish.show(this.showing.filter((i) => i.kind === 'giantAquarium').map((i) => ({ id: i.id, at: this.site.matrix(i as Item<FurnitureId>) })), now, calm);
     const lamps = this.showing.flatMap((i): Lamp[] => { const { light } = FURNITURE[i.kind as FurnitureId]; return light ? [{ ...light, id: `${i.id}`, at: M4.pt(this.site.matrix(i as Item<FurnitureId>), light.at) }] : []; });
-    this.lights.update(lamps, eye, dt);
+    this.lights.update(lamps, eye, dt, instant);
     this.renderer.show(this.scene);
     this.renderer.draw();
   }

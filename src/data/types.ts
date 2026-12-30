@@ -5,6 +5,7 @@ import type { Who } from '../models/people';
 import type { TownModelId } from '../models/town';
 import type { SignPicture } from '../models/labels';
 import type { Material, Surface } from './sounds';
+import type { Townsperson } from './townsfolk';
 
 export type DecorationId = DecorationModelId | 'fireworks';
 /** Where a decoration can go: on a rope, on the ground, or up in the sky. */
@@ -29,7 +30,8 @@ export interface Decoration {
   light?: LampSpec;
 }
 
-export interface Wish { text: string; kind: DecorationId; count: number }
+/** Any of `kinds` counts. */
+export interface Wish { text: string; kinds: DecorationId[]; count: number }
 
 export interface Client {
   id: string;
@@ -49,6 +51,8 @@ export interface Client {
     /** When you come back to change something, and when the job is done. */
     again: string;
     done: string;
+    /** When you ask for a new party, before everything on the street is put away. */
+    fresh: string;
   };
   lines: {
     hello: string;
@@ -112,8 +116,8 @@ export interface Place {
   /** How close you have to be, in meters. */
   reach: number;
   button: string;
-  /** What happens: meet the client of the level, go into your house, or a note that it isn't open yet. */
-  leads: { to: 'client' } | { to: 'home'; /** Where you stand when you come out again. */ out: [number, number] } | { to: 'soon'; title: string; text: string };
+  /** What happens: meet the client of the level, go into your house, go into one of the shops in shops.ts, go into the office building, or buy a ticket for the zoo from whoever stands at `facing`. `out` is where you stand when you come out again. */
+  leads: { to: 'client' } | { to: 'home'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] } | { to: 'zoo' | 'office'; out: [number, number] };
 }
 
 export interface Town {
@@ -143,4 +147,6 @@ export interface Town {
   /** Notices on buildings. */
   notices: { text: string; picture: SignPicture; at: Vec3; turn: number; wide: number }[];
   places: Place[];
+  /** They walk along the roads, and stop to talk. */
+  people: Townsperson[];
 }

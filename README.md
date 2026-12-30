@@ -1,6 +1,6 @@
 # Happy Town Decorating
 
-A first-person 3D party decorating game that runs in the browser. Make your character, walk through town, and decorate until the client is happy. You also have a house to fill and a panda to look after.
+A first-person 3D party decorating game that runs in the browser. Make your character, walk through town, and decorate until the client is happy. You also have a house to fill, a panda to look after, a clothes shop and a furniture store to spend your money in, a zoo to visit, and an office of your own to decorate for a famous boss.
 
 **Creative director: Antonella**
 

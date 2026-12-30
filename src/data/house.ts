@@ -13,8 +13,8 @@ export interface House {
   start: { at: [number, number]; yaw: number; pitch: number };
   rooms: Room[];
   /** Gaps through the walls between rooms. */
-  doorways: { x: Span; z: Span; y: Span }[];
-  /** They go up from south to north. */
+  doorways: { x: Span; z: Span; y: Span; /** You can look through it, but not walk through. */ rail?: true; /** Only this part of `z` can be walked through, for example beside stairs. */ walk?: Span }[];
+  /** They go up from south to north. A place on one floor has NO_STAIRS. */
   stairs: { x: Span; z: Span; y: Span; steps: number };
   windows: Inset[];
   /** The front door, which leads back to town. */
@@ -25,6 +25,9 @@ export interface House {
   /** Where the panda waits for her: in sight of the front door. */
   panda: { at: [number, number]; facing: number };
 }
+
+/** Far outside, and never drawn. */
+export const NO_STAIRS: House['stairs'] = { x: [98, 99], z: [98, 99], y: [0, 3], steps: 0 };
 
 const NORTH = 0, WEST = Math.PI / 2, SOUTH = Math.PI, EAST = -Math.PI / 2; // things against that wall face away from it
 const UP = 3, HIGH = 2.7;
