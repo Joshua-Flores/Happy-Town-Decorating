@@ -8,7 +8,7 @@ You are a party decorator. Clients call, you pick a job, you go there and decora
 
 Core loop: get a call, decorate, client is happy, take the photo, get paid, spend it, get another call.
 
-Runs in a desktop browser with keyboard and mouse.
+Runs in a browser: on a computer with keyboard and mouse, and on a phone or tablet with fingers. It is made for a wide screen, so an upright phone or tablet asks to be turned sideways.
 
 ## Decided by Antonella and Josh
 
@@ -105,6 +105,8 @@ Runs in a desktop browser with keyboard and mouse.
 - The marimba tunes for the panda, doors and talking, and the camera click for the photo
 - Fireworks sound quieter the further you walk into town, and with reduced motion you only hear the first burst
 - It is quiet inside your house, and all sound stops while you look at another tab
+- On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
+- A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
 
 ## Stack
 
@@ -293,7 +295,7 @@ The building and the boss are data in `src/data/office.ts`, and the themes are d
 
 ## Not yet
 
-Theo's dog party and the phone (dropped for now), mobile, accounts, sharing. The generated 3D dragon is dropped: everyone likes the art style as it is.
+Theo's dog party and the phone (dropped for now), an app for phones, accounts, sharing. The generated 3D dragon is dropped: everyone likes the art style as it is.
 
 ## Open questions
 

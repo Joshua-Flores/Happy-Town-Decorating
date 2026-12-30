@@ -41,4 +41,6 @@ label { display: flex; align-items: center; gap: 12px; padding: 0 24px 10px; }
 input { flex: 1; height: 48px; padding: 4px 16px 0; border: 3px solid #E3D3E0; border-radius: 16px; color: inherit; background: #fff; font: 400 21px "Bagel Fat One", Grandstander, sans-serif; user-select: text; -webkit-user-select: text; }
 input:focus { border-color: var(--plum); outline: none; }
 input::placeholder { color: #A898AC; }
+@media (max-height: 480px) { label { padding: 0 20px 6px; } input { height: 42px; } }
+@media (max-width: 480px) { label { flex-direction: column; align-items: stretch; gap: 4px; padding-inline: 12px; } input { flex: none; } }
 </style>

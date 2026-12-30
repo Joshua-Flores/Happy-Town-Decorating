@@ -13,7 +13,8 @@ async function start(page: Page) {
 
 test('nothing is chosen until you choose it, or after you place it', async ({ page, baseURL }) => {
   const outside: string[] = [];
-  page.on('request', (r) => { if (/^http/.test(r.url()) && !r.url().startsWith(baseURL!)) outside.push(r.url()); });
+  // The only other site it may talk to is Plausible, which counts visits.
+  page.on('request', (r) => { if (/^http/.test(r.url()) && !r.url().startsWith(baseURL!) && new URL(r.url()).origin !== 'https://plausible.io') outside.push(r.url()); });
   await start(page);
   await expect(chosen(page)).toHaveCount(0);
   // Looking around by dragging, even starting on the ramen stand, changes nothing.

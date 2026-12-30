@@ -16,6 +16,7 @@ import ShopCard from './ShopCard.vue';
 import ShopPicker from './ShopPicker.vue';
 import SpeechBubble from './SpeechBubble.vue';
 import TownButtons from './TownButtons.vue';
+import TurnSideways from './TurnSideways.vue';
 import WishList from './WishList.vue';
 import ZooCard from './ZooCard.vue';
 import { useGame } from './useGame';
@@ -50,6 +51,7 @@ const look = new URLSearchParams(location.search).has('look');
   <PandaMaker v-if="state.making === 'panda'" />
   <GameMenu />
   <PhotoCard />
+  <TurnSideways />
   <LookPanel v-if="look" />
   <div id="fade" :class="{ on: state.faded }" aria-hidden="true" />
 </template>

@@ -10,7 +10,7 @@ export function takePhoto(level: Level, world: World, renderer: Renderer, items:
   const { camera, player, panda: friend, client, clear, lamp, fireworks: f } = level.photo;
   const face = (p: Vec3) => Math.atan2(camera.pos[0] - p[0], camera.pos[2] - p[2]);
   const inTheWay = (i: Item) => 'at' in i.spot && i.spot.at[0] < clear.maxX && Math.abs(i.spot.at[2]) < clear.halfZ;
-  renderer.aim(camera);
+  renderer.aimPhoto(camera);
   world.things.ghost(null);
   world.tintRopes(null);
   world.things.show(items, now, calm, inTheWay as (i: Item) => boolean);

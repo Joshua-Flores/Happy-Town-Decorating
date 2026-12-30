@@ -17,6 +17,15 @@ export const CONFIG = {
   dragStart: 6, // pixels before a click becomes a drag
   trayDrag: 40, // pixels before pressing a tray button becomes a drag
 
+  // ---------- phones and tablets ----------
+  touch: {
+    dragStart: 12, // pixels before a tap becomes a drag. Fingers wobble more than a mouse
+    doubleTap: { seconds: 0.35, apart: 30 }, // two taps this quickly, within this many pixels, are a double tap
+    trayPull: 10, // pixels up out of the bar before something comes along with your finger
+    shadowMap: 2048, // the largest picture shadows are drawn on, because phones have less memory
+    pace: { slowest: 37, frames: 60, times: 2, pause: 500 }, // milliseconds. When `frames` frames in a row take longer than `slowest` on average, this many `times`, one effect is switched off. A longer wait than `pause` doesn't count
+  },
+
   // ---------- placing ----------
   reach: 12,
   walkReach: 14,

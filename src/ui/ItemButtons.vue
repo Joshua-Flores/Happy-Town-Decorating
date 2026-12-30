@@ -35,4 +35,5 @@ watch(() => !!state.value.selected, () => { painting.value = false; });
 #item { flex-wrap: wrap; justify-content: center; max-width: 374px; }
 #item button[aria-expanded=true] { background: #F1E6EE; }
 .swatches { flex: none; width: 364px; padding: 4px 2px 2px; border-top: 2px solid #F1E6EE; }
+@media (pointer: coarse) { #item { max-width: min(442px, calc(100vw - 24px)); } .swatches { width: 424px; max-width: 100%; justify-content: center; } }
 </style>

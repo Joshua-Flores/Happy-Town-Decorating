@@ -1,22 +1,16 @@
 <script setup lang="ts">
 import type { DecorationId } from '../data/types';
 import { useGame } from './useGame';
+import { useTrayPress } from './useTrayPress';
 
 const { game, state } = useGame();
 
-function press(e: PointerEvent, id: DecorationId) {
-  if (e.button !== 0) return;
-  // Let go of the pointer so that dragging onto the street reaches the canvas.
-  (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
-  game.pressTray(id, e.clientX, e.clientY);
-}
-// detail is 0 when the button was pressed from the keyboard.
-function click(e: MouseEvent, id: DecorationId) { if (e.detail === 0) game.placeFromKeyboard(id); else game.focus(); }
+const tray = useTrayPress<DecorationId>(game, (id, x, y) => game.pressTray(id, x, y));
 </script>
 
 <template>
   <div id="tray">
-    <button v-for="d in game.tray" :key="d.id" data-sound="own" :class="{ on: state.holding === d.id }" :aria-pressed="state.holding === d.id" @pointerdown="press($event, d.id)" @click="click($event, d.id)">
+    <button v-for="d in game.tray" :key="d.id" data-sound="own" :class="{ on: state.holding === d.id }" :aria-pressed="state.holding === d.id" @pointerdown="tray.down($event, d.id)" @pointermove="tray.move($event, d.id)" @pointerup="tray.up($event, d.id)" @pointercancel="tray.cancel()" @click="tray.click($event, () => game.placeFromKeyboard(d.id))">
       <img v-if="d.icon" :src="d.icon" alt="" draggable="false">
       <svg v-else viewBox="0 0 66 66" aria-hidden="true">
         <template v-for="i in 14" :key="i">

@@ -20,4 +20,6 @@ i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px
 button:hover i { transform: scale(1.12); }
 button[aria-pressed=true] i { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
 button:focus-visible { outline-offset: -2px; }
+/* Big enough for a finger. */
+@media (pointer: coarse) { .swatches button { width: 42px; height: 42px; } i { width: 30px; height: 30px; } }
 </style>

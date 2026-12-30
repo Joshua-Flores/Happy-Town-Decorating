@@ -197,7 +197,7 @@ export class Game implements GameApi {
   closePicker(): void { this.tell({ picking: false }); this.focus(); }
   pickThing({ id, color }: Used, x: number, y: number): void {
     this.closePicker();
-    Object.assign(this.controls.mouse, { x, y, in: true });
+    this.controls.pointAt(x, y);
     this.decor?.choose(id, color);
   }
 

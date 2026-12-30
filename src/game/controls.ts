@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { touch } from '../device';
 import type { Steps } from './movement';
 
 export interface ControlEvents {
@@ -19,41 +20,47 @@ export interface ControlEvents {
   isPaused(): boolean;
 }
 
-/** Mouse and keyboard. Knows nothing about parties. */
+/** Mouse, fingers and keyboard. Knows nothing about parties. */
 export class Controls {
   readonly mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
   /** Pressing the mouse on the street; `moved` once it has become a drag. */
-  down: { x: number; y: number; px: number; py: number; moved: boolean } | null = null;
+  down: { id: number; x: number; y: number; px: number; py: number; moved: boolean } | null = null;
   private readonly keys = new Set<string>();
   private clicks = 1;
+  /** When and where the last tap was. */
+  private tapped = { at: -Infinity, x: 0, y: 0 };
+  private finger = false;
   private trayStart: [number, number] | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, on: ControlEvents) {
     const point = (e: PointerEvent) => Object.assign(this.mouse, { x: e.clientX, y: e.clientY, in: true });
     canvas.addEventListener('pointerdown', (e) => {
-      if (on.isPaused() || e.button !== 0) return;
+      if (on.isPaused() || e.button !== 0 || this.down) return; // one finger looks around, and a second one changes nothing
+      this.finger = e.pointerType !== 'mouse';
       this.focus(); canvas.setPointerCapture(e.pointerId);
-      this.down = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: false };
+      this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: false };
       point(e);
     });
     canvas.addEventListener('mousedown', (e) => { this.clicks = e.detail; });
     canvas.addEventListener('pointermove', (e) => {
-      point(e);
       const d = this.down;
+      if (d && d.id !== e.pointerId) return;
+      point(e);
       if (!d) return;
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > CONFIG.dragStart) { d.moved = true; d.px = e.clientX; d.py = e.clientY; on.dragStart(); }
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > (this.finger ? CONFIG.touch.dragStart : CONFIG.dragStart)) { d.moved = true; d.px = e.clientX; d.py = e.clientY; on.dragStart(); }
       if (d.moved) { on.look(e.clientX - d.px, e.clientY - d.py); d.px = e.clientX; d.py = e.clientY; canvas.classList.add('turn'); }
     });
-    canvas.addEventListener('pointerup', () => {
+    canvas.addEventListener('pointerup', (e) => {
       const d = this.down;
-      if (!d) return;
+      if (!d || d.id !== e.pointerId) return;
       this.release();
-      if (!d.moved) on.click(this.clicks > 1);
+      if (!d.moved) on.click(this.finger ? this.tappedTwice(e) : this.clicks > 1);
     });
-    canvas.addEventListener('pointercancel', () => this.release());
+    canvas.addEventListener('pointercancel', (e) => { if (this.down?.id === e.pointerId) this.release(); });
     canvas.addEventListener('pointerleave', () => { if (!this.down) this.mouse.in = false; });
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      if (this.finger && this.down) return; // holding a finger down shows where something will go, and isn't a right click
       this.release(); // Ctrl+click on a Mac is a right click too, and must not also count as a click
       on.cancel();
     });
@@ -79,6 +86,8 @@ export class Controls {
     addEventListener('blur', () => this.keys.clear());
   }
 
+  /** Points at a spot without pressing. A finger that has let go isn't pointing at anything. */
+  pointAt(x: number, y: number): void { Object.assign(this.mouse, { x, y, in: !touch }); }
   pressTray(x: number, y: number): void { this.trayStart = [x, y]; }
   /** Lets go of every key, for when a menu opens while you are walking. */
   stop(): void { this.keys.clear(); this.release(); }
@@ -95,6 +104,13 @@ export class Controls {
       edge = mouse.x < e ? 1 - mouse.x / e : mouse.x > innerWidth - e ? -(1 - (innerWidth - mouse.x) / e) : 0;
     }
     return { forward: on('w', 'arrowup') - on('s', 'arrowdown'), side: on('d') - on('a'), turn: on('arrowleft') - on('arrowright'), run: this.keys.has('shift'), edge };
+  }
+
+  /** For fingers, the browser only counts clicks after the tap has already happened. */
+  private tappedTwice(e: PointerEvent): boolean {
+    const { seconds, apart } = CONFIG.touch.doubleTap, { at, x, y } = this.tapped, now = e.timeStamp / 1000;
+    this.tapped = { at: now, x: e.clientX, y: e.clientY };
+    return now - at < seconds && Math.hypot(e.clientX - x, e.clientY - y) < apart;
   }
 
   private release(): void { this.down = null; this.canvas.classList.remove('turn'); }

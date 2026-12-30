@@ -247,7 +247,7 @@ export class OfficeVisit extends Indoors<OfficeSite> {
     her.setMatrix(M4.of(M4.move(you[0], 0, you[1]), M4.ry(face(you))));
     scene.scene.add(her);
     if (panda) this.pet.pose(scene.scene, [panda[0], 0, panda[1]], face(panda), true); else this.pet.hide();
-    renderer.aim(camera);
+    renderer.aimPhoto(camera);
     scene.wear(site.papers);
     scene.things.ghost(null);
     scene.showItems(now, true, 0, inTheWay);

@@ -1,7 +1,8 @@
 /* Started from the prototype's index.html. */
-:root{--plum:#35204A;--ink:#2B1B3D;--gold:#FFC83D;--red:#C4202A}
+/* The notch is what phones keep free for the camera and the bar at the bottom. */
+:root{--plum:#35204A;--ink:#2B1B3D;--gold:#FFC83D;--red:#C4202A;--notch-l:env(safe-area-inset-left,0px);--notch-r:env(safe-area-inset-right,0px);--notch-t:env(safe-area-inset-top,0px);--notch-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden;background:#D67F6B;color:var(--ink);font:700 17px/1.3 Grandstander,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;background:#D67F6B;color:var(--ink);font:700 17px/1.3 Grandstander,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;touch-action:pan-x pan-y}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible{outline:4px solid #7FE3D0;outline-offset:2px}
 h1,h2{margin:0;font:400 23px/1.1 "Bagel Fat One",Grandstander,sans-serif}
@@ -9,7 +10,7 @@ h1,h2{margin:0;font:400 23px/1.1 "Bagel Fat One",Grandstander,sans-serif}
 #view.hold{cursor:none}#view.over{cursor:pointer}#view.turn{cursor:grabbing}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#list{position:fixed;top:20px;right:20px;width:232px;padding:26px 18px 14px;background:#fff;transform:rotate(1.5deg);box-shadow:6px 7px 0 rgba(43,27,61,.35)}
+#list{position:fixed;top:max(20px,var(--notch-t));right:max(20px,var(--notch-r));width:232px;padding:26px 18px 14px;background:#fff;transform:rotate(1.5deg);box-shadow:6px 7px 0 rgba(43,27,61,.35)}
 #list::before{content:"";position:absolute;left:50%;top:-9px;width:62px;height:22px;margin-left:-31px;background:var(--gold)}
 #list h1{color:var(--red);margin-bottom:10px;font-size:21px}#list.closed h1{margin-bottom:0}
 #list h1 button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% + 20px);min-height:44px;margin:-12px -10px -8px;padding:4px 10px 0;border-radius:10px;text-align:left}
@@ -22,20 +23,20 @@ h1,h2{margin:0;font:400 23px/1.1 "Bagel Fat One",Grandstander,sans-serif}
 #say{position:fixed;left:0;top:0;width:max-content;max-width:230px;padding:12px 15px 9px;border-radius:20px;background:var(--ink);color:#fff;pointer-events:none}
 #say::after{content:"";position:absolute;left:var(--tail,50%);bottom:-13px;border:14px solid transparent;border-top-color:var(--ink);border-bottom:0;margin-left:-14px}
 kbd{display:grid;place-items:center;min-width:25px;height:25px;padding:3px 5px 0;border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
-#tray{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:18px;background:var(--plum);color:#fff}
+#tray{position:fixed;left:50%;bottom:calc(10px + var(--notch-b));transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:18px;background:var(--plum);color:#fff}
 #tray button{position:relative;flex:none;display:grid;place-items:center;width:52px;height:50px;padding:0;border-radius:13px;touch-action:none}
 #tray button:hover{background:#4C3266}#tray button.on{background:var(--gold)}
 #tray img{height:38px;width:46px;object-fit:contain;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 #tray svg{height:40px;width:40px}
 #tray span{position:absolute;z-index:1;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);padding:5px 11px 2px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;white-space:nowrap;pointer-events:none;opacity:0}
 #tray button:hover span,#tray button:focus-visible span{opacity:1}#tray button.on span{opacity:0}
-#hint{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:0 6px 0 18px;border-radius:22px;background:#fff;white-space:nowrap;pointer-events:none}
+#hint{position:fixed;left:50%;bottom:calc(80px + var(--notch-b));transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:0 6px 0 18px;border-radius:22px;background:#fff;white-space:nowrap;pointer-events:none}
 #hint button{pointer-events:auto;height:44px;padding:4px 12px 0;color:var(--red);text-decoration:underline}
-.itembar{position:fixed;left:0;top:0;display:flex;gap:2px;padding:5px;border-radius:20px;background:#fff;box-shadow:0 5px 0 rgba(43,27,61,.35)}
+.itembar{position:fixed;left:0;top:0;display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px);gap:2px;padding:5px;border-radius:20px;background:#fff;box-shadow:0 5px 0 rgba(43,27,61,.35)}
 .itembar button{display:grid;justify-items:center;gap:1px;min-width:62px;height:56px;padding:5px 8px 0;border-radius:15px;font-size:14px;white-space:nowrap}
 .itembar button:hover{background:#F1E6EE}.itembar .delete{color:var(--red)}
 .itembar svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#corner{position:fixed;left:20px;top:20px;display:flex;gap:8px}
+#corner{position:fixed;left:max(20px,var(--notch-l));top:max(20px,var(--notch-t));display:flex;gap:8px}
 #corner button{height:44px;padding:4px 18px 0;border-radius:22px;background:var(--plum);color:#fff}#corner button:hover{background:#4C3266}
 #corner .money,.purse{margin:0;padding:12px 18px 0;height:44px;border-radius:22px;background:#fff;line-height:1.3;white-space:nowrap}#corner .money span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #menu{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:rgba(43,27,61,.55)}
@@ -46,13 +47,13 @@ kbd{display:grid;place-items:center;min-width:25px;height:25px;padding:3px 5px 0
 #menu .go{display:block;width:100%;height:60px;padding:4px 0 0;border-radius:30px;background:var(--gold);color:var(--ink);font:400 24px "Bagel Fat One",Grandstander,sans-serif}
 #menu .more{display:flex;justify-content:center;gap:24px;margin-top:8px}
 #menu .more button{min-height:44px;padding:4px 6px 0;color:var(--gold);text-decoration:underline}
-#photo{position:fixed;inset:0;display:grid;place-items:center;background:#1F5A63}
-#photo figure{margin:0;width:min(860px,88vw,118vh);padding:16px 16px 10px;background:#fff;transform:rotate(-2deg);box-shadow:9px 10px 0 rgba(0,0,0,.3)}
+#photo{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:#1F5A63}
+#photo figure{margin:0;width:min(860px,88vw,118dvh);padding:16px 16px 10px;background:#fff;transform:rotate(-2deg);box-shadow:9px 10px 0 rgba(0,0,0,.3)}
 #photo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 #photo figcaption{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding:14px 6px 6px}
 #photo h2{font-size:30px;color:var(--red)}#photo button{height:56px;padding:4px 28px 0;border-radius:28px;background:var(--gold);font:400 21px "Bagel Fat One",Grandstander,sans-serif}
 #photo .next{display:flex;flex-wrap:wrap;gap:10px}#photo .quiet{background:#F6EEF2}
-#near,#talk{position:fixed;left:50%;bottom:26px;transform:translateX(-50%)}#near.above{bottom:94px}
+#near,#talk{position:fixed;left:50%;bottom:calc(26px + var(--notch-b));transform:translateX(-50%)}#near.above{bottom:calc(94px + var(--notch-b))}
 #near{height:60px;padding:4px 30px 0;border-radius:30px;background:var(--gold);font:400 22px "Bagel Fat One",Grandstander,sans-serif;box-shadow:0 5px 0 rgba(43,27,61,.35);white-space:nowrap}
 #talk{display:grid;justify-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:18px 22px 20px;border-radius:26px;background:var(--plum);color:#fff;text-align:center}
 #talk div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
@@ -67,3 +68,35 @@ kbd{display:grid;place-items:center;min-width:25px;height:25px;padding:3px 5px 0
 #list li svg{width:20px;height:20px}#list li b{font-size:12px;padding:3px 6px 1px}
 #list .photo button{height:44px;font-size:18px}
 }
+/* Short: a phone on its side. */
+@media (max-height:480px){
+#corner{top:max(10px,var(--notch-t))}
+#list{top:max(14px,var(--notch-t));width:250px;padding:12px 14px 8px;transform:rotate(1deg)}
+#list::before{height:16px;top:-7px}
+#list li span{white-space:nowrap}
+#say{max-width:290px;padding:9px 13px 6px}
+#menu{padding:8px}
+#menu section{width:min(600px,100%);padding:14px 24px 6px}
+#menu h2{margin-bottom:8px;font-size:23px}
+#menu dl{gap:3px 14px;margin-bottom:10px;font-size:16px;line-height:1.2}
+#menu .go{height:48px;font-size:21px}
+#menu .more{margin-top:2px}
+#photo figure{display:flex;width:auto;max-width:calc(100vw - 32px);padding:12px}
+#photo img{flex:none;width:min(56vw,calc((100dvh - 84px)*16/9));height:fit-content}
+#photo figcaption{flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:center;width:216px;padding:0 4px 0 16px}
+#photo h2{margin-bottom:6px;font-size:25px}#photo button{height:48px;padding:4px 16px 0;font-size:18px}
+#photo .next{flex-direction:column}
+#near,#talk{bottom:calc(14px + var(--notch-b))}
+#near{height:52px}
+#talk{gap:8px;padding:12px 18px 14px}
+#talk button{min-height:46px}
+}
+/* Narrow: a phone that is upright. */
+@media (max-width:480px){
+#corner{left:max(10px,var(--notch-l));gap:6px}#corner button{padding:4px 14px 0}
+#tray{max-width:calc(100vw - 20px);overflow:auto hidden;scrollbar-width:none}
+#list{top:calc(max(20px,var(--notch-t)) + 58px);right:14px}
+#menu section{padding:20px 18px 12px}
+#photo h2{margin-bottom:6px}
+}
+@media (pointer:coarse){#tray button{touch-action:pan-x}}

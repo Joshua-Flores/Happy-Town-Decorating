@@ -55,7 +55,7 @@ watch(mine, () => void nextTick(() => first.value?.focus())); // the button that
 </template>
 
 <style scoped>
-#thing { width: fit-content; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: #fff; color: var(--ink); overflow: auto; font: inherit; }
+#thing { width: fit-content; max-width: calc(100vw - max(32px, 2 * var(--notch-l), 2 * var(--notch-r))); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: #fff; color: var(--ink); overflow: auto; font: inherit; }
 #thing::backdrop { background: rgba(43, 27, 61, .55); }
 .box { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; padding: 20px; }
 .pictures { display: flex; align-items: center; gap: 10px; }
@@ -73,4 +73,21 @@ p { margin: 10px 0 0; }
 .buttons button { min-height: 52px; padding: 4px 18px 0; border-radius: 26px; background: #F3EAF1; }
 .buttons .go { background: var(--gold); font: 400 21px "Bagel Fat One", Grandstander, sans-serif; }
 .buttons button:hover { filter: brightness(1.05); }
+/* A phone on its side: the picture always fits, with the words beside it. */
+@media (max-height: 480px) {
+  #thing { max-height: calc(100dvh - 16px); }
+  .box { flex-wrap: nowrap; gap: 18px; padding: 14px; }
+  .pictures img { width: min(280px, 42vw, calc(100dvh - 48px)); }
+  .pictures img:not(:only-child) { width: min(230px, 25vw); }
+  .thing { align-content: center; width: min(422px, 50vw); }
+  .thing img { width: min(100%, calc(100dvh - 48px)); }
+  .thing img:not(:only-child) { width: min(100%, calc(100dvh - 150px)); }
+  .words { flex: 0 1 320px; width: auto; }
+  h2 { font-size: 25px; }
+  p { margin-top: 6px; line-height: 1.2; }
+  .price { margin-top: 8px; }
+  .note { padding: 8px 12px 5px; font-size: 15px; }
+  .buttons { gap: 6px; margin-top: 10px; }
+  .buttons button { min-height: 46px; }
+}
 </style>

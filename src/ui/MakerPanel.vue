@@ -36,7 +36,7 @@ function drag(e: PointerEvent) { if (from === null) return; game.spinLook((e.cli
 #spin span { padding: 6px 14px 3px; border-radius: 15px; background: var(--ink); color: #fff; font-size: 15px; pointer-events: none; }
 #spin button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; }
 #spin svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-#maker section { display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; border-radius: 26px; background: #fff; overflow: hidden; }
+#maker section { display: flex; flex-direction: column; min-height: 0; margin: max(16px, var(--notch-t)) max(16px, var(--notch-r)) max(16px, var(--notch-b)) 0; border-radius: 26px; background: #fff; overflow: hidden; }
 #maker h1 { padding: 20px 24px 12px; color: var(--red); font-size: 26px; }
 #maker nav { display: flex; gap: 4px; padding: 0 16px 12px; }
 #maker nav button { flex: 1; height: 44px; padding: 4px 4px 0; border-radius: 14px; background: #F3EAF1; }
@@ -56,4 +56,28 @@ function drag(e: PointerEvent) { if (from === null) return; game.spinLook((e.cli
 #maker footer button { flex: 1; height: 56px; padding: 4px 8px 0; border-radius: 28px; background: #F3EAF1; }
 #maker footer .go { flex: 1.5; background: var(--gold); font: 400 22px "Bagel Fat One", Grandstander, sans-serif; }
 @media (max-height: 700px) { #maker h1 { padding: 14px 24px 8px; font-size: 22px; } #maker footer button { height: 48px; } }
+/* A phone on its side. */
+@media (max-height: 480px) {
+  #maker section { margin-top: 8px; margin-bottom: max(8px, var(--notch-b)); border-radius: 22px; }
+  #maker h1 { padding: 10px 20px 5px; font-size: 19px; }
+  #maker nav { padding-bottom: 6px; }
+  #maker nav button { height: 42px; font-size: 16px; }
+  #maker .choices { padding-top: 0; }
+  #maker h2 { margin: 8px 0 6px; }
+  #maker footer { padding: 7px 12px 8px; }
+  #maker footer button { height: 44px; white-space: nowrap; }
+  #maker footer .go { font-size: clamp(17px, 2.6vw, 22px); }
+  #spin { bottom: max(12px, var(--notch-b)); }
+}
+/* A phone that is upright. */
+@media (max-width: 480px) {
+  #maker { grid-template-columns: 1fr 56vw; }
+  #maker section { margin-right: 8px; }
+  #maker h1 { padding-inline: 14px; }
+  #maker nav, #maker footer { flex-wrap: wrap; padding-inline: 10px; }
+  #maker nav button { flex: 1 0 auto; padding-inline: 10px; }
+  #maker footer button, #maker footer .go { flex: 1 0 100%; font-size: 18px; }
+  #maker .choices { padding-inline: 12px; }
+  #spin span { display: none; }
+}
 </style>

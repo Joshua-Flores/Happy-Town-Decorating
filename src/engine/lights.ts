@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'three';
 import { CONFIG } from '../config';
+import { touch } from '../device';
 import { V, type Vec3 } from './math';
 import { srgb } from './toon';
 
@@ -23,9 +24,10 @@ export class Lights {
     this.sun = light;
     this.area = area;
     this.from = V.norm(sun.from);
-    light.shadow.mapSize.set(sun.mapSize, sun.mapSize);
+    const mapSize = touch ? Math.min(sun.mapSize, CONFIG.touch.shadowMap) : sun.mapSize;
+    light.shadow.mapSize.set(mapSize, mapSize);
     this.shadowsAround(null);
-    light.shadow.radius = sun.softness;
+    light.shadow.radius = (sun.softness * mapSize) / sun.mapSize; // this is in shadow pixels, so edges are equally soft on a smaller one
     // Awnings are single sheets whose normals may point either way, so only the plain bias is safe.
     light.shadow.normalBias = 0;
     light.shadow.bias = -0.0009;

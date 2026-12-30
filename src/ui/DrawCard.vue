@@ -52,7 +52,7 @@ function done() { game.endDrawing(paper.value!.toDataURL('image/jpeg', 0.86)); }
 </template>
 
 <style scoped>
-#draw { width: fit-content; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plum); color: #fff; overflow: auto; font: inherit; }
+#draw { width: fit-content; max-width: calc(100vw - max(24px, 2 * var(--notch-l), 2 * var(--notch-r))); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plum); color: #fff; overflow: auto; font: inherit; }
 #draw::backdrop { background: rgba(43, 27, 61, .5); }
 .box { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; padding: 20px; }
 canvas { display: block; width: min(660px, 88vw, calc((100dvh - 64px) * 4 / 3)); aspect-ratio: 4 / 3; border-radius: 12px; background: #fff; cursor: crosshair; touch-action: none; }
@@ -70,4 +70,19 @@ button[aria-pressed=true] { background: rgba(255, 255, 255, .28); box-shadow: 0 
 .fix button:disabled { opacity: .45; cursor: default; }
 .go { min-height: 54px; margin-top: auto; padding: 4px 0 0; border-radius: 27px; background: var(--gold); color: var(--ink); font: 400 21px "Bagel Fat One", Grandstander, sans-serif; }
 .no { min-height: 40px; text-decoration: underline; }
+/* A phone on its side: the paper and all the tools fit beside each other. */
+@media (max-height: 480px) {
+  #draw { max-height: calc(100dvh - 12px); }
+  .box { flex-wrap: nowrap; gap: 14px; padding: 10px; }
+  canvas { flex: none; width: min(50vw, calc((100dvh - 32px) * 4 / 3)); align-self: center; }
+  .tools { gap: 6px; width: 264px; }
+  h2 { display: none; }
+  .colors { grid-template-columns: repeat(6, 1fr); gap: 2px; }
+  .colors button { height: 42px; }
+  .colors i { width: 30px; height: 30px; }
+  .brushes button { height: 42px; }
+  .fix button { min-height: 42px; }
+  .go { min-height: 46px; }
+  .no { min-height: 36px; }
+}
 </style>

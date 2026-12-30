@@ -29,7 +29,7 @@ onMounted(() => { dialog.value?.showModal(); first.value?.focus({ focusVisible: 
 </template>
 
 <style scoped>
-#animal { width: fit-content; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: #fff; color: var(--ink); overflow: auto; font: inherit; }
+#animal { width: fit-content; max-width: calc(100vw - max(32px, 2 * var(--notch-l), 2 * var(--notch-r))); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: #fff; color: var(--ink); overflow: auto; font: inherit; }
 #animal::backdrop { background: rgba(43, 27, 61, .4); }
 .box { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; padding: 20px; }
 img { display: block; width: min(320px, 80vw); aspect-ratio: 1; border-radius: 18px; background: #F3E4EC; opacity: 0; }
@@ -42,4 +42,16 @@ h2 { color: var(--red); font-size: 32px; }
 .buttons button { min-height: 52px; padding: 4px 18px 0; border-radius: 26px; background: #F3EAF1; }
 .buttons .go { background: var(--gold); font: 400 21px "Bagel Fat One", Grandstander, sans-serif; }
 .buttons button:hover { filter: brightness(1.05); }
+/* A phone on its side: the picture always fits, with the words beside it. */
+@media (max-height: 480px) {
+  #animal { max-height: calc(100dvh - 16px); }
+  .box { flex-wrap: nowrap; gap: 20px; padding: 14px; }
+  img { flex: none; width: min(320px, 42vw, calc(100dvh - 48px)); }
+  .words { flex: 0 1 350px; width: auto; }
+  h2 { font-size: 26px; }
+  .fact { min-height: 6.4em; margin-top: 6px; font-size: 17px; line-height: 1.3; }
+  .count { margin-top: 2px; }
+  .buttons { gap: 6px; margin-top: 8px; }
+  .buttons button { min-height: 44px; }
+}
 </style>

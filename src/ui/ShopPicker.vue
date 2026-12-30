@@ -37,7 +37,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-#shop { width: min(860px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plum); color: #fff; overflow: hidden; font: inherit; }
+#shop { width: min(860px, calc(100vw - max(32px, 2 * var(--notch-l), 2 * var(--notch-r)))); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plum); color: #fff; overflow: hidden; font: inherit; }
 #shop::backdrop { background: rgba(43, 27, 61, .55); }
 .box { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - 32px); }
 header { display: flex; align-items: center; gap: 14px; padding: 14px 14px 12px 24px; }
@@ -54,4 +54,11 @@ h2 { flex: 1; padding-top: 4px; font-size: 26px; }
 .name { padding-top: 2px; line-height: 1.1; }
 b { padding: 5px 14px 2px; border-radius: 14px; background: var(--gold); font-size: 17px; line-height: 1.2; }
 b.mine { background: #CDEFD9; }
+@media (max-height: 480px) {
+  #shop, .box { max-height: calc(100dvh - 16px); }
+  header { padding: 6px 10px 4px 20px; }
+  h2 { font-size: 22px; }
+  .things { padding: 10px; }
+}
+@media (max-width: 480px) { header { gap: 8px; padding-left: 16px; } h2 { font-size: 20px; } .purse { padding-inline: 12px; } }
 </style>

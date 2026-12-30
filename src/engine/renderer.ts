@@ -1,7 +1,9 @@
 import { ClampToEdgeWrapping, Color, DirectionalLight, Fog, HemisphereLight, MirroredRepeatWrapping, PCFShadowMap, PerspectiveCamera, RepeatWrapping, Scene, SRGBColorSpace, Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { CONFIG } from '../config';
+import { touch } from '../device';
 import { Effects } from './effects';
 import { M4, type Vec3 } from './math';
+import { Pace } from './pace';
 import { NO_AO_LAYER, Prop, type Model } from './toon';
 
 /** Where the camera is and which way it looks. Angles are radians. */
@@ -17,6 +19,10 @@ export class Renderer {
   private readonly gl: WebGLRenderer;
   private readonly loader = new TextureLoader();
   private studio: { scene: Scene; camera: PerspectiveCamera; picture: HTMLCanvasElement } | null = null;
+  /** The most pixels drawn for each point on the screen. */
+  private sharpest = Infinity;
+  /** Phones that are too slow for everything get a simpler picture. */
+  private readonly pace = touch ? new Pace([() => { this.effects.on.ao = false; }, () => { this.sharpest = 1; }, () => { this.effects.on.bloom = false; }]) : null;
   private width = 0;
   private height = 0;
 
@@ -64,7 +70,14 @@ export class Renderer {
     c.updateMatrixWorld();
   }
 
+  /** For photos, which are wide. On a screen that isn't, it looks around further, so that everybody is still in the picture. */
+  aimPhoto(view: View): void {
+    const wide = 16 / 9, aspect = this.canvas.clientWidth / this.canvas.clientHeight;
+    this.aim(aspect < wide ? { ...view, fov: 2 * Math.atan((Math.tan(view.fov / 2) * wide) / aspect) } : view);
+  }
+
   draw(): void {
+    this.pace?.frame(performance.now());
     this.gl.shadowMap.needsUpdate = true;
     if (this.effects.active) this.effects.render(); else this.gl.render(this.showing, this.camera);
   }
@@ -96,11 +109,12 @@ export class Renderer {
     scene.add(prop);
     camera.position.set(0, y + Math.sin(tilt) * far, Math.cos(tilt) * far);
     camera.rotation.set(-tilt, 0, 0);
-    const side = size / gl.getPixelRatio();
+    // On a phone the canvas can be smaller than the picture. Then it is drawn as large as fits, and enlarged.
+    const drawn = Math.min(size, canvas.width, canvas.height), side = drawn / gl.getPixelRatio();
     gl.setRenderTarget(null);
     gl.setViewport(0, 0, side, side); gl.setScissor(0, 0, side, side); gl.setScissorTest(true);
     gl.render(scene, camera);
-    picture.getContext('2d')!.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+    picture.getContext('2d')!.drawImage(canvas, 0, canvas.height - drawn, drawn, drawn, 0, 0, size, size);
     gl.setScissorTest(false); gl.setViewport(0, 0, this.width, this.height);
     scene.remove(prop);
     return picture.toDataURL('image/webp', 0.9);
@@ -115,7 +129,7 @@ export class Renderer {
   }
 
   private resize(): void {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(this.effects.active ? CONFIG.effects.maxPixelRatio : CONFIG.maxPixelRatio, devicePixelRatio || 1);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(this.effects.active ? CONFIG.effects.maxPixelRatio : CONFIG.maxPixelRatio, this.sharpest, devicePixelRatio || 1);
     if (w === this.width && h === this.height && ratio === this.gl.getPixelRatio()) return;
     this.width = w; this.height = h;
     this.gl.setPixelRatio(ratio);

@@ -67,7 +67,7 @@ onUnmounted(() => removeEventListener('keydown', key));
 </template>
 
 <style scoped>
-#picker { width: min(1120px, calc(100vw - 32px)); height: min(780px, calc(100dvh - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plum); color: #fff; overflow: hidden; font: inherit; }
+#picker { width: min(1120px, calc(100vw - max(32px, 2 * var(--notch-l), 2 * var(--notch-r)))); height: min(780px, calc(100dvh - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plum); color: #fff; overflow: hidden; font: inherit; }
 #picker::backdrop { background: rgba(43, 27, 61, .55); }
 .box { display: grid; grid-template: auto minmax(0, 1fr) / 208px minmax(0, 1fr); height: 100%; }
 header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 14px 12px 22px; }
@@ -104,5 +104,26 @@ p { padding: 30px 10px; text-align: center; }
   nav button { flex: none; height: 38px; }
   .list { border-radius: 0; }
   section { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (pointer: coarse) { nav button { height: 44px; } }
+/* A tablet: the colors are bigger, so they slide sideways to leave room for searching. */
+@media (pointer: coarse) and (min-width: 1061px) {
+  input { flex: 0 0 200px; }
+  .swatches { flex: 1 1 0; flex-wrap: nowrap; padding: 1px 8px; overflow: auto hidden; scrollbar-width: none; }
+  nav button { flex: none; height: 42px; }
+}
+/* A phone on its side: one row on top and the tabs on the left, so most of it is for the things. */
+@media (max-height: 480px) {
+  #picker { height: calc(100dvh - 16px); border-radius: 22px; }
+  .box { grid-template: auto minmax(0, 1fr) / 172px minmax(0, 1fr); }
+  header { flex-wrap: nowrap; padding: 6px 8px 6px 12px; }
+  h2 { display: none; }
+  input { flex: 0 0 154px; }
+  .swatches { order: 0; flex: 1 1 0; flex-wrap: nowrap; padding: 1px 8px; overflow: auto hidden; scrollbar-width: none; }
+  nav { flex-direction: column; padding: 0 8px 10px; overflow: hidden auto; }
+  nav button { flex: none; height: 42px; font-size: 15px; }
+  .list { padding: 0 12px 12px; border-radius: 18px 0 0 0; }
+  section { padding: 8px 0; }
+  h3 { padding-top: 4px; }
 }
 </style>
