@@ -1,10 +1,11 @@
 import type { FlooringId, FurnitureId, WallpaperId } from './furniture';
+import type { ColorId } from './colors';
 import type { Vec3 } from '../engine/math';
 
 type Span = [number, number];
 /** A flat piece of floor you can walk on and put things on. */
 export interface FloorPiece { x: Span; z: Span; y: number }
-export interface Room { id: string; x: Span; z: Span; /** Floor and ceiling. */ y: Span; floors: FloorPiece[]; wallpaper: WallpaperId; flooring: FlooringId }
+export interface Room { id: string; x: Span; z: Span; /** Floor and ceiling. */ y: Span; floors: FloorPiece[]; wallpaper: WallpaperId; /** For a wallpaper that can have any color. */ wallColor?: ColorId; flooring: FlooringId; /** Under the open sky. On the sides in `rails` (the way they face, like `turn`) there is a railing instead of a wall, and beams run over it to hang things from. */ outside?: { rails: number[] } }
 /** Something set into a wall, that pictures can't hang on. `at` is the middle of its bottom edge, and `turn` the way it faces. */
 export interface Inset { at: Vec3; turn: number; wide: number; high: number }
 
@@ -17,8 +18,12 @@ export interface House {
   /** They go up from south to north. A place on one floor has NO_STAIRS. */
   stairs: { x: Span; z: Span; y: Span; steps: number };
   windows: Inset[];
-  /** The front door, which leads back to town. */
+  /** The windows are real glass, with the world outside. Otherwise a painting shows what is behind them. */
+  glass?: true;
+  /** The front door, which leads back outdoors. */
   exit: Inset;
+  /** What it looks like. Leave it out for a wooden door. */
+  front?: 'elevator';
   /** How to walk to each room from the front hall: the spots to pass on the way. */
   ways: Record<string, [number, number][]>;
   items: { kind: FurnitureId; at: Vec3; rot: number }[];

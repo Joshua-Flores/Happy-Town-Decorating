@@ -118,6 +118,20 @@ export const FLOORINGS = {
   checkFloor: { meters: 1.0, paint: (x, s, c) => tiles(c ?? '#F7B4C4', c && isLight(c) ? '#EBDDE6' : '#FFF3EC', c ? dark(c) : '#E79BAF')(x, s) },
   tileFloor: { meters: 0.9, paint: (x, s, c) => tiles(c ?? '#8FC7E0', c ? mix(c, '#FFFFFF', 0.18) : '#A9D8EA', c && isLight(c) ? '#D5CBC8' : '#EAF6FA')(x, s) },
   whiteTiles: { meters: 0.8, paint: tiles('#F6F1EC', '#FFFBF6', '#D5CBC8') },
+  /** Four big polished slabs, each with its own veins. */
+  marble: { meters: 2.4, pixels: 1024, paint: (x, s, c = '#FBF9F8') => {
+    const k = s / 2, deep = isLight(c) ? '#B9B3C4' : mix(c, '#2B1B3D', 0.4);
+    for (let i = 0; i < 4; i++) {
+      x.save(); x.beginPath(); x.rect((i % 2) * k, Math.floor(i / 2) * k, k, k); x.clip(); x.translate((i % 2) * k, Math.floor(i / 2) * k);
+      fill(x, k, i % 3 ? c : mix(c, isLight(c) ? '#E9E4EC' : '#FFFFFF', 0.35)); x.lineCap = 'round';
+      for (let n = 0; n < 7; n++) {
+        const side = i % 2 ? -1 : 1, from = rnd(i * 9 + n) * 1.5 - 0.3, wide = [9, 3, 2, 5, 2, 3, 2][n], vein = (at: number, w: number, alpha: number) => { x.globalAlpha = alpha; x.strokeStyle = n === 3 && isLight(c) ? '#E2C48E' : deep; x.lineWidth = w; x.beginPath(); for (let t = -0.1; t <= 1.1; t += 0.04) { const a = (side > 0 ? t : 1 - t) * k, b = (from + t * 0.75 - 0.2 + Math.sin(t * 7 + n * 2 + i) * 0.045 + Math.sin(t * 19 + n) * 0.016 + at) * k; x.lineTo(a, b); } x.stroke(); };
+        vein(0, wide * 5, 0.07); vein(0, wide, 0.32); vein(0.03, 1.5, 0.35);
+      }
+      x.globalAlpha = 1; x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, k, 3); x.fillRect(0, 0, 3, k); x.restore();
+      x.strokeStyle = mix(deep, '#FFFFFF', 0.35); x.lineWidth = 4; x.strokeRect((i % 2) * k, Math.floor(i / 2) * k, k, k);
+    }
+  } },
   pinkCarpet: { meters: 1.1, paint: (x, s, c) => carpet(c ?? '#F3AFC2', c ? light(c) : '#FBD0DA', c ? dark(c) : '#DD8FA8')(x, s) },
   mintCarpet: { meters: 1.1, paint: carpet('#A5DCC5', '#CBF0E0', '#80C2A8') },
   galaxyFloor: { meters: 1.5, paint: (x, s) => { fill(x, s, '#433B78'); for (const [a, b, r, c] of [[0.3, 0.34, 0.28, '205,115,195'], [0.68, 0.62, 0.3, '95,150,225'], [0.36, 0.74, 0.22, '130,110,220'], [0.74, 0.25, 0.22, '205,115,195']] as const) { const g = x.createRadialGradient(a * s, b * s, 0, a * s, b * s, r * s); g.addColorStop(0, `rgba(${c},.45)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(0, 0, s, s); } for (let i = 0; i < 50; i++) dot(x, i % 5 ? '#FFFFFF' : '#FFE08A', 8 + rnd(i + 70) * (s - 16), 8 + rnd(i + 140) * (s - 16), 1.6 + rnd(i) * 3); } },

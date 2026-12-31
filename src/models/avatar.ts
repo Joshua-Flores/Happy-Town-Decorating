@@ -120,10 +120,10 @@ const bow = (g: MeshBuilder, c: Rgb) => { for (const s of SIDES) g.with(M4.of(M4
 const straps = (g: MeshBuilder, c: Rgb) => { for (const s of SIDES) { limb(g, (t) => { const a = t * PI; return [s * 0.09, 0.72 + Math.sin(a) * 0.17, 0.165 * Math.cos(a)]; }, () => 0.02, [1, 0, 0], c, 16, 8); g.ball(s * 0.09, 0.71, 0.175, 0.02, 0.02, 0.012, C.gold, 10, 6); } };
 const hips = (g: MeshBuilder, c: Rgb) => g.lathe([[0.001, 0.4], [0.12, 0.405], [0.172, 0.44], [0.18, 0.52], [0.172, 0.57]], c, 26);
 /** One leg of shorts or pants: deep at the hip, round at the bottom. */
-const trouser = (g: MeshBuilder, s: number, to: number, c: Rgb) => {
+const trouser = (g: MeshBuilder, s: number, to: number, c: Rgb, hem = true) => {
   const deep = (y: number) => 0.092 + 0.08 * Math.max(0, (y - 0.24) / 0.24) ** 1.3;
   g.grid((u, v) => { const y = 0.48 - v * (0.48 - to), a = u * TAU; return [s * 0.094 + Math.cos(a) * 0.09, y, Math.sin(a) * deep(y)]; }, 20, 8, c);
-  g.grid((u, v) => { const y = to + 0.045 - v * 0.05, a = u * TAU; return [s * 0.094 + Math.cos(a) * 0.096, y, Math.sin(a) * (deep(y) + 0.006)]; }, 20, 1, light(c, 1.3));
+  if (hem) g.grid((u, v) => { const y = to + 0.045 - v * 0.05, a = u * TAU; return [s * 0.094 + Math.cos(a) * 0.096, y, Math.sin(a) * (deep(y) + 0.006)]; }, 20, 1, light(c, 1.3));
 };
 const pleats = (n: number, deep: number) => (a: number, v: number) => 1 + Math.sin(a * n) * deep * (1 - v);
 
@@ -475,3 +475,24 @@ export const avatarParts = (look: Look, grown = false, more?: (g: MeshBuilder) =
   const piece = (fn: (g: MeshBuilder) => void) => (grown ? growUp(build(fn)) : build(fn));
   return { trunk: piece((g) => { trunk(g, look, 'calm'); more?.(g); }), legs: SIDES.map((s) => piece((g) => leg(g, look, s))), arms: SIDES.map((s) => piece((g) => arm(g, look, 'calm', s))) };
 };
+
+/** Where she bends on the ice: hips and shoulders out from the middle and up, and how high her knees and ankles are. `blade` is the bottom edge of a skate, and where it touches from the back to the front. */
+export const ICE_JOINTS = { hip: HIP, shoulder: SHOULDER, knee: 0.25, ankle: 0.1, blade: { y: -0.045, z: [-0.07, 0.12] } };
+/** The same girl for the ice: with knees and ankles, in white skates. */
+export const iceParts = (look: Look): Record<'trunk' | 'arms' | 'thighs' | 'shins' | 'feet', MeshBuilder[]> => {
+  const { knee, ankle } = ICE_JOINTS, skin = rgb(skinOf(look).color), cloth = paintOf(look, 'bottomColor'), long = look.bottom === 'pants', each = (fn: (g: MeshBuilder, x: number, s: number) => void) => SIDES.map((s) => build((g) => fn(g, s * HIP[0], s)));
+  return {
+    trunk: [build((g) => trunk(g, look, 'calm'))],
+    arms: SIDES.map((s) => build((g) => arm(g, look, 'calm', s))),
+    thighs: each((g, x, s) => { g.tube((t) => [x, knee + t * (HIP[1] - knee), 0], 0.054, skin, 4, 10); if (long) trouser(g, s, knee, cloth, false); else LEG[look.bottom]?.(g, s, cloth); }),
+    shins: each((g, x) => {
+      g.ball(x, knee, 0, 0.055, 0.055, 0.055, skin, 12, 8); g.cyl(x, 0.2, 0, 0.05, knee - 0.2, skin, 0.054, 12);
+      g.cyl(x, ankle - 0.01, 0, 0.064, 0.12, C.white, 0.068, 14); g.cyl(x, 0.205, 0, 0.074, 0.024, shade(C.white, 0.94), 0.074, 14);
+      for (let i = 0; i < 3; i++) g.ball(x, 0.125 + i * 0.03, 0.064, 0.03, 0.006, 0.01, shade(C.white, 0.72), 8, 5);
+      if (long) { g.ball(x, knee, 0, 0.09, 0.08, 0.094, cloth, 16, 10); g.cyl(x, 0.14, 0, 0.09, knee - 0.14, cloth, 0.09, 18); }
+    }),
+    feet: each((g, x, s) => { g.ball(x, ankle - 0.005, 0, 0.066, 0.06, 0.066, C.white, 14, 9); g.ball(x, 0.052, 0.035, 0.072, 0.056, 0.122, C.white, 16, 10); g.box(x, 0, 0.03, 0.09, 0.022, 0.21, shade(C.white, 0.8)); skateBlade(g, s); }),
+  };
+};
+/** The blade under one ice skate, with the little teeth at its front. */
+const skateBlade = (g: MeshBuilder, s: number): void => { const x = s * HIP[0]; g.box(x, -0.045, 0.025, 0.014, 0.03, 0.25, C.silver); g.tube((t) => [x, -0.03 + t * 0.03, 0.15 + Math.sin(t * PI) * 0.018], 0.009, C.silver, 5, 6); for (const z of [-0.06, 0.09]) g.box(x, -0.02, z, 0.02, 0.03, 0.03, C.silver); };

@@ -6,10 +6,31 @@ import { armPath, face, hairCap, hand, head, HEAD, MOUTH, SIDES, tuft, wireLens,
 import { build, C, rgb, shade } from './palette';
 
 /** The people who live in Happy Town. Your own character is in avatar.ts. */
-export type Who = 'mei' | 'zookeeper';
+export type Who = 'mei' | 'zookeeper' | 'doorman' | 'mapSeller';
 
 /** The zookeeper, with braids that show under the hat, and boots. */
 const KEEPER: Look = { ...FIRST_LOOK, skin: 'honey', eyes: 'smiley', hair: 'braids', hairColor: 'auburn', fringe: 'swept', paint: 'freckles', top: 'tee', topColor: 'lime', bottom: 'overalls', bottomColor: 'brown', shoes: 'boots', shoeColor: 'brown' };
+/** The doorman in New York. */
+const DOORMAN: Look = { ...FIRST_LOOK, skin: 'cocoa', eyes: 'round', eyeColor: 'brown', hair: 'short', fringe: 'none', hairColor: 'silver', top: 'long', topColor: 'teal', bottom: 'pants', bottomColor: 'black', shoes: 'boots', shoeColor: 'black' };
+/** She sells maps at the bus stop in New York. */
+const MAP_SELLER: Look = { ...FIRST_LOOK, skin: 'honey', eyes: 'round', eyeColor: 'green', hair: 'braids', fringe: 'swept', hairColor: 'black', top: 'stripes', topColor: 'teal', bottom: 'pants', bottomColor: 'denim', shoes: 'boots', shoeColor: 'brown', hat: 'cap', hatColor: 'red', back: 'none' };
+/** A bag over her shoulder, with maps sticking out. */
+function mapBag(g: MeshBuilder): void {
+  const strap = rgb('#8A5A34');
+  g.tube((t) => { const a = -2.2 + t * 4.4; return [Math.sin(a) * 0.2 + 0.02, 0.62 + Math.cos(a) * 0.24, Math.sin(t * Math.PI) * 0.12 + 0.09]; }, 0.018, strap, 20, 6);
+  g.box(0.27, 0.36, 0.03, 0.1, 0.2, 0.24, strap); g.box(0.27, 0.5, 0.03, 0.112, 0.07, 0.25, shade(strap, 0.8));
+  for (const [z, c] of [[-0.03, '#8CCB5E'], [0.03, '#6CB9EC'], [0.09, '#F6D58A']] as const) g.box(0.27, 0.5, z, 0.05, 0.16, 0.045, rgb(c));
+}
+/** A round cap with a gold band, and gold buttons and braid on the coat. */
+function uniform(g: MeshBuilder): void {
+  const coat = rgb('#1F7A6B'), gold = C.gold;
+  g.with(M4.of(M4.move(0, HEAD + 0.135, -0.02), M4.rx(-0.06)), (q) => {
+    q.lathe([[0.272, 0.0], [0.278, 0.07], [0.31, 0.12], [0.315, 0.155], [0.27, 0.185], [0.001, 0.2]], coat, 32); q.lathe([[0.28, 0.012], [0.287, 0.02], [0.287, 0.06], [0.28, 0.068]], gold, 32);
+    q.with(M4.of(M4.move(0, 0.008, 0.2), M4.rx(0.24)), (p) => p.ball(0, 0, 0.05, 0.19, 0.014, 0.13, C.ink, 20, 7)); q.ball(0, 0.105, 0.298, 0.032, 0.032, 0.012, gold, 12, 8);
+  });
+  for (let i = 0; i < 3; i++) for (const s of SIDES) g.ball(s * 0.052, 0.77 - i * 0.085, 0.182 + i * 0.008, 0.015, 0.015, 0.01, gold, 9, 6);
+  for (const s of SIDES) { g.with(M4.of(M4.move(s * 0.17, 0.845, 0), M4.rz(-s * 0.5)), (q) => { q.box(0, 0, 0, 0.1, 0.022, 0.12, gold); for (let i = 0; i < 5; i++) q.cyl(s * 0.05, -0.035, -0.045 + i * 0.022, 0.007, 0.04, gold, 0.007, 5); }); }
+}
 /** A hat with a wide brim and a green band. */
 function sunHat(g: MeshBuilder): void {
   const straw = rgb('#E9CF94'), band = rgb('#3F9B7A');
@@ -44,4 +65,6 @@ export const PEOPLE: Record<Who, (mood: Mood) => MeshBuilder> = {
     g.tube((t) => [-0.026 + t * 0.052, hy + 0.0, 0.226], 0.007, C.gold, 3, 6);
   }),
   zookeeper: (mood) => avatar(KEEPER, mood, true, sunHat),
+  doorman: (mood) => avatar(DOORMAN, mood, true, uniform),
+  mapSeller: (mood) => avatar(MAP_SELLER, mood, true, mapBag),
 };

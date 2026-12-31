@@ -9,12 +9,14 @@ import { NO_AO_LAYER, Prop, type Model } from './toon';
 /** Where the camera is and which way it looks. Angles are radians. */
 export interface View { pos: Vec3; yaw: number; pitch: number; fov: number }
 
+const FAR = 160; // meters, in most places
+
 /** Owns the canvas, the scene and the camera. */
 export class Renderer {
   /** The town and the street. Other places have a scene of their own. */
   readonly scene = new Scene();
   private showing = this.scene;
-  readonly camera = new PerspectiveCamera(60, 1, 0.05, 160);
+  readonly camera = new PerspectiveCamera(60, 1, 0.05, FAR);
   readonly effects: Effects;
   private readonly gl: WebGLRenderer;
   private readonly loader = new TextureLoader();
@@ -63,8 +65,8 @@ export class Renderer {
     return t;
   }
 
-  /** Which scene the next frames show. */
-  show(scene: Scene): void { if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); this.hurry = true; } }
+  /** Which scene the next frames show, and how far you can see in it. */
+  show(scene: Scene, far = FAR): void { if (far !== this.camera.far) { this.camera.far = far; this.camera.updateProjectionMatrix(); } if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); this.hurry = true; } }
 
   aim(view: View): void {
     const c = this.camera;

@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { useGame } from './useGame';
 
 // Someone to turn around on the left, and choices on the right. For your character and for your panda.
-defineProps<{ title: string }>();
+defineProps<{ title: string; /** What is on the left can't be turned around. */ still?: boolean }>();
 const { game } = useGame();
 let from: number | null = null;
 function grab(e: PointerEvent) { if (e.button !== 0) return; from = e.clientX; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
@@ -12,7 +12,8 @@ function drag(e: PointerEvent) { if (from === null) return; game.spinLook((e.cli
 
 <template>
   <div id="maker">
-    <div id="stage" @pointerdown="grab" @pointermove="drag" @pointerup="from = null" @pointercancel="from = null">
+    <div v-if="still" />
+    <div v-else id="stage" @pointerdown="grab" @pointermove="drag" @pointerup="from = null" @pointercancel="from = null">
       <div id="spin">
         <button aria-label="Turn left" @pointerdown.stop @click="game.spinLook(-Math.PI / 4)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12L15 20" /></svg></button>
         <span>Drag to turn</span>

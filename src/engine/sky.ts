@@ -4,29 +4,35 @@ import { NO_AO_LAYER } from './toon';
 
 const step = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** The painted sky, wrapped twice around, with sunset color laid over it. It follows the camera. */
+export interface SkyLook { brightness: number; zenith: string; horizon: string; zenithFrom: number; zenithTo: number; zenithMix: number; horizonTo: number; horizonMix: number }
+
+/** The painted sky, wrapped twice around, with sunset color laid over it. It follows the camera. `far` has to be further away than anything else you can see. */
 export class Sky extends Group {
   private readonly paint: MeshBasicMaterial;
+  private readonly wash: MeshBasicMaterial;
 
-  constructor(texture: Texture) {
+  constructor(texture: Texture, private readonly look: SkyLook = CONFIG.sky, far = 90) {
     super();
-    const { sky } = CONFIG, zenith = new Color(sky.zenith), horizon = new Color(sky.horizon);
+    const sky = look, zenith = new Color(sky.zenith), horizon = new Color(sky.horizon);
     this.paint = new MeshBasicMaterial({ map: texture, fog: false, depthWrite: false });
-    const paint = dome(90, 0, (turn, up) => ({ uv: [turn * 2, 1 - Math.min(0.995, up / 0.95)], rgba: [1, 1, 1, 1] }));
-    const wash = dome(88, -0.5, (_turn, up) => {
+    const paint = dome(far, 0, (turn, up) => ({ uv: [turn * 2, 1 - Math.min(0.995, up / 0.95)], rgba: [1, 1, 1, 1] }));
+    const wash = dome(far - 2, -0.5, (_turn, up) => {
       const low = up <= 0 ? 1 : (1 - step(0, sky.horizonTo, up)) * sky.horizonMix, high = step(sky.zenithFrom, sky.zenithTo, up) * sky.zenithMix;
       const c = low > high ? horizon : zenith;
       return { uv: [0, 0], rgba: [c.r, c.g, c.b, Math.max(low, high)] };
     });
-    const washMaterial = new MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, depthWrite: false });
-    const back = new Mesh(paint, this.paint), front = new Mesh(wash, washMaterial);
+    this.wash = new MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, depthWrite: false });
+    const back = new Mesh(paint, this.paint), front = new Mesh(wash, this.wash);
     back.renderOrder = -2; front.renderOrder = -1;
     for (const m of [back, front]) { m.layers.set(NO_AO_LAYER); m.frustumCulled = false; this.add(m); }
   }
 
+  /** Lets it fade in over another sky. */
+  veil(much: number): void { this.visible = much > 0; this.children[0].renderOrder = -0.6; this.children[1].renderOrder = -0.5; this.paint.transparent = true; this.paint.opacity = this.wash.opacity = much; }
+
   /** Fireworks light up the clouds a little. */
   setFlash(color: readonly number[]): void {
-    const b = CONFIG.sky.brightness;
+    const b = this.look.brightness;
     this.paint.color.setRGB(b + color[0] * 0.5, b + color[1] * 0.5, b + color[2] * 0.5);
   }
 }

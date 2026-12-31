@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import type { Town } from '../data/types';
+import type { Outdoors } from '../data/types';
 import type { Townsperson } from '../data/townsfolk';
 import { V, type Vec3 } from '../engine/math';
 import { GROWN_UP, KID } from '../models/avatar';
@@ -38,7 +38,7 @@ export class Passerby {
 }
 
 /** What people need to know about where they walk: the town, or the zoo. */
-export interface Walks extends Pick<Town, 'roads' | 'people'> { places: Pick<Town['places'][number], 'at'>[]; bridge?: Town['bridge'] }
+export interface Walks extends Pick<Outdoors, 'roads' | 'people' | 'keepOff' | 'bridge' | 'low'> { places: Pick<Outdoors['places'][number], 'at'>[] }
 
 /** Everyone who walks around town. They follow the roads, choose a way at each corner, and step around each other and you. */
 export class Crowd {
@@ -72,6 +72,7 @@ export class Crowd {
       if (p !== held) {
         if (Math.hypot(p.target[0] - p.at[0], p.target[1] - p.at[1]) < c.arrive || this.past(p)) this.goOn(p);
         want = this.steer(p, crowd);
+        if (this.mustWait(p)) { want = [0, 0]; p.stuck = 0; }
       }
       p.velocity = [p.velocity[0] + (want[0] - p.velocity[0]) * ease, p.velocity[1] + (want[1] - p.velocity[1]) * ease];
       let to: Spot = [p.at[0] + p.velocity[0] * dt, p.at[1] + p.velocity[1] * dt];
@@ -120,6 +121,9 @@ export class Crowd {
     return (p.at[0] - p.target[0]) * (b[0] - a[0]) + (p.at[1] - p.target[1]) * (b[1] - a[1]) > 0 && Math.hypot(p.at[0] - p.target[0], p.at[1] - p.target[1]) < 1.6;
   }
 
+  /** Whether there is a car at a spot. People wait for it to drive on before they cross. */
+  carAt: (spot: Spot) => boolean = () => false;
+  private mustWait(p: Passerby): boolean { const x = p.target[0] - p.at[0], z = p.target[1] - p.at[1], l = Math.hypot(x, z) || 1, { ahead } = CONFIG.city.traffic.wait; return this.carAt([p.at[0] + (x / l) * ahead, p.at[1] + (z / l) * ahead]); }
   private near(p: Passerby, crowd: InTheWay[], within: number): (InTheWay & { away: Spot; far: number })[] {
     return [...crowd, ...this.people.filter((o) => o !== p)].flatMap((o) => {
       const away: Spot = [p.at[0] - o.at[0], p.at[1] - o.at[1]], far = Math.hypot(...away);

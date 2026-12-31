@@ -19,7 +19,7 @@ export function pave(fn: (g: MeshBuilder) => void, renderer: Renderer): Prop {
   return new Prop(makeModel(g, { line: 0, map: stones(renderer), castShadow: false }));
 }
 /** Sets the texture position of every corner from where it is in the world. */
-function over(g: MeshBuilder, uv: (x: number, z: number) => [number, number]): void {
+export function over(g: MeshBuilder, uv: (x: number, z: number) => [number, number]): void {
   for (let i = 0; i < g.data.length; i += MeshBuilder.STRIDE) [g.data[i + 13], g.data[i + 14]] = uv(g.data[i], g.data[i + 2]);
 }
 
@@ -63,7 +63,7 @@ function ribbon(g: MeshBuilder, through: [number, number][], half: number, y: nu
   flat(g, pts, tris, color);
   for (const end of [line[0], line[line.length - 1]]) disc(g, end, half, y, color);
 }
-function disc(g: MeshBuilder, [x, z]: readonly [number, number], r: number, y: number, color: number[]): void {
+export function disc(g: MeshBuilder, [x, z]: readonly [number, number], r: number, y: number, color: number[]): void {
   const n = 40, pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; });
   flat(g, [...pts, [x, y, z]], pts.map((_, i) => [(i + 1) % n, i, n]), color);
 }
@@ -90,7 +90,7 @@ function stones(renderer: Renderer): Texture {
   return (stonePicture = renderer.texture(canvas));
 }
 
-function grassPicture(): HTMLCanvasElement {
+export function grassPicture(): HTMLCanvasElement {
   const size = 512, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const x = canvas.getContext('2d')!;
   x.fillStyle = CONFIG.town.ground.grass; x.fillRect(0, 0, size, size);

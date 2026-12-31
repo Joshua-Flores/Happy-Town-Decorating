@@ -7,6 +7,12 @@ import { srgb } from './toon';
 /** A light something in the level gives off. `reach` is in meters. */
 export interface Lamp { id: string; at: Vec3; reach: number; color: Vec3 }
 
+/** `away` is how far off the sun stands, which has to be further than the tallest thing is high. `around` is how far shadows reach when they follow someone. Both are in meters. */
+export interface Daylight { sun: { from: Vec3; color: string; strength: number; softness: number; mapSize: number; away?: number; around?: number; /** How far shadows stay clear of what throws them, in meters. A sun further away needs more. */ lift?: number }; fill: { sky: string; ground: string; strength: number } }
+
+/** The colors and the strength of the light. The sun stays where it is, so shadows don't jump when day turns to night. */
+export type Glow = { sun: Pick<Daylight['sun'], 'color' | 'strength'>; fill: Daylight['fill'] };
+
 /** The sun, the purple fill, the fireworks flash, and a fixed pool of lights for lanterns. */
 export class Lights {
   private readonly pool: PointLight[];
@@ -14,23 +20,29 @@ export class Lights {
   private readonly sun: DirectionalLight;
   private readonly area: { at: Vec3; half: number; tall: number };
   private readonly from: Vec3;
+  private readonly away: number;
+  private readonly around: number;
+  private readonly fill: HemisphereLight;
   private readonly flash = new HemisphereLight(0xffffff, 0x555555, 0);
 
   /** `area` is what the shadows have to cover. Every light in the pool costs time, lit or not, so a place without lamps has a `pool` of 0. */
-  constructor(scene: Scene, area: { at: Vec3; half: number; tall: number }, { sun, fill }: { sun: { from: Vec3; color: string; strength: number; softness: number; mapSize: number }; fill: { sky: string; ground: string; strength: number } } = CONFIG.light, pool = CONFIG.light.pool.size) {
+  constructor(scene: Scene, area: { at: Vec3; half: number; tall: number }, { sun, fill }: Daylight = CONFIG.light, pool = CONFIG.light.pool.size) {
     const light = new DirectionalLight(sun.color, sun.strength);
     light.castShadow = true;
     this.sun = light;
     this.area = area;
     this.from = V.norm(sun.from);
+    this.away = sun.away ?? 40;
+    this.around = sun.around ?? CONFIG.town.shadow.half;
     const mapSize = touch ? Math.min(sun.mapSize, CONFIG.touch.shadowMap) : sun.mapSize;
     light.shadow.mapSize.set(mapSize, mapSize);
     this.shadowsAround(null);
     light.shadow.radius = (sun.softness * mapSize) / sun.mapSize; // this is in shadow pixels, so edges are equally soft on a smaller one
     // Awnings are single sheets whose normals may point either way, so only the plain bias is safe.
     light.shadow.normalBias = 0;
-    light.shadow.bias = -0.0009;
-    scene.add(light, light.target, new HemisphereLight(fill.sky, fill.ground, fill.strength), this.flash);
+    light.shadow.bias = -(sun.lift ?? 0.036) / this.away; // the same distance, however far away the sun is
+    this.fill = new HemisphereLight(fill.sky, fill.ground, fill.strength);
+    scene.add(light, light.target, this.fill, this.flash);
     this.pool = Array.from({ length: pool }, () => new PointLight(0xffffff, 0, 1, CONFIG.light.pool.falloff));
     this.held = this.pool.map(() => null);
     for (const lamp of this.pool) scene.add(lamp);
@@ -38,8 +50,8 @@ export class Lights {
 
   /** Where shadows are worked out: around a spot in town, or over the whole area when there is none. */
   shadowsAround(spot: readonly [number, number] | null): void {
-    const { sun, area, from: dir } = this, cam = sun.shadow.camera, mapSize = sun.shadow.mapSize.x;
-    const half = spot ? CONFIG.town.shadow.half : area.half, tall = spot ? CONFIG.town.shadow.half * 0.72 : area.tall;
+    const { sun, area, from: dir, away, around } = this, cam = sun.shadow.camera, mapSize = sun.shadow.mapSize.x;
+    const half = spot ? around : area.half, tall = spot ? around * 0.72 : area.tall;
     let at: Vec3 = spot ? [spot[0], 0, spot[1]] : area.at;
     if (spot) {
       // Move in whole shadow pixels, so edges don't shimmer while you walk.
@@ -48,10 +60,17 @@ export class Lights {
       at = V.add(V.add(V.mul(right, a), V.mul(up, b)), V.mul(dir, V.dot(at, dir)));
     }
     sun.target.position.set(...at);
-    sun.position.set(at[0] + dir[0] * 40, at[1] + dir[1] * 40, at[2] + dir[2] * 40);
+    sun.position.set(at[0] + dir[0] * away, at[1] + dir[1] * away, at[2] + dir[2] * away);
     if (cam.right === half && cam.top === tall) return;
-    cam.left = -half; cam.right = half; cam.top = tall; cam.bottom = -tall; cam.near = 1; cam.far = 80;
+    cam.left = -half; cam.right = half; cam.top = tall; cam.bottom = -tall; cam.near = 1; cam.far = away * 2;
     cam.updateProjectionMatrix();
+  }
+
+  /** Somewhere between two kinds of light: 0 is the first one, and 1 the second. */
+  blend(a: Glow, b: Glow, t: number): void {
+    const { sun, fill } = this, mix = (c: Color, from: string, to: string) => c.set(from).lerp(new Color(to), t), much = (from: number, to: number) => from + (to - from) * t;
+    mix(sun.color, a.sun.color, b.sun.color); sun.intensity = much(a.sun.strength, b.sun.strength);
+    mix(fill.color, a.fill.sky, b.fill.sky); mix(fill.groundColor, a.fill.ground, b.fill.ground); fill.intensity = much(a.fill.strength, b.fill.strength);
   }
 
   /** Hands the pool to the nearest lamps. Lights fade as they change hands, so they don't pop while you walk. */

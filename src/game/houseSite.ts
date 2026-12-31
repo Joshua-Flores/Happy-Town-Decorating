@@ -31,7 +31,7 @@ export class HouseSite implements Site {
     this.faces = house.rooms.flatMap(facesOf);
     this.items = saved ? saved.items.map((i) => ({ ...i, born: -9 })) : house.items.map(({ kind, at, rot }, i) => ({ id: i + 1, kind, spot: { at }, rot, born: -9 }));
     if (saved) this.addNewRooms(saved);
-    this.papers = Object.fromEntries(house.rooms.map((r) => [r.id, saved?.papers[r.id] ?? { wall: r.wallpaper, floor: r.flooring }]));
+    this.papers = Object.fromEntries(house.rooms.map((r) => [r.id, saved?.papers[r.id] ?? { wall: r.wallpaper, wallColor: r.wallColor, floor: r.flooring }]));
   }
 
   /** A house saved before a room was built gets that room's things, and nothing is left standing in its doorway. */
@@ -49,7 +49,7 @@ export class HouseSite implements Site {
     for (const i of this.items) {
       if ('on' in i.spot || !('at' in i.spot) || this.roomOf(i.spot.at) !== face.room) continue;
       const { zone, size: [w, h, d] } = FURNITURE[i.kind], { at } = i.spot, out = Math.abs(at[face.axis] - face.at);
-      if (zone === 'wall') { if (out < 0.01 && i.rot === face.turn) { const [along, up] = this.clear(face, at[other], at[1], w, h); i.spot = { at: face.axis === 0 ? [face.at, up, along] : [along, up, face.at] }; } continue; }
+      if (zone === 'wall') { if (out < 0.01 && i.rot === face.turn) { const [along, up] = this.clear(face, at[other], at[1], w, h) ?? [at[other], at[1]]; i.spot = { at: face.axis === 0 ? [face.at, up, along] : [along, up, face.at] }; } continue; }
       if (zone === 'ceiling' || h < 0.15) continue;
       const c = Math.abs(Math.cos(i.rot)), s = Math.abs(Math.sin(i.rot)), [wide, deep] = face.axis === 0 ? [w * s + d * c, w * c + d * s] : [w * c + d * s, w * s + d * c], room = 0.15;
       if (out - deep / 2 > CONFIG.home.body * 3 || at[other] + wide / 2 < from || at[other] - wide / 2 > to) continue;
@@ -116,6 +116,15 @@ export class HouseSite implements Site {
     }
     return best ?? spare ?? { face: this.faces[0], t: 0, u: 0, y: p[1] };
   }
+  /** Where something hangs when you point at this wall. Nothing hangs on a railing or on glass, so then it is the nearest wall of the same room with room for it. */
+  private hang(p: Vec3, d: Vec3, w: number, h: number): { face: Face; along: number; up: number } {
+    const hit = this.wall(p, d, true), x = p[0] + d[0] * hit.t, z = p[2] + d[2] * hit.t, off = (f: Face) => (f === hit.face ? -1 : Math.abs((f.axis === 0 ? x : z) - f.at));
+    for (const face of this.faces.filter((f) => f.room === hit.face.room && !f.rail).sort((a, b) => off(a) - off(b))) {
+      const free = this.clear(face, face === hit.face ? hit.u : clamp(face.axis === 0 ? z : x, face.from, face.to), hit.y, w, h);
+      if (free) return { face, along: free[0], up: free[1] };
+    }
+    return { face: hit.face, along: hit.u, up: hit.y };
+  }
   private floor(p: Vec3, d: Vec3, before: number): { room: Room; piece: FloorPiece; at: Vec3; t: number } | null {
     if (d[1] > -0.01) return null;
     let best: ReturnType<HouseSite['floor']> = null; // the nearest one, because there can be another floor under it
@@ -176,7 +185,7 @@ export class HouseSite implements Site {
   aim(kind: FurnitureId, spin: number, { pos: p, yaw }: View, d: Vec3): Pick<Item<FurnitureId>, 'spot' | 'rot'> {
     const { zone, size: [w, h, deep] } = FURNITURE[kind], { room, piece, at } = this.ground(p, d);
     if (zone === 'wall') {
-      const { face, u, y } = this.wall(p, d, true), [along, up] = this.clear(face, u, y, w, h);
+      const { face, along, up } = this.hang(p, d, w, h);
       return { spot: { at: face.axis === 0 ? [face.at, up, along] : [along, up, face.at] }, rot: face.turn };
     }
     if (zone === 'ceiling') {
@@ -208,8 +217,8 @@ export class HouseSite implements Site {
     const { size: [w, , d] } = FURNITURE[kind], c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hold = (v: number, [a, b]: [number, number], half: number) => (b - a < half * 2 ? (a + b) / 2 : clamp(v, a + half, b - half));
     return [hold(x, piece.x, (w * c + d * s) / 2 + 0.02), piece.y, hold(z, piece.z, (w * s + d * c) / 2 + 0.02)];
   }
-  /** Slides something along a wall, or up and down it, until it is clear of doors and windows. */
-  private clear(f: Face, u: number, y: number, w: number, h: number): [number, number] {
+  /** Slides something along a wall, or up and down it, until it is clear of doors and windows. Null if there is no room for it. */
+  private clear(f: Face, u: number, y: number, w: number, h: number): [number, number] | null {
     const edge = 0.1, blocks = gapsIn(this.house, f).map((g) => ({ span: g.span, y: g.y }));
     for (const i of [...this.house.windows, this.house.exit] as Inset[]) {
       const [across, along] = f.axis === 0 ? [i.at[0], i.at[2]] : [i.at[2], i.at[0]];
@@ -220,7 +229,7 @@ export class HouseSite implements Site {
     const wish: [number, number] = [across[0] > across[1] ? (f.from + f.to) / 2 : clamp(u, ...across), clamp(y, ...up)], inside = (v: number, [a, b]: readonly [number, number]) => v > a + 1e-6 && v < b - 1e-6;
     const us = [wish[0], ...shut.flatMap((b) => b.u).filter((v) => within(v, across))], ys = [wish[1], ...shut.flatMap((b) => b.y).filter((v) => within(v, up))];
     const away = ([a, b]: [number, number]) => Math.hypot(a - u, b - y);
-    return us.flatMap((a) => ys.map((b): [number, number] => [a, b])).filter(([a, b]) => !shut.some((k) => inside(a, k.u) && inside(b, k.y))).sort((a, b) => away(a) - away(b))[0] ?? wish;
+    return us.flatMap((a) => ys.map((b): [number, number] => [a, b])).filter(([a, b]) => !shut.some((k) => inside(a, k.u) && inside(b, k.y))).sort((a, b) => away(a) - away(b))[0] ?? null;
   }
   /** The top of the furniture you point at, if small things can stand there. Pointing at its front counts too. */
   private surface(kind: FurnitureId, p: Vec3, d: Vec3): { i: Item<FurnitureId>; at: Vec3 } | null {

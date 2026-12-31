@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import type { Town } from '../data/types';
+import type { Outdoors } from '../data/types';
 import { smooth } from '../models/ground';
 
 export type Spot = [number, number];
@@ -10,14 +10,15 @@ const JOIN = 1.7; // roads that come this close to each other meet, in meters
 const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** Works out where people can walk from the roads in the town's data, so a new road is used without anything else to fill in. */
-export function pathsOf({ roads, places }: Pick<Town, 'roads'> & { places: Pick<Town['places'][number], 'at'>[] }): Paths {
-  const { keepOff, stub } = CONFIG.town.people, at: Spot[] = [], width: number[] = [], links: Set<number>[] = [], lines: number[][] = [];
+export function pathsOf({ roads, places, keepOff = CONFIG.town.people.keepOff }: Pick<Outdoors, 'roads' | 'keepOff'> & { places: Pick<Outdoors['places'][number], 'at' | 'keepOff'>[] }): Paths {
+  const { stub } = CONFIG.town.people, at: Spot[] = [], width: number[] = [], links: Set<number>[] = [], lines: number[][] = [];
   const link = (a: number, b: number) => { if (a !== b) { links[a].add(b); links[b].add(a); } };
   for (const road of roads) {
+    if (road.parking) continue;
     const line: number[] = [];
     let before: number | null = null;
     for (const p of smooth(road.through)) {
-      if (places.some((d) => far(d.at, p) < keepOff)) { before = null; continue; }
+      if (places.some((d) => far(d.at, p) < (d.keepOff ?? keepOff))) { before = null; continue; }
       const n = at.push(p) - 1;
       width.push(road.width); links.push(new Set()); line.push(n);
       if (before !== null) link(before, n);

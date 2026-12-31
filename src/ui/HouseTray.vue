@@ -18,7 +18,7 @@ const tray = useTrayPress<Used>(game, ({ id, color }, x, y) => game.pressTray(id
 </script>
 
 <template>
-  <div id="housetray" role="group" :class="{ rows: state.office }" :aria-label="state.office ? `Things for your office: ${state.office.theme}` : 'Things for your house'" @pointerleave="label = null">
+  <div id="housetray" role="group" :class="{ rows: state.office }" :aria-label="state.office ? `Things for your office: ${state.office.theme}` : `Things for your ${state.home}`" @pointerleave="label = null">
     <button v-if="!state.office" class="all" @click="game.openPicker()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z" /></svg>All things
     </button>

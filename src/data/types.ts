@@ -2,7 +2,7 @@ import type { Vec3 } from '../engine/math';
 import type { DecorationModelId } from '../models';
 import type { SceneryPiece } from '../models/street';
 import type { Who } from '../models/people';
-import type { TownModelId } from '../models/town';
+import type { OutdoorModelId } from '../models/outdoors';
 import type { SignPicture } from '../models/labels';
 import type { Material, Surface } from './sounds';
 import type { Townsperson } from './townsfolk';
@@ -115,32 +115,35 @@ export interface Place {
   facing: Vec3;
   /** How close you have to be, in meters. */
   reach: number;
+  /** People who walk around stay this far away from it, if that isn't as far as from other doors. */
+  keepOff?: number;
   button: string;
-  /** What happens: meet the client of the level, go into your house, go into one of the shops in shops.ts, go into the office building, or buy a ticket for the zoo from whoever stands at `facing`. `out` is where you stand when you come out again. */
-  leads: { to: 'client' } | { to: 'home'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] } | { to: 'zoo' | 'office'; out: [number, number] };
+  /** What happens: meet the client of the level, talk to whoever sells the map at `facing`, or go in through a door. */
+  leads: { to: 'client' } | { to: 'map' } | Door;
 }
+/** Go into your house, into one of the shops in shops.ts, into the office building, into the zoo after buying a ticket from whoever stands at `facing`, up to the penthouse after buying it from the doorman there, or onto the bus to the other world, to the lights of the tallest tower, onto the ice, or into the fashion house. `out` is where you stand when you come out again. */
+export type Door = { to: 'home' | 'zoo' | 'office' | 'penthouse' | 'bus' | 'tower' | 'rink' | 'fashion'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] };
+/** The same, for finding the door you come out of. */
+export type DoorTo = { to: Exclude<Door['to'], 'shop'> } | { to: 'shop'; shop: string };
 
-export interface Town {
-  id: string;
+export type WorldId = 'happy-town' | 'new-york';
+/** A world you walk around in, seen from behind: Happy Town, or New York. */
+export interface Outdoors {
+  id: WorldId;
   name: string;
   start: { at: [number, number]; yaw: number };
-  /** Where you stand while you make your character, and the direction the camera looks at you from, in radians. */
-  maker: { at: Vec3; from: number };
-  /** The hedge around town, in meters. */
+  /** Nobody can walk further than this, in meters. */
   edge: { x: [number, number]; z: [number, number] };
-  /** Parts of the hedge to leave out, where something else closes the town off. */
-  openings: { x: [number, number]; z: [number, number] }[];
-  /** Curves through these points. */
-  roads: { width: number; through: [number, number][] }[];
+  /** Curves through these points, where people walk. `parking` is paved the same way, but nobody walks there. */
+  roads: { width: number; through: [number, number][]; parking?: true }[];
   plazas: { at: [number, number]; r: number }[];
   /** `birds` is a tree with birds singing in it. */
-  things: { build: TownModelId; at: [number, number]; turn?: number; scale?: number; birds?: true }[];
-  pond: { at: [number, number]; half: [number, number] };
+  things: { build: OutdoorModelId; at: [number, number]; turn?: number; scale?: number; birds?: true }[];
+  pond?: { at: [number, number]; half: [number, number] };
   /** It crosses the pond from north to south. */
-  bridge: { at: [number, number]; length: number; width: number; rise: number };
-  /** Each one swims in a circle: middle, size, seconds for one round, and where it starts, from 0 to 1. */
-  ducks: { at: [number, number]; r: number; round: number; from: number }[];
-  fountain: [number, number];
+  bridge?: { at: [number, number]; length: number; width: number; rise: number };
+  /** Streets that lie this much lower than the sidewalks, in meters. */
+  low?: { deep: number; areas: { x: [number, number]; z: [number, number] }[] };
   /** `facing` is towards whoever is walking up to it, in radians, with 0 facing south. Each board points to `toward`: left, right or straight on. */
   signs: { at: [number, number]; facing: number; boards: { text: string; picture: SignPicture; toward: [number, number] }[] }[];
   /** Notices on buildings. */
@@ -148,4 +151,61 @@ export interface Town {
   places: Place[];
   /** They walk along the roads, and stop to talk. */
   people: Townsperson[];
+  /** How far people stay from doors, in meters. Leave it out for the usual distance. */
+  keepOff?: number;
+  buildings?: Building[];
+}
+
+/** How the walls of a city building are painted. */
+export type FacadeId = 'brick' | 'stone' | 'glass' | 'deco' | 'grid';
+/**
+ * A city building. At street level there is a shop front, a lobby, or only more wall, and over that floors with windows, all the way up.
+ * `turn` is the way its front faces, in quarter turns: 0 is south.
+ */
+export interface Building {
+  at: [number, number];
+  turn: number;
+  wide: number;
+  deep: number;
+  high: number;
+  facade: FacadeId;
+  /** Colors the painted walls. White leaves them as they are. */
+  tint?: string;
+  /** The color of the corners and edges. */
+  trim?: string;
+  street: 'shop' | 'lobby' | 'wall';
+  /** For a shop: the color of its front and its awning. */
+  front?: string;
+  /** Higher up it gets smaller: from `from` meters on, it is `inside` meters further in on every side. */
+  steps?: { from: number; inside: number }[];
+  top?: 'tank' | 'garden' | 'spire' | 'dome' | 'mast' | 'penthouse';
+}
+type Area = { x: [number, number]; z: [number, number] };
+/** New York: a world with streets that cars drive in. */
+export interface City extends Outdoors {
+  low: NonNullable<Outdoors['low']>;
+  buildings: Building[];
+  /** The ice she can skate on: its middle, how far she can go from there along its length and its width, and how round its corners are. */
+  rink: { at: [number, number]; half: [number, number]; corner: number };
+  /** Paved in another way than the sidewalks. */
+  squares: Area[];
+  lawns: Area[];
+  /** Where people cross the street. `along` is the way the stripes run. */
+  crossings: (Area & { along: 'x' | 'z' })[];
+  /** The ways cars go, through these points, and how many cars there are on each. */
+  routes: { through: [number, number][]; cars: number }[];
+  /** Where pigeons like to be. */
+  pigeons: { at: [number, number]; r: number; count: number }[];
+}
+
+export interface Town extends Outdoors {
+  /** Where you stand while you make your character, and the direction the camera looks at you from, in radians. */
+  maker: { at: Vec3; from: number };
+  /** Parts of the hedge around town to leave out, where something else closes the town off. */
+  openings: { x: [number, number]; z: [number, number] }[];
+  pond: NonNullable<Outdoors['pond']>;
+  bridge: NonNullable<Outdoors['bridge']>;
+  /** Each one swims in a circle: middle, size, seconds for one round, and where it starts, from 0 to 1. */
+  ducks: { at: [number, number]; r: number; round: number; from: number }[];
+  fountain: [number, number];
 }

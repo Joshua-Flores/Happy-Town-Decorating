@@ -3,7 +3,7 @@ import { townsfolk } from './townsfolk';
 import type { Town } from './types';
 import { zoo } from './zoo';
 
-const EAST = Math.PI / 2, NORTH = Math.PI; // the way a front faces: 0 is south
+const EAST = Math.PI / 2, NORTH = Math.PI, WEST = -Math.PI / 2; // the way a front faces: 0 is south
 
 /**
  * Happy Town. x goes east and z goes south, in meters. Lantern Street sits at 0, 0 with its gate facing west,
@@ -26,12 +26,15 @@ export const town: Town = {
     { width: 3.4, through: [[-44.2, -8.2], [-44.2, -2.4]] },
     { width: 3.4, through: [[-66.5, -9.4], [-66.5, -2.6]] },
     { width: 3.2, through: [[-51.4, 43.4], [-51.7, 47], [-51.7, 51.6]] },
+    { width: 4.4, through: [[-71.4, 2.8], [-66, 2.8], [-60.6, 2.8]], parking: true }, // for the bus
   ],
   plazas: [{ at: [-99, 0], r: 5.2 }, { at: [-50, 12.5], r: 6.6 }, { at: [-14, 0], r: 4.6 }],
   things: [
     { build: 'myHouse', at: [-97, -13] },
     { build: 'shop', at: [-34, -10.6] }, { build: 'furnitureStore', at: [-44.2, -11.9] }, { build: 'officeTower', at: [-66.5, -13.2] },
     { build: 'zooGate', at: [-51.7, 52.7], turn: NORTH }, { build: 'ticketStand', at: [-48.9, 51.2], turn: NORTH },
+    // The bus to New York, in its own bay beside the main road.
+    { build: 'doubleDecker', at: [-66, 3.5], turn: WEST }, { build: 'busStop', at: [-67.3, 1.4], turn: NORTH },
     // The neighbors: along the main road, then around the loop.
     { build: 'cottageRose', at: [-81, -11.5] }, { build: 'townhouseSky', at: [-53.3, -13] }, { build: 'cottageSun', at: [-20, -12] },
     { build: 'cottageMint', at: [-94, 13], turn: NORTH }, { build: 'townhouseSky', at: [-91, 30], turn: EAST }, { build: 'cottageSun', at: [-79, 49], turn: NORTH - 0.6 },
@@ -59,11 +62,12 @@ export const town: Town = {
   fountain: [-50, 12.5],
   signs: [
     // Coming from your house.
-    { at: [-89.6, -3.3], facing: -EAST, boards: [{ text: 'Office', picture: 'office', toward: [-66.5, -4] }, { text: 'Lantern Street', picture: 'lantern', toward: [-60, -2] }, { text: 'Park', picture: 'park', toward: [-60, -2] }, { text: 'Zoo', picture: 'zoo', toward: [-60, -2] }] },
+    { at: [-89.6, -3.3], facing: -EAST, boards: [{ text: 'New York', picture: 'bus', toward: [-66, -2] }, { text: 'Office', picture: 'office', toward: [-66.5, -4] }, { text: 'Lantern Street', picture: 'lantern', toward: [-60, -2] }, { text: 'Park', picture: 'park', toward: [-60, -2] }, { text: 'Zoo', picture: 'zoo', toward: [-60, -2] }] },
     { at: [-80.6, -4], facing: -EAST, boards: [{ text: 'Office', picture: 'office', toward: [-66.5, -6] }, { text: 'Lantern Street', picture: 'lantern', toward: [-60, -4] }, { text: 'Park', picture: 'park', toward: [-79, 12] }, { text: 'Zoo', picture: 'zoo', toward: [-79, 12] }] },
     { at: [-53.6, -6.2], facing: -EAST, boards: [{ text: 'Lantern Street', picture: 'lantern', toward: [-20, -2] }, { text: 'Shops', picture: 'shop', toward: [-34, -6] }, { text: 'Park', picture: 'park', toward: [-50, 12] }] },
     // Coming from Lantern Street.
     { at: [-19.4, -3.6], facing: EAST, boards: [{ text: 'My House', picture: 'home', toward: [-90, -2] }, { text: 'Shops', picture: 'shop', toward: [-34, -4] }, { text: 'Park', picture: 'park', toward: [-20.5, 12] }, { text: 'Zoo', picture: 'zoo', toward: [-20.5, 12] }] },
+    { at: [-60.2, -6.4], facing: EAST, boards: [{ text: 'New York', picture: 'bus', toward: [-66, 2] }] },
     // On the way through the park, to the zoo.
     { at: [-52.6, 3.4], facing: NORTH, boards: [{ text: 'Zoo', picture: 'zoo', toward: [-50, 44] }] },
     { at: [-47.8, 39.6], facing: NORTH, boards: [{ text: 'Zoo', picture: 'zoo', toward: [-51.7, 52] }] },
@@ -78,6 +82,7 @@ export const town: Town = {
     { text: 'Zoo', picture: 'zoo', at: [-51.7, 3.12, 52.55], turn: NORTH, wide: 2.4 },
     { text: `Tickets $${zoo.ticket}`, picture: null, at: [-48.9, 0.5, 50.86], turn: NORTH, wide: 1.1 },
     { text: 'Open', picture: null, at: [-34, 0.86, -7.36], turn: 0, wide: 1.15 },
+    { text: 'New York', picture: 'city', at: [-66, 2.06, 2.23], turn: NORTH, wide: 1.5 },
   ],
   places: [
     { id: 'lantern-street', at: [-13.6, -1.5], facing: [-12.3, 1, -2.1], reach: 3.2, button: 'Talk to Aunt Mei', leads: { to: 'client' } },
@@ -85,6 +90,7 @@ export const town: Town = {
     { id: 'shop', at: [-34, -6], facing: [-34, 1.2, -7.6], reach: 2, button: 'Go in', leads: { to: 'shop', shop: 'clothes', out: [-34, -4.6] } },
     { id: 'furniture-store', at: [-44.2, -7.1], facing: [-44.2, 1.2, -8.7], reach: 2, button: 'Go in', leads: { to: 'shop', shop: 'furniture', out: [-44.2, -5.6] } },
     { id: 'office', at: [-66.5, -8.4], facing: [-66.5, 1.3, -10], reach: 2.1, button: 'Go in', leads: { to: 'office', out: [-66.5, -6.4] } },
+    { id: 'bus', at: [-69.1, 1.2], facing: [-69.1, 1.3, 2.4], reach: 1.8, keepOff: 2.2, button: 'Take the bus to New York', leads: { to: 'bus', out: [-69.1, -0.6] } },
     { id: 'zoo', at: [-51.4, 49.4], facing: [-49.9, 1.2, 50.9], reach: 2.3, button: `Talk to ${zoo.keeper.name}`, leads: { to: 'zoo', out: [-51.7, 45.8] } },
   ],
   people: townsfolk,

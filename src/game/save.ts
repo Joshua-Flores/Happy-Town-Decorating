@@ -27,17 +27,19 @@ export function saveLook(look: Look): void {
   try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* not remembered next time */ }
 }
 
-const HOUSE_KEY = 'happy-town.house';
+/** Her house, and her penthouse. Each is saved on its own. */
+const HOME_KEYS = { house: 'happy-town.house', penthouse: 'happy-town.penthouse' };
+export type HomeId = keyof typeof HOME_KEYS;
 const numbers = (v: unknown, n: number): boolean => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
 const isThing = (id: unknown): id is FurnitureId => typeof id === 'string' && Object.hasOwn(FURNITURE, id);
 /** A color, if this version of the game knows it and the thing can have one. */
 const colorFor = (id: FurnitureId, color: unknown): ColorId | undefined => (FURNITURE[id].paint && isColor(color) ? color : undefined);
 
-/** Null until something in the house has been changed. Anything this version of the game doesn't know is left out, and so is furniture from the store that she doesn't have. */
-export function loadHouse(owned: readonly string[]): SavedHouse | null {
+/** Null until something in that home has been changed. Anything this version of the game doesn't know is left out, and so is furniture from the store that she doesn't have. */
+export function loadHouse(id: HomeId, owned: readonly string[]): SavedHouse | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(HOUSE_KEY) ?? 'null') as SavedHouse | null;
+    const saved = JSON.parse(localStorage.getItem(HOME_KEYS[id]) ?? 'null') as SavedHouse | null;
     if (!saved || !Array.isArray(saved.items)) return null;
     const known = (id: string, ...zones: HouseZone[]) => isThing(id) && canPlace(id, owned) && zones.includes(FURNITURE[id].zone);
     const items = saved.items.filter((i) => known(i.kind, 'floor', 'small', 'wall', 'ceiling') && Number.isInteger(i.id) && Number.isFinite(i.rot) && 'at' in i.spot && numbers(i.spot.at, 3)).map((i) => ({ ...i, color: colorFor(i.kind, i.color) }));
@@ -46,8 +48,8 @@ export function loadHouse(owned: readonly string[]): SavedHouse | null {
   } catch { return null; }
 }
 
-export function saveHouse(house: SavedHouse): void {
-  try { localStorage.setItem(HOUSE_KEY, JSON.stringify(house)); } catch { /* not remembered next time */ }
+export function saveHouse(id: HomeId, house: SavedHouse): void {
+  try { localStorage.setItem(HOME_KEYS[id], JSON.stringify(house)); } catch { /* not remembered next time */ }
 }
 
 const USED_KEY = 'happy-town.used';

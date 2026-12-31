@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { FURNITURE, type FurnitureId } from '../src/data/furniture';
 import { house } from '../src/data/house';
 import { office } from '../src/data/office';
+import { penthouse } from '../src/data/penthouse';
 import { FIRST_THINGS, PICKER, search } from '../src/data/picker';
 import { THEMED } from '../src/data/themes';
 import type { Vec3 } from '../src/engine/math';
@@ -22,6 +23,7 @@ const ahead = (v: View): Vec3 => ray(v, 1, 1, 2, 2); // the middle of a screen
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** A spot to stand in each part of the house. */
 const SPOTS: Record<string, Vec3> = { hall: [0, 0, 3], living: [-3, 0, 1.5], kitchen: [3.5, 0, 1], landing: [0, 3, -3.2], bedroom: [-4, 3, 1], bathroom: [3.5, 3, 1], panda: [-9, 0, 1] };
+const UPSTAIRS: Record<string, Vec3> = { hall: [0, 0, 3.4], living: [-1, 0, -1.5], kitchen: [7, 0, -2.5], bathroom: [7, 0, 2.6], bedroom: [-6, 0, 2.6], terrace: [-7, 0, -2.6] }; // in the penthouse
 const kinds = Object.keys(FURNITURE) as FurnitureId[];
 
 test('everything for the house is in the picker once, and has its own name', () => {
@@ -61,6 +63,7 @@ test('every model fits the size it says, and takes a color only if it says so', 
 
 for (const [where, make, spots, things] of [
   ['the house', () => new HouseSite(house, null), SPOTS, kinds.filter((k) => !THEMED.has(k))],
+  ['the penthouse', () => new HouseSite(penthouse.plan, null), UPSTAIRS, kinds.filter((k) => !THEMED.has(k))],
   ['the office', () => new OfficeSite(office, { items: [], papers: null, art: {} }), { door: [3.3, 0, 0.1], west: [1.2, 0, -3], east: [5.6, 0, -2.4] }, kinds.filter((k) => THEMED.has(k))],
 ] as [string, () => HouseSite, Record<string, Vec3>, FurnitureId[]][]) test(`wherever you point in ${where}, things land inside the walls, and nothing hangs over a door or window`, () => {
   const bad: string[] = [], random = seeded(11);
@@ -74,6 +77,7 @@ for (const [where, make, spots, things] of [
     if (zone === 'wall') {
       const [across, along] = Math.abs(Math.sin(rot)) > 0.5 ? [a, c] : [c, a];
       if (b - h / 2 < room.y[0] || b + h / 2 > room.y[1]) bad.push(say);
+      if (room.outside?.rails.some((r) => Math.cos(r - rot) > 0.9)) bad.push(`on a railing: ${say}`);
       for (const o of [...site.house.windows, site.house.exit]) {
         const [oa, ob] = Math.abs(Math.sin(o.turn)) > 0.5 ? [o.at[0], o.at[2]] : [o.at[2], o.at[0]];
         if (Math.abs(oa - across) < 0.01 && Math.cos(o.turn - rot) > 0.9 && Math.abs(ob - along) < (o.wide + w) / 2 && b + h / 2 > o.at[1] && b - h / 2 < o.at[1] + o.high) bad.push(`over a window: ${say}`);
@@ -109,20 +113,32 @@ test('a click takes you to every room, up and down the stairs', () => {
   expect(site.path(down, ahead(down))?.at(-1)).toEqual([0, 1.9]);
 });
 
-test('wandering around a full house, you never go through walls or get stuck', () => {
-  const random = seeded(5), site = new HouseSite(house, null), bad: string[] = [];
+test('a click takes you to every room of the penthouse, and out on the terrace', () => {
+  const { plan } = penthouse, site = new HouseSite(plan, null), you = new Player({ start: plan.start, step: (a, b) => site.step(a, b) });
+  const walk = (to: [number, number][]) => { you.walkTo(...to); for (let i = 0; i < 1200; i++) you.step(DT, still, true); };
+  for (const [name, [x, , z]] of Object.entries(UPSTAIRS)) {
+    you.restart();
+    walk([...plan.ways[name], [x, z]]);
+    expect(Math.hypot(you.view.pos[0] - x, you.view.pos[2] - z), name).toBeLessThan(0.4);
+    walk([...plan.ways[name]].reverse().concat([[0, 3.6]]));
+    expect(Math.hypot(you.view.pos[0], you.view.pos[2] - 3.6), `${name} and back`).toBeLessThan(0.4);
+  }
+});
+
+for (const [where, plan, SPOTS_THERE] of [['house', house, SPOTS], ['penthouse', penthouse.plan, UPSTAIRS]] as const) test(`wandering around a full ${where}, you never go through walls or get stuck`, () => {
+  const random = seeded(5), site = new HouseSite(plan, null), bad: string[] = [], spots = Object.values(SPOTS_THERE);
   for (let n = 0; n < 60; n++) {
-    const [x, y, z] = Object.values(SPOTS)[n % 7], floor = kinds.filter((k) => FURNITURE[k].zone === 'floor'), kind = floor[Math.floor(random() * floor.length)], view = eye(x, y, z, random() * 6.3, -random());
+    const [x, y, z] = spots[n % spots.length], floor = kinds.filter((k) => FURNITURE[k].zone === 'floor'), kind = floor[Math.floor(random() * floor.length)], view = eye(x, y, z, random() * 6.3, -random());
     site.items.push({ id: 100 + n, kind, ...site.aim(kind, 0, view, ahead(view)), born: 0 });
   }
-  for (const [name, [x, y, z]] of Object.entries(SPOTS)) {
+  for (const [name, [x, y, z]] of Object.entries(SPOTS_THERE)) {
     // Even if something was put down right where she stands, she can walk away from it.
     let at: Vec3 = [x, y, z], far = 0;
     for (let i = 0; i < 6000; i++) {
       const way = Math.floor(i / 45) * 2.4 + random() * 0.2, before = at;
       at = site.step(at, [at[0] + Math.sin(way) * 0.05, at[2] + Math.cos(way) * 0.05]);
       far = Math.max(far, Math.hypot(at[0] - x, at[2] - z));
-      if (Math.abs(at[1] - before[1]) > 0.2 || !(house.rooms.some((r) => r.x[0] < at[0] && at[0] < r.x[1] && r.z[0] < at[2] && at[2] < r.z[1]) || house.doorways.some((o) => o.x[0] <= at[0] && at[0] <= o.x[1] && o.z[0] < at[2] && at[2] < o.z[1]))) bad.push(`${name}: ${before} to ${at}`);
+      if (Math.abs(at[1] - before[1]) > 0.2 || !(plan.rooms.some((r) => r.x[0] < at[0] && at[0] < r.x[1] && r.z[0] < at[2] && at[2] < r.z[1]) || plan.doorways.some((o) => !o.rail && o.x[0] <= at[0] && at[0] <= o.x[1] && o.z[0] < at[2] && at[2] < o.z[1]))) bad.push(`${name}: ${before} to ${at}`);
     }
     if (far < 0.4) bad.push(`stuck in ${name}`);
   }

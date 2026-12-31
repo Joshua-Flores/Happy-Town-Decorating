@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CONFIG } from '../src/config';
 import { FIRST_LOOK } from '../src/data/looks';
+import { cityfolk } from '../src/data/cityfolk';
 import { townsfolk } from '../src/data/townsfolk';
 import { MeshBuilder } from '../src/engine/meshBuilder';
 import { Beat } from '../src/engine/pace';
 import { avatarParts } from '../src/models/avatar';
+import { CITY_MODELS } from '../src/models/city';
 import { DECORATION_MODELS } from '../src/models/decorations';
 import { FURNITURE_MODELS } from '../src/models/furniture';
 import { PEOPLE } from '../src/models/people';
@@ -25,12 +27,12 @@ test('no screen draws more often than the limit, and an ordinary one never misse
 
 test('things that are far away have fewer triangles, and are the same size', () => {
   const made = (draw: (g: MeshBuilder) => void) => { const g = new MeshBuilder(); draw(g); return g; }, all: [string, MeshBuilder][] = [];
-  for (const [id, { build }] of Object.entries(TOWN_MODELS)) all.push([id, made(build)]);
+  for (const [id, { build }] of [...Object.entries(TOWN_MODELS), ...Object.entries(CITY_MODELS)]) all.push([id, made(build)]);
   for (const [id, draw] of Object.entries(ZOO_THINGS)) all.push([id, made(draw)]);
   for (const [id, draw] of Object.entries(FURNITURE_MODELS)) all.push([id, made((g) => draw(g, undefined))]);
   for (const [id, make] of Object.entries(DECORATION_MODELS)) all.push([id, make()]);
   for (const [id, make] of Object.entries(PEOPLE)) all.push([id, make('happy')]);
-  for (const { id, look, grown } of [...townsfolk, { id: 'you', look: FIRST_LOOK, grown: false }]) { const { trunk, legs, arms } = avatarParts(look, grown); [trunk, ...legs, ...arms].forEach((g, i) => all.push([`${id} ${i}`, g])); }
+  for (const { id, look, grown } of [...townsfolk, ...cityfolk, { id: 'you', look: FIRST_LOOK, grown: false }]) { const { trunk, legs, arms } = avatarParts(look, grown); [trunk, ...legs, ...arms].forEach((g, i) => all.push([`${id} ${i}`, g])); }
   const box = (data: number[]) => [0, 1, 2].map((k) => { let low = Infinity, high = -Infinity; for (let i = k; i < data.length; i += MeshBuilder.STRIDE) { low = Math.min(low, data[i]); high = Math.max(high, data[i]); } return [low, high]; });
   let near = 0, far = 0;
   for (const [id, g] of all) {

@@ -2,12 +2,14 @@
 import CharacterMaker from './CharacterMaker.vue';
 import DecorationTray from './DecorationTray.vue';
 import DrawCard from './DrawCard.vue';
+import FashionPanel from './FashionPanel.vue';
 import FullScreenButton from './FullScreenButton.vue';
 import GameMenu from './GameMenu.vue';
 import HousePicker from './HousePicker.vue';
 import HouseTray from './HouseTray.vue';
 import ItemButtons from './ItemButtons.vue';
 import LookPanel from './LookPanel.vue';
+import MapCard from './MapCard.vue';
 import NameCard from './NameCard.vue';
 import PandaButtons from './PandaButtons.vue';
 import PandaMaker from './PandaMaker.vue';
@@ -15,7 +17,9 @@ import PhotoCard from './PhotoCard.vue';
 import PlaceHint from './PlaceHint.vue';
 import ShopCard from './ShopCard.vue';
 import ShopPicker from './ShopPicker.vue';
+import SkateButtons from './SkateButtons.vue';
 import SpeechBubble from './SpeechBubble.vue';
+import TowerPanel from './TowerPanel.vue';
 import TownButtons from './TownButtons.vue';
 import TurnSideways from './TurnSideways.vue';
 import WishList from './WishList.vue';
@@ -30,9 +34,9 @@ const look = new URLSearchParams(location.search).has('look');
 
 <template>
   <!-- Kept ready while you make your character, so its pictures have loaded by the time it shows. -->
-  <div v-show="!state.making">
+  <div v-show="!state.making && !state.lights && state.fashion?.step !== 'dress'">
     <SpeechBubble />
-    <TownButtons v-if="state.place === 'town' || state.place === 'shop' || state.place === 'zoo' || state.place === 'office'" :class="{ above: state.office?.decorating }" />
+    <TownButtons v-if="state.place === 'town' || state.place === 'shop' || state.place === 'zoo' || state.place === 'office' || state.place === 'city' || state.place === 'bus' || state.place === 'fashion'" :class="{ above: state.office?.decorating }" />
     <WishList v-show="state.place === 'job' || state.office?.theme" />
     <DecorationTray v-show="state.place === 'job'" />
     <HouseTray v-if="state.place === 'home' || (state.office?.decorating && !state.talk)" />
@@ -43,12 +47,16 @@ const look = new URLSearchParams(location.search).has('look');
       <ShopCard v-if="state.shop.looking" :key="state.shop.looking" :id="state.shop.looking" />
       <ShopPicker v-else-if="state.shop.browsing" />
     </template>
+    <MapCard v-if="state.map" />
     <ZooCard v-if="state.animal" :key="state.animal" :id="state.animal" />
+    <SkateButtons v-if="state.skating && !state.menuOpen && !state.faded" />
     <PlaceHint />
     <ItemButtons />
     <PandaButtons />
   </div>
   <CharacterMaker v-if="state.making === 'you'" />
+  <TowerPanel v-if="state.lights" />
+  <FashionPanel v-if="state.fashion?.step === 'dress' && !state.menuOpen && !state.faded" />
   <PandaMaker v-if="state.making === 'panda'" />
   <FullScreenButton />
   <GameMenu />

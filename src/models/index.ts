@@ -8,18 +8,19 @@ import { PARTS, type Look } from '../data/looks';
 import type { Vec3 } from '../engine/math';
 import type { AnimalId } from '../data/zoo';
 import { animalParts, animalPicture } from './animals';
-import { avatar, avatarParts, onShow } from './avatar';
+import { avatar, avatarParts, iceParts, onShow } from './avatar';
 import type { Draw } from './bits';
 import type { Mood } from './body';
 import { FURNITURE_MODELS, type FurnitureModelId } from './furniture';
 import type { PandaLook } from '../data/panda';
 import { FLOATS, pandaParts, sittingPanda, snack } from './panda';
-import { rgb } from './palette';
+import { build, rgb } from './palette';
 import { PEOPLE, type Who } from './people';
 import type { Shopkeeper } from '../data/shopkeeper';
 import { priceStand, shopkeeper, stand, WORN } from './shopFittings';
+import { dizzyStars } from './rink';
 import { fish, fishAtRest } from './storeThings';
-import { TOWN_MODELS, type TownModelId } from './town';
+import { outdoorModel, type OutdoorModelId } from './outdoors';
 import { isZooThing, ZOO_THINGS, type ZooBuild } from './zooThings';
 
 export type DecorationModelId = keyof typeof DECORATION_MODELS;
@@ -43,6 +44,10 @@ export const walkingModels = (look: Look, grown = false, wears?: Shopkeeper['wea
   const { trunk, legs, arms } = avatarParts(look, grown, wears && WORN[wears]), model = (g: MeshBuilder) => makeModel(g, { line: CONFIG.outline.person });
   return { trunk: model(trunk), legs: legs.map(model), arms: arms.map(model) };
 };
+/** Her in pieces for the ice. Also made fresh every time. */
+export type SkatingModels = Record<'trunk' | 'arms' | 'thighs' | 'shins' | 'feet', Model[]>;
+export const skatingModels = (look: Look): SkatingModels => Object.fromEntries(Object.entries(iceParts(look)).map(([k, parts]) => [k, parts.map((g) => makeModel(g, { line: CONFIG.outline.person }))])) as SkatingModels;
+export const dizzyStarsModel = (): Model => once('dizzy-stars', () => makeModel(build(dizzyStars), { castShadow: false, line: CONFIG.outline.person }));
 /** Something for sale, the way it is shown in the shop. */
 export const productModel = ({ id, part, color }: Product): Model => once(`product/${id}`, () => makeModel(onShow(part, id, rgb(PARTS[COLOR_OF[part]].find((c) => c.id === color)!.color))));
 export const standModel = (size: Vec3, color: string): Model => once(`stand/${size}/${color}`, () => makeModel(stand(size, color)));
@@ -50,7 +55,7 @@ export const shopkeeperModel = ({ name, look, wears }: Pick<Shopkeeper, 'name' |
 export const priceStandModel = (low: boolean): Model => once(`price/${low}`, () => { const { up, low: down, wide, high } = CONFIG.shop.price; return makeModel(priceStand(low, low ? down : up, wide, high)); });
 /** One of the fish in the giant aquarium. */
 export const fishModel = (kind: number): Model => once(`fish/${kind}`, () => { const g = new MeshBuilder(); fish(g, kind); return makeModel(g, { castShadow: false, line: CONFIG.outline.rope }); });
-export const townModel = (id: TownModelId): Model => once(`town/${id}`, () => { const g = new MeshBuilder(); TOWN_MODELS[id].build(g); return makeModel(g); });
+export const townModel = (id: OutdoorModelId): Model => once(`town/${id}`, () => { const g = new MeshBuilder(); outdoorModel(id).build(g); return makeModel(g); });
 export const zooModel = (id: ZooBuild): Model => (isZooThing(id) ? once(`zoo/${id}`, () => { const g = new MeshBuilder(); ZOO_THINGS[id](g); return makeModel(g); }) : townModel(id));
 /** An animal in pieces that move. All the animals of one kind share them. */
 export interface AnimalModels { body: Model; awake: Model; asleep: Model; limbs: Model[]; tail: Model | null; holds: Model | null }

@@ -172,6 +172,130 @@ export const CONFIG = {
     },
   },
 
+  // ---------- New York ----------
+  city: {
+    camera: { fov: 1.02, far: 4.6, closest: 1.1, height: 1.22, pitch: 0.02, min: -1.05, max: 0.8, ease: 6, follow: 0.9, followClick: 2.4, wait: 1.6 }, // like `town.camera`, but it looks up further, at the tops of the towers
+    light: {
+      sun: { from: [-0.42, 0.8, 0.5] as Vec3, color: '#FFF0D2', strength: 2.5, softness: 1.6, mapSize: 4096, away: 130, around: 42, lift: 0.09 }, // `away` has to be more than the tallest tower is high
+      fill: { sky: '#D3E2F8', ground: '#DCCFC6', strength: 2.35 },
+    },
+    haze: { color: '#C4E0F4', near: 45, far: 240 },
+    night: {
+      seconds: 3, // how long it takes to get dark, or light again
+      light: { sun: { color: '#A9BCFF', strength: 0.75 }, fill: { sky: '#8C9AE6', ground: '#7A6AA8', strength: 1.5 } }, // the moon, and the glow of the city
+      haze: '#4A4790',
+      sky: { brightness: 1, zenith: '#141B4D', horizon: '#7A5AA6', zenithFrom: 0.8, zenithTo: 1.5, zenithMix: 0.2, horizonTo: 0.25, horizonMix: 0.5 },
+      windows: 1.15, // how bright lit windows are
+      lamps: 3.2, // street lights and everything else that glows shine this many times brighter than by day
+      outside: '#5B62A8', // seen from the penthouse with the lights on, everything out there gets this much darker
+      tower: { bright: 1.5, wall: 0.3, view: { pos: [2.2, 13, 24] as Vec3, pitch: 0.29, fov: 1.02, across: 0.3 } }, // how bright its lights are, how much of that falls on the wall around them, and where you stand while you choose
+      after: { at: [2, 40] as [number, number], pitch: 0.24 }, // where she stands when she has just lit it, and how far she looks up
+    },
+    sky: { turn: 0.85, brightness: 1, zenith: '#3F93E4', horizon: '#D6EFFD', zenithFrom: 0.8, zenithTo: 1.5, zenithMix: 0.2, horizonTo: 0.3, horizonMix: 0.5 },
+    far: 270, // how far you can see, in meters
+    ground: 210, // how far the ground goes on
+    skyline: { from: 120, to: 185 }, // the towers all around that you can't walk to: how far they go, sideways and to the north and south
+    skating: {
+      speed: 6.4, // meters per second
+      strokes: { seconds: 1.05, first: 0.62, push: 0.45, force: 2.6 }, // how long one push and glide takes, how long her first ones take, how much of it is the push, and how strong it is
+      slide: 0.1, coast: 0.24, // how quickly the ice slows her down while she skates, and after she lets go
+      stop: 5, // how quickly she can slow down, in meters per second, every second
+      grip: 5.5, pivot: 4.2, steer: 3.2, // how hard an edge can pull her around a curve, how quickly she turns when she is slow, and how soon she takes the curve
+      lean: 6, // how quickly she leans from one edge to the other
+      sharp: 0.2, // how much of her speed is left for a very sharp turn
+      least: 2.6, // she is at least this fast for a jump or a long glide
+      near: 0.35, arrive: 1.1, // this close to where you clicked is there, and how early she slows down for it
+      reach: 45, // how far away you can click
+      boards: { ahead: 0.7, turn: 6, keep: 0.5 }, // she never glides closer to them than `keep`; and how many seconds before the boards she starts to curve along them
+      gravity: 8.6, // for jumps, and for how far she leans in a curve
+      ice: 0.107, // how high the ice is
+      full: 1.6, // from this speed on she stands like somebody who glides
+      cross: { from: 0.13, full: 0.26, ease: 5 }, // from leaning this far on she crosses her feet, in radians, and how quickly she starts to
+      weave: { turn: 0.16, lean: 0.07 }, // with each stroke she goes a little to one side
+      blend: 0.3, // seconds from skating into a trick and back
+      tricks: {
+        spins: { spin: { ready: 0.55, seconds: 2.7, turns: 7.5 }, sit: { ready: 0.55, seconds: 2.7, turns: 5.5 }, camel: { ready: 0.55, seconds: 2.7, turns: 4.5 } },
+        jumps: { jump: { ready: 0.45, high: 0.5, turns: 0.5 }, axel: { ready: 0.52, high: 0.82, turns: 1.5 }, split: { ready: 0.45, high: 0.68, turns: 0.5 } },
+        glides: { pose: { ready: 0.7, seconds: 1.9, out: 0.6, curve: 0.22 }, eagle: { ready: 0.7, seconds: 2, out: 0.6, curve: 0.5 } }, // `curve` in radians per second
+      },
+      whirl: { slow: 0.4, pull: [0.2, 0.55], open: 0.84, stop: 4.5 }, // how slow a spin is with her arms out, when she pulls them in, when she opens them, and how quickly she stops gliding for it
+      landing: { hold: 0.75, turn: 0.45, sink: 0.14, least: 1.6, keep: 0.6 }, // she glides backward, turns to the front, and how fast she still is
+      start: 4.5, // this many meters inside the gate she starts
+      friends: { look: 4.2, side: 1.5, back: 0.35, trick: [7, 16] as [number, number], clear: 3.5 }, // the other skaters: how far ahead they look for others, how much they go around them, how quickly they go back to their lane, seconds between their tricks, and how much room they want for one
+      bump: { near: 0.62, least: 0.4, moving: 1.2 }, // this close is a bump. They fall if they come together faster than `least` or she skates faster than `moving`; otherwise they only push each other away softly
+      fall: {
+        drop: [0.42, 0.78] as [number, number], still: 2.0, end: 3.6, safe: 1.5, // seconds: when her feet slip away and when she lands, when she stops sliding, when she is up again, and how long after that nobody can make her fall
+        push: 2.2, slow: 1.1, // how fast they slide apart, and how quickly the ice stops them
+        hop: { first: 0.28, then: 0.1, again: 0.26 }, // how high she flies, how high she bounces, and for how long
+        turns: { bottom: 2, belly: 1 }, // she spins like a turtle on its back
+        scramble: { speed: 26, legs: 0.85, arms: 1.3 }, // before that her legs run without getting anywhere
+        dizzy: { from: 1.95, to: 3.0, speed: 4.5, sway: 0.13, over: 0.42 }, // when the stars are there, how fast they go around, how much she sways, and how high over her neck they are
+        says: 4.6,
+      },
+      lines: { tiles: [4, 2] as [number, number], perMeter: 56, y: 0.112, wide: 0.028, step: 0.1, color: '#7FB0D6', fade: { every: 1.5, much: 0.04 }, night: 0.5 },
+      follow: 1.5, // how quickly the camera swings around behind her
+    },
+    fans: { full: 0.62, groups: 5, clap: 2.6, hop: 0.13, beat: 9 }, // the people in the stands: how many seats are taken, in how many groups they jump up, for how many seconds they cheer, how high and how fast
+    traffic: {
+      speed: 6.2, corner: 3.4, // meters per second, and around a corner
+      turn: 4.2, // how wide they go around a corner, in meters
+      speedUp: 2.6, brake: 7, // how quickly they go faster and slower
+      gap: 1.6, // they stop this far behind the car in front
+      line: 1.2, // and this far before a crossing where somebody walks
+      nearCrossing: 1.2, // somebody this close to a crossing is about to walk
+      wait: { ahead: 0.95, room: 0.35 }, // people wait when a car is this close in front of them, with this much room around it
+      person: 1.1, // they never come closer than this to anybody in front of them
+      side: 0.55, // people this far beside a car are not in its way
+      look: 14, // how far ahead they look
+    },
+    pigeons: {
+      size: 1.25,
+      shy: 1.9, // they fly up when she comes this close
+      fly: { seconds: 1.5, high: 1.9, flap: 26 },
+      walk: { every: [1.6, 5], far: 0.7, speed: 0.55 }, // now and then they walk a little way
+      peck: { every: 2.6, deep: 0.75 },
+    },
+  },
+  fashion: {
+    light: { sun: { from: [0.3, 0.8, 0.55] as Vec3, color: '#FFF1DC', strength: 1.7, softness: 2.5, mapSize: 2048 }, fill: { sky: '#F6E6F2', ground: '#EBC9D6', strength: 2.0 } },
+    spots: [[-1.35, -5.0], [0, -5.0], [1.35, -5.0]] as [number, number][], // where the models wait while she dresses them
+    designer: { at: [-2.75, -4.9] as [number, number], show: [-3.0, -5.4] as [number, number], panda: [2.75, 0.42, -5.2] as Vec3, pandaTurn: -0.35 },
+    guests: { x: 2.55, from: -2.6, apart: 1.12, sit: { kid: 0, grown: 0 } }, // how far from the middle they sit, where the first ones are, and how much room each has
+    views: {
+      talk: { pos: [-0.75, 1.75, -0.9] as Vec3, yaw: 0.05, pitch: -0.03, fov: 0.95 },
+      show: { pos: [2.1, 1.75, 7.6] as Vec3, fov: 0.72 },
+    },
+    show: {
+      speed: 1.75, // meters per second
+      pose: 1.9, turn: 0.55, // seconds at the end of the runway, and how many of those she needs to turn around
+      aside: 0.55, // how far from the middle they walk, to pass each other
+      from: -7.3, to: 3.3, // from the curtain to the end of the runway
+      wait: 0.6, // seconds after the last one is back
+      follow: 3.5, // how quickly the camera turns after them
+      step: { long: 1.25, swing: 0.5, runSwing: 0.5, arms: 0.7, bounce: 0.03, sway: 0.05 },
+    },
+    photo: { view: { pos: [0, 1.6, -0.75] as Vec3, yaw: 0, pitch: -0.05, fov: 0.86 }, at: [[-1.05, -4.75], [0, -4.6], [1.05, -4.75], [2.1, -4.85]] as [number, number][], designer: [-2.15, -5.1] as [number, number], panda: [2.95, -4.7] as [number, number] }, // the three models, and then her
+  },
+  bus: {
+    speed: 15, // meters per second
+    ease: 3.4, // seconds to start and to stop
+    eye: 1.02, // how high she looks out from over her seat
+    sway: { wide: 0.012, speed: 1.3 },
+    fade: 1.1, // the screen covers this many seconds before the end
+    far: 420,
+    haze: { near: 120, far: 400 },
+  },
+  penthouse: {
+    light: {
+      sun: { from: [-0.5, 0.62, 0.42] as Vec3, color: '#FFF0D8', strength: 1.25, softness: 3, mapSize: 2048 },
+      fill: { sky: '#EEF3FF', ground: '#F6EEE8', strength: 2.2 },
+    },
+    night: { sun: { color: '#FFD9A8', strength: 0.75 }, fill: { sky: '#D9D3F4', ground: '#EBD6CF', strength: 1.75 } },
+    glass: 0.14, // how much you see of the glass itself
+    far: 330,
+    haze: { near: 90, far: 300 },
+  },
+
   // ---------- your panda ----------
   panda: {
     size: 0.96, // 1 is 0.9 m tall on all fours and 1.1 m sitting; she is 1.5

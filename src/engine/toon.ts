@@ -87,6 +87,8 @@ export interface ModelOptions {
   map?: Texture;
   /** How much the texture lights itself. */
   mapGlow?: number;
+  /** What of it lights up at night, for a painted wall with windows. See `Prop.dusk`. */
+  nightMap?: Texture;
   castShadow?: boolean;
   /** For flat things lying on each other: a higher number loses to a lower one, so they don't flicker far away. */
   under?: number;
@@ -123,7 +125,7 @@ function upload(src: readonly number[], glows: readonly number[]): BufferGeometr
   return geometry;
 }
 
-export function makeModel({ data, far }: MeshBuilder, { line = CONFIG.outline.item, map, mapGlow = 0, castShadow = true, under = 0 }: ModelOptions = {}): Model {
+export function makeModel({ data, far }: MeshBuilder, { line = CONFIG.outline.item, map, mapGlow = 0, nightMap, castShadow = true, under = 0 }: ModelOptions = {}): Model {
   const S = MeshBuilder.STRIDE, seen = new Set<number>(), { triangles, left } = CONFIG.detail.worth;
   for (let o = 12; o < data.length; o += S * 3) seen.add(data[o]);
   const glows = [...seen].sort((a, b) => a - b), materials = glows.map((glow) => {
@@ -131,6 +133,8 @@ export function makeModel({ data, far }: MeshBuilder, { line = CONFIG.outline.it
     if (under) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = under; }
     if (glow > 0) glowFromWithin(m, glow);
     if (map && mapGlow) { m.emissive.setScalar(mapGlow); m.emissiveMap = map; }
+    if (nightMap) { m.emissive.setScalar(0); m.emissiveMap = nightMap; }
+    m.userData = { glow: nightMap ? 0 : map ? mapGlow : glow, night: !!nightMap };
     return m;
   });
   // Things with a picture on them are flat, so there is nothing to simplify.
@@ -158,12 +162,12 @@ export class Prop extends Group {
   private readonly middle = new Vector3();
   private readonly shadowed = new Vector3(Infinity);
 
-  constructor(private readonly model: Model, { opacity = 1 } = {}) {
+  constructor(private readonly model: Model, { opacity = 1, shadow = model.castShadow } = {}) {
     super();
     const ghost = opacity < 1;
     this.plain = ghost ? model.materials.map((m) => { const g = copyOf(m); g.transparent = true; g.opacity = opacity; g.forceSinglePass = true; return g; }) : model.materials;
     this.body = new Mesh(model.geometry, this.plain);
-    this.body.castShadow = model.castShadow;
+    this.body.castShadow = shadow;
     this.body.receiveShadow = true;
     this.add(this.body);
     if (ghost) { this.body.renderOrder = 1; this.body.layers.set(NO_AO_LAYER); }
@@ -183,7 +187,7 @@ export class Prop extends Group {
    * Returns whether it is close and has moved so far that shadows can't wait.
    */
   fit(eye: Vector3, perMeter: number, full: boolean): boolean {
-    const { small, line: thin, back } = CONFIG.detail, { fast } = CONFIG.shadows, { geometry, far, castShadow } = this.model, { body, line, middle } = this;
+    const { small, line: thin, back } = CONFIG.detail, { fast } = CONFIG.shadows, { geometry, far } = this.model, { body, line, middle } = this;
     const { center, radius } = geometry.boundingSphere!, reach = radius * this.matrix.getMaxScaleOnAxis(), away = Math.max(0.05, middle.copy(center).applyMatrix4(this.matrix).distanceTo(eye));
     if (far) body.geometry = !full && (2 * reach * perMeter) / away < small * (body.geometry === far ? back : 1) ? far : geometry;
     if (line) {
@@ -191,7 +195,7 @@ export class Prop extends Group {
       line.geometry = body.geometry;
       line.visible = full || (wide * perMeter) / Math.max(0.05, away - reach) >= thin * (line.visible ? 1 : back);
     }
-    return castShadow && away - reach < fast.within && middle.distanceTo(this.shadowed) > fast.moved;
+    return body.castShadow && away - reach < fast.within && middle.distanceTo(this.shadowed) > fast.moved;
   }
   /** Shadows are drawn with it where it is now. */
   shadow(): void { this.shadowed.copy(this.middle); }
@@ -217,6 +221,15 @@ export class Prop extends Group {
     this.tinted ??= this.plain.map(copyOf);
     this.tinted.forEach((m, i) => { m.emissive.copy(this.plain[i].emissive); m.emissive.r += color[0]; m.emissive.g += color[1]; m.emissive.b += color[2]; });
     this.body.material = this.tinted;
+  }
+
+  /**
+   * Turns its lamps and lit windows up as it gets dark: 0 is day, and 1 is night. `dark` is a color that everything else gets darker with, for things that are out in the dark while you look at them from a room with the lights on.
+   * Props with the same model share this.
+   */
+  dusk(t: number, dark: Color | null = null): void {
+    const { lamps, windows } = CONFIG.city.night;
+    for (const m of this.plain) { const { glow, night } = m.userData as { glow: number; night: boolean }; m.emissive.setScalar(night ? windows * t : glow * (1 + (lamps - 1) * t)); m.color.setRGB(1, 1, 1); if (dark) m.color.lerp(dark, t); }
   }
 
   /** Frees what belongs to this prop alone. The model is shared, so it stays. */

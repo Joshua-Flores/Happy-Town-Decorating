@@ -1,15 +1,21 @@
+import type { Trick } from '../data/skateMoves';
 import type { Frame, Look, Part } from '../data/looks';
 import type { ColorId } from '../data/colors';
 import type { FurnitureId } from '../data/furniture';
 import type { PandaLook, PandaPart } from '../data/panda';
 import type { ProductId } from '../data/clothes';
+import type { TowerDesign } from '../data/towerLights';
 import type { WareId } from '../data/wares';
-import type { DecorationId } from '../data/types';
+import type { DecorationId, WorldId } from '../data/types';
 import type { AnimalHome, AnimalId } from '../data/zoo';
 import type { EffectName } from '../engine/effects';
 import type { ThingId } from './aiming';
 import type { PandaPictureRequest, PictureRequest } from './maker';
+import type { HomeId } from './save';
 import type { Task } from './scoring';
+
+/** What she can do on the ice. */
+export type { Trick };
 
 /** Your panda. */
 export interface PandaState {
@@ -33,8 +39,10 @@ export const pictureKey = ({ id, color, big }: Picture): string => `${id}/${colo
 
 /** What the HUD draws. The game sends a new one whenever something in it changes. */
 export interface HudState {
-  /** Walking around town, decorating a party, in your own house, in a shop, at the zoo, or in the office building. */
-  place: 'town' | 'job' | 'home' | 'shop' | 'zoo' | 'office';
+  /** Walking around town, decorating a party, at home, in a shop, at the zoo, in the office building, on the bus to the other world, walking around New York, or in the fashion house. */
+  place: 'town' | 'job' | 'home' | 'shop' | 'zoo' | 'office' | 'bus' | 'city' | 'fashion';
+  /** Which of her homes she is in, or was in last. */
+  home: HomeId;
   /** What she has to spend. She earns it at parties. */
   money: number;
   /** What she has bought. */
@@ -73,10 +81,20 @@ export interface HudState {
   look: Look;
   panda: PandaState;
   listOpen: boolean;
+  /** The map is unfolded: which world it shows, where she is there, and which way she faces, in radians, with 0 facing south. */
+  map: { world: WorldId; at: [number, number]; facing: number } | null;
+  /** How the lights on the tower are while she is choosing them. */
+  lights: TowerDesign | null;
+  /** Whether it is night in New York. Null until she has lit the tower, because before that she can't choose. */
+  night: boolean | null;
+  /** In the fashion house: talking to the designer, dressing the models or watching the show, what it is about, and what everybody wears. `model` is the one she is dressing. */
+  fashion: { step: 'talk' | 'dress' | 'show'; theme: string; model: number; models: { name: string; look: Look }[] } | null;
+  /** She is on the ice. */
+  skating: boolean;
   soundOn: boolean;
   effects: EffectSwitches;
   /** `earned` is 0 when she was already paid for this party or office. */
-  photo: { src: string; title: string; of: 'party' | 'office'; earned: number } | null;
+  photo: { src: string; title: string; of: 'party' | 'office' | 'show'; earned: number } | null;
 }
 
 export interface TrayItem { id: DecorationId; name: string; icon?: string }
@@ -139,10 +157,15 @@ export interface GameApi {
   /** Opens the card with facts about an animal, or closes it. */
   lookAtAnimal(id: AnimalId | null): void;
   animalPicture(id: AnimalId, done: (src: string) => void): void;
-  /** Goes back out to town. What you decorated stays. */
+  /** Goes back out: to New York from the penthouse, and to Happy Town from anywhere else. What you decorated stays. */
   leave(): void;
   /** Asks for pictures of things for the house. They arrive one at a time, and asking again forgets the ones still waiting. */
   thingPictures(things: Picture[], done: (key: string, src: string) => void): void;
+  /** Unfolds the map, if she has one and is outside. */
+  openMap(): void;
+  closeMap(): void;
+  /** Goes straight to one of the spots on the map, by its name. */
+  travel(name: string): void;
   openMenu(): void;
   closeMenu(): void;
   toggleList(): void;
@@ -168,6 +191,20 @@ export interface GameApi {
   namePanda(name: string): void;
   surprisePanda(): void;
   pandaPictures(batch: PandaPictureRequest[], done: (key: string, src: string) => void): void;
+  /** Changes the lights on the tower. */
+  setLights(change: Partial<TowerDesign>): void;
+  surpriseLights(): void;
+  /** Lights the tower like this, or leaves it the way it was. */
+  endLights(keep: boolean): void;
+  /** Night or day in New York. */
+  setNight(on: boolean): void;
+  /** On the ice. */
+  trick(is: Trick): void;
+  /** In the fashion house: which model she dresses, what that one wears, what the camera looks at, and starting the show once every wish is granted. */
+  pickModel(n: number): void;
+  dressModel(part: Part, id: string): void;
+  frameModel(frame: Frame): void;
+  startShow(): void;
   toggleSound(): void;
   /** The soft sound of pressing a button. */
   tap(): void;

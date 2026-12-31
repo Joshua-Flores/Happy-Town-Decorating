@@ -15,6 +15,8 @@ export interface ControlEvents {
   number(n: number): void;
   /** E, Enter or the space bar. */
   act(key: string): void;
+  /** M. */
+  map(): void;
   trayDrop(): void;
   isHolding(): boolean;
   isPaused(): boolean;
@@ -78,6 +80,7 @@ export class Controls {
         if (k.startsWith('arrow')) e.preventDefault();
       } else if (k === 'r') on.spin(CONFIG.spinKey);
       else if (k === 'escape') on.cancel();
+      else if (k === 'm') { if (!e.repeat) on.map(); }
       else if (k === 'delete' || k === 'backspace') on.remove();
       else if (/^(e|enter| )$/.test(k) && e.target instanceof Element && !e.target.closest('button')) { e.preventDefault(); if (!e.repeat) on.act(k); } // on a button, these press the button
       else if (/^[1-9]$/.test(k)) on.number(Number(k) - 1);

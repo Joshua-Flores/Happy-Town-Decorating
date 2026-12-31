@@ -1,11 +1,13 @@
 import { CONFIG } from '../config';
-import type { Solid, Town } from '../data/types';
+import type { Outdoors, Solid } from '../data/types';
 import { clamp, type Vec3 } from '../engine/math';
 import type { View } from '../engine/renderer';
 import { arch } from '../models/town';
 import type { Steps } from './movement';
 
 type Spot = [number, number];
+/** How the camera follows her. */
+export type WalkCamera = { [K in keyof typeof CONFIG.town.camera]: number };
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /** You in town, seen from behind: walking, bumping into things, and the camera that follows. Angles are radians. */
@@ -14,7 +16,7 @@ export class Walker {
   /** The way she faces: 0 is towards +z. */
   facing: number;
   yaw: number;
-  pitch: number = CONFIG.town.camera.pitch;
+  pitch: number;
   /** Meters walked, and how fast she is going right now. Both drive her arms and legs. */
   walked = 0;
   pace = 0;
@@ -24,25 +26,30 @@ export class Walker {
   /** While she talks to someone, the camera moves to show them both. */
   meeting: Vec3 | null = null;
   private velocity: Spot = [0, 0];
-  private far: number = CONFIG.town.camera.far;
+  private far: number;
   private free = 0;
   private height = 0;
 
-  constructor(private readonly town: Town, private readonly solids: Solid[]) {
+  /** Things that move and can't be walked through, such as cars. */
+  moving: Solid[] = [];
+
+  constructor(private readonly town: Outdoors, private readonly solids: Solid[], private readonly camera: WalkCamera = CONFIG.town.camera) {
+    this.pitch = camera.pitch;
+    this.far = camera.far;
     this.at = [...town.start.at];
     this.yaw = town.start.yaw;
     this.facing = this.yaw + Math.PI;
   }
 
   place(at: Spot, facing: number): void {
-    Object.assign(this, { at: [...at], facing, yaw: facing - Math.PI, pitch: CONFIG.town.camera.pitch, velocity: [0, 0], pace: 0 });
+    Object.assign(this, { at: [...at], facing, yaw: facing - Math.PI, pitch: this.camera.pitch, velocity: [0, 0], pace: 0 });
     this.stop();
   }
   stop(): void { this.goTo = null; this.arrived = null; }
   walkTo(at: Spot, arrived: (() => void) | null = null): void { this.goTo = at; this.arrived = arrived; }
 
   lookBy(dx: number, dy: number): void {
-    const { min, max, wait } = CONFIG.town.camera;
+    const { min, max, wait } = this.camera;
     this.yaw -= dx * CONFIG.look;
     this.pitch = clamp(this.pitch - dy * CONFIG.look, min, max);
     this.free = wait;
@@ -50,7 +57,7 @@ export class Walker {
 
   /** `through` lets her walk through a gate that is normally shut. */
   step(dt: number, { forward, side, turn, run }: Steps, through = false): void {
-    const { town } = CONFIG, { camera } = town, speed = run ? town.run : town.walk, keys = !!(forward || side);
+    const { town } = CONFIG, { camera } = this, speed = run ? town.run : town.walk, keys = !!(forward || side);
     this.yaw += turn * CONFIG.turn * dt;
     this.free = Math.max(0, this.free - dt);
     let want: Spot = [0, 0];
@@ -91,12 +98,20 @@ export class Walker {
     }
   }
 
+  /** On the ice something else moves her, and this only takes the camera along. */
+  glide(dt: number, at: Spot, heading: number, moving: number, turn: number): void {
+    this.at = at;
+    this.yaw += turn * CONFIG.turn * dt;
+    this.free = Math.max(0, this.free - dt);
+    if (!this.free) this.yaw += Math.sin(wrap(heading + Math.PI - this.yaw)) * CONFIG.city.skating.follow * dt * moving;
+  }
+
   /** Where she stands, with her feet on the ground or the bridge. */
   get feet(): Vec3 { return [this.at[0], this.height, this.at[1]]; }
 
   /** The camera, moved closer when something is between it and her. */
   view(dt: number): View {
-    const { camera, talkCamera } = CONFIG.town, from: Vec3 = [this.at[0], this.height + camera.height, this.at[1]], want = this.meeting ? talkCamera.far : camera.far;
+    const { talkCamera } = CONFIG.town, { camera } = this, from: Vec3 = [this.at[0], this.height + camera.height, this.at[1]], want = this.meeting ? talkCamera.far : camera.far;
     const flat = Math.cos(this.pitch), back: Vec3 = [Math.sin(this.yaw) * flat, -Math.sin(this.pitch), Math.cos(this.yaw) * flat];
     let clear = want;
     for (let d = 0.5; d <= want; d += 0.14) if (this.hidden([from[0] + back[0] * d, from[1] + back[1] * d, from[2] + back[2] * d])) { clear = Math.max(camera.closest, d - 0.3); break; }
@@ -126,7 +141,7 @@ export class Walker {
   bump([x, z]: Spot, from: Spot = this.at): Spot {
     const { edge, pond, bridge } = this.town, r = CONFIG.town.body;
     x = clamp(x, edge.x[0] + 0.8, edge.x[1] - 0.8); z = clamp(z, edge.z[0] + 0.8, edge.z[1] - 0.8);
-    for (const s of this.solids) {
+    for (const s of [...this.solids, ...this.moving]) {
       const [a, b] = local(s, [x, z]);
       if ('half' in s) {
         const w = s.half[0] + r - Math.abs(a), d = s.half[1] + r - Math.abs(b);
@@ -136,6 +151,7 @@ export class Walker {
         if (l < k) [x, z] = [s.at[0] + (a / l) * k, s.at[1] + (b / l) * k];
       }
     }
+    if (!pond || !bridge) return [x, z];
     // On the bridge, stay between the rails. Everywhere else, stay out of the pond.
     const rail = bridge.width / 2 - r, over = Math.abs(z - bridge.at[1]) < bridge.length / 2, was = Math.abs(from[0] - bridge.at[0]) <= rail + 0.01;
     if (over && was) return [clamp(x, bridge.at[0] - rail, bridge.at[0] + rail), z];
@@ -145,7 +161,8 @@ export class Walker {
   }
 }
 
-export function heightAt({ bridge: b }: { bridge?: Town['bridge'] }, [x, z]: Spot): number {
+export function heightAt({ bridge: b, low }: Pick<Outdoors, 'bridge' | 'low'>, [x, z]: Spot): number {
+  if (low?.areas.some((a) => x > a.x[0] && x < a.x[1] && z > a.z[0] && z < a.z[1])) return -low.deep;
   if (!b) return 0;
   const t = Math.abs(z - b.at[1]) / (b.length / 2);
   return Math.abs(x - b.at[0]) <= b.width / 2 && t < 1 ? arch(t, b.rise) : 0;

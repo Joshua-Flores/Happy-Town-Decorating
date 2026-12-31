@@ -7,7 +7,6 @@ import type { HudState } from '../src/game/api';
 import { pathsOf, type Spot } from '../src/game/paths';
 import { solidsOf } from '../src/game/solids';
 import { Stroll } from '../src/game/stroll';
-import type { TownScene } from '../src/game/townScene';
 import { heightAt, Walker } from '../src/game/walker';
 
 const DT = 1 / 60, still = { forward: 0, side: 0, turn: 0, run: false, edge: 0 }, solids = solidsOf(town, lanternStreet);
@@ -28,7 +27,7 @@ test('all the roads are connected, and none of them lead up to a door', () => {
   const { at, next } = pathsOf(town), seen = new Set([0]), todo = [0];
   while (todo.length) for (const n of next[todo.pop()!]) if (!seen.has(n)) { seen.add(n); todo.push(n); }
   expect(seen.size).toBe(at.length);
-  for (const p of town.places) expect(Math.min(...at.map((a) => far(a, p.at))), p.id).toBeGreaterThanOrEqual(CONFIG.town.people.keepOff);
+  for (const p of town.places) expect(Math.min(...at.map((a) => far(a, p.at))), p.id).toBeGreaterThanOrEqual(p.keepOff ?? CONFIG.town.people.keepOff);
   for (const [x, z] of [[-94, 0], [-50, 30], [-50, 43], [-65, 14], [-77.5, 28], [-19, 0]]) expect(Math.min(...at.map((a) => far(a, [x, z]))), `${x}, ${z}`).toBeLessThan(2.5);
 });
 
@@ -77,8 +76,8 @@ test('nobody can block her, also when she runs, and they walk around her when sh
 
 test('she clicks someone, they wait for her, and they talk', () => {
   let hud: Partial<HudState> = {};
-  const scene = { moveGate() {}, setGate() {} } as unknown as TownScene;
-  const stroll = new Stroll(town, lanternStreet, scene, { tell: (c) => { hud = { ...hud, ...c }; }, progress: () => ({ visited: false, done: false, paid: false }), enter() {}, goHome() {}, goShopping() {}, money: () => 0, goToOffice() {}, goToZoo() {}, startOver() {}, chime() {} }, seeded(3));
+  const gate = { moveGate() {}, setGate() {} };
+  const stroll = new Stroll(town, { level: lanternStreet, gate, on: { progress: () => ({ visited: false, done: false, paid: false }), enter() {}, startOver() {} } }, { tell: (c) => { hud = { ...hud, ...c }; }, money: () => 0, owns: () => false, buy() {}, openMap() {}, go() {}, chime() {} }, seeded(3));
   const run = (seconds: number) => { for (let t = 0; t < seconds; t += DT) { stroll.step(DT, still, false); stroll.stepCrowd(DT, []); } };
   const someone = stroll.crowd.people.find((p) => Math.abs(p.at[0] + 65) < 8 && Math.abs(p.at[1] + 2) < 4)!, { says, name } = someone.who;
   stroll.walker.place([someone.at[0] + 6, -2.4], 0);

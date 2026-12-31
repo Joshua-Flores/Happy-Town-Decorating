@@ -305,7 +305,7 @@ export function twig(g: MeshBuilder, leaf: Rgb): void {
   for (const [x, z, r] of [[0.05, 0.42, 0.7], [-0.045, 0.47, -0.5], [0.05, 0.06, 1.1]]) g.with(M4.of(M4.move(x, 0.005, z), M4.ry(r)), (q) => q.ball(0, 0, 0.03, 0.035, 0.012, 0.06, leaf, 9, 6));
 }
 /** The color of the leaves of a tree with birds in it. */
-export const leafOf = (tree: TownModelId): Rgb => (tree === 'blossom' ? rgb('#F7A9BF') : C.leaf);
+export const leafOf = (tree: string): Rgb => (tree === 'blossom' ? rgb('#F7A9BF') : C.leaf);
 
 // ---------- the pond and its bridge ----------
 export function pond(g: MeshBuilder, [w, d]: readonly [number, number]): void {

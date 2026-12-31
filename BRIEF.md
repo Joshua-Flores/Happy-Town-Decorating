@@ -70,6 +70,14 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - Lantern Street starts silent. Guests arrive as you decorate, so you hear a murmur that grows, without any words
 - The panda has no voice for now, only its little marimba tunes
 - Later: music
+- There is a second world: New York City. She takes an open-top double-decker bus from Happy Town, sits on the upper deck, and sees the skyscrapers rise up all around her
+- In New York it is a bright day, unlike Happy Town's golden evening. Lighting up the skyscraper turns it to night, and after that she can switch between day and night whenever she wants
+- She can buy a penthouse there for $500 and decorate it like her house. It is glass and marble: white walls, a marble floor and glass from floor to ceiling. It has a roof terrace, high above the city, that she decorates like a room
+- A map of both worlds. When she gets off the bus in New York she can buy it for $10. It shows where she is, and clicking a place on it takes her straight there, so she doesn't have to walk everywhere
+- Three things to do in New York that Happy Town doesn't have:
+  - Light up the skyscraper: at the top of the tallest tower she picks colors and moving patterns for its lights, any way she likes. No wishes and no pay
+  - A fashion show: a designer gives her a theme with a few wishes, she dresses three models, they walk the runway, and she gets paid
+  - Ice skating: she skates wherever she wants on an oval rink in the park, as big as a real ice hockey rink next to her (61 by 26 meters), with hockey lines in the ice and the skyscrapers all around. Her skates leave lines in the ice. People watch from the stands, and three others skate too. When she bumps into one of them, both fall down in a funny way and get up again. She moves like a real figure skater, not like somebody walking: long glides on one foot, pushes to the side and back, and leaning into curves. There are eight tricks from real figure skating. Nothing makes a sound when you click it on the ice
 
 ## Proposed by Claude, still open to change
 
@@ -110,12 +118,31 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
 - A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
 - To keep phones cool, the game draws 60 frames a second at most, and 30 while a menu, a card or the character maker is open (`frames` in `src/config.ts`)
+- New York: the names of the streets and shops, where everything stands, and the colors (`src/data/city.ts`). The bus is free, both ways, and the ride can be skipped
+- Who walks around New York, and what they say (`src/data/cityfolk.ts`)
+- The doorman who sells her the penthouse: his name (Otis), looks and lines (`src/data/city.ts`)
+- The rooms of the penthouse, and the two basic things in each on the first visit (`src/data/penthouse.ts`). It is all on one floor, with an elevator for a front door, and lamps for the ceiling hang from beams over the terrace. Around it the roof is planted with low bushes, so there is something green right outside the glass
+- The panda's garden room stays in Happy Town. When the panda is with her, it comes along on the bus and into the penthouse
+- Pigeons on the square that fly up when she comes close, and taxis that always stop for people. Nobody can be hit
+- New York makes no sound of its own yet, apart from her steps and the birds in its trees. The tower, the rink and the fashion house only use tunes the game already had
+- The tower's lights: eleven colors, eight patterns (`src/data/towerLights.ts`), and four parts that each get their own color. It gets dark while she chooses, so she sees what she is doing. After lighting it she stands at the park, where she can see all of it
+- The day and night button is a small sun or moon at the top, in the city and in the penthouse. Before she has lit the tower it isn't there. When it is night in New York it gets dark during the bus ride, and light again on the way back. Happy Town keeps its golden evening
+- On the ice: which eight tricks (spin, jump, spiral, sit spin, camel spin, axel, split jump and spread eagle), and that the pose from before is now a spiral. Every spin and jump ends gliding backward on one foot. She crosses her feet in tight curves and curves along the boards by herself instead of bumping into them. The moves are data in `src/data/skateMoves.ts`, and how fast and slippery it is is `city.skating` in `src/config.ts`. It is free, the skates are white, and the panda waits at the gate. With reduced motion she doesn't whirl around
+- The map: one map for both towns, with Happy Town on the back, sold only at the bus stop in New York. The seller (Pippa) asks once when she gets off the bus with enough money, and otherwise stands there waiting. The map opens with the Map button or the M key, outdoors and on the ice. It is painted from the same data as the streets, and the pins use the pictures from the signposts. She lands right in front of a door, so its button is already there. New York lies on its side on a wide screen, with the tower on the left. Which places are on it is data in `src/data/maps.ts`
+- To travel between the two towns she still takes the bus. The map only takes her to the bus stop
+- The big rink is in the park, which grew to the south to make room for it. The gate is straight down the avenue, and from the ice she sees the skyline with the tallest tower. Where the small rink was, there is now a green square with trees, flowers and café tables
+- The rink's ends are half circles, because it had to be an oval. A real hockey rink has straighter ends: that is one number, `corner`, in `src/models/rink.ts` and in `src/data/city.ts`. The lines are those of a real hockey rink. There are no goals, so nothing is in the way
+- The three other skaters: Juno, Ollie and Tilda, how they look, and what they say after a fall (`src/data/skaters.ts`). They go around in their own lanes, do the same tricks as she can, and skate around her and each other
+- The falls: legs that run without getting anywhere, then one lands on their bottom and spins, and the other slides on their belly like a penguin. They sit there with stars around their heads, and then get up. Nobody gets hurt, a very slow touch only pushes them apart, and nobody can make her fall again right after she got up. With reduced motion nobody spins around
+- Around 270 people sit in the stands. They throw up their arms after every trick she does, and when she gets up after a fall. They make no sound
+- The fashion show: the designer (Odette), the three models (Nia, Suki and Wren), six themes with their wishes, and $200 for a show (`src/data/fashion.ts`). She can't fail: the show starts once every wish is granted. The models can wear everything, also what she hasn't bought in the shops. After each show they start fresh, with the next theme
+- Who watches the show: people from both worlds. The panda sits on the stage. The photo at the end has the three models, Odette, and her
 
 ## Stack
 
 - Vite, TypeScript (strict), Three.js with `WebGLRenderer`
 - Vue 3 `<script setup>` for the HUD, phone and menus only
-- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, what is drawn how often, the sounds, the character maker, the town, the house, the shop, the furniture store, the zoo and the office
+- Playwright for end-to-end tests: one plays a whole job, the others cover the controls, what is drawn how often, the sounds, the character maker, the town, the house, the shop, the furniture store, the zoo, the office and New York
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
@@ -303,6 +330,36 @@ Done when:
 
 The building and the boss are data in `src/data/office.ts`, and the themes are data in `src/data/themes.ts`. A new theme needs models in `src/models/themeThings.ts`, wallpapers and floors in `src/models/papers.ts`, and names and sizes in `src/data/furniture.ts`. Add `?start=office` to the game's address to start inside.
 
+### 9. New York: the bus, the city and the penthouse
+
+A second world. This needed changes to the engine: before, there was one town, one party street and one home. Now a world is data that the same walking, people, signs and doors work in, and she can have more than one home.
+
+Done when:
+
+- A double-decker bus waits by the main road in Happy Town, and the signs show the way. She rides on the upper deck, can look around, and can skip the ride. The bus in New York takes her back
+- She can walk every street in New York, up to every door, and never get stuck. Taxis stop for people
+- The tower, the fashion house and the rink are there (milestones 10 and 11 open them)
+- The doorman sells her the penthouse for $500. If she can't pay for it yet, he says how much more she needs
+- The penthouse works like her house: everything in the picker can be placed, she never gets stuck, and it is remembered in the browser. Things from the furniture store can go in both homes
+- Its windows and terrace look out on the real New York that she walked through, not on a picture
+- Nothing hangs on the glass or on the terrace's railing
+
+The streets are data in `src/data/city.ts`, the penthouse is data in `src/data/penthouse.ts`, and the buildings are in `src/models/city.ts`. Add `?start=city`, `?start=bus` or `?start=penthouse` to the game's address to start there.
+
+### 10. New York: the skyscraper's lights, and ice skating
+
+This needed changes to the engine: the light, the sky and the windows can now change between day and night.
+
+Done when she can light the tower in colors and patterns she picked, sees them from the street and from her terrace, can switch between day and night after that, and can skate and do all eight tricks on the big oval rink without getting stuck. Three others skate there without getting in each other's way, people in the stands cheer, and when she bumps into another skater both fall and get up again.
+
+Add `?start=tower` or `?start=rink` to the game's address to start there.
+
+### 11. New York: the fashion show
+
+Done when the designer gives her a theme and wishes, she dresses three models, they walk the runway one after the other, and she gets paid once for each show.
+
+The designer, the models and the themes are data in `src/data/fashion.ts`. A new theme only needs a few lines there. Add `?start=fashion` to the game's address to start there.
+
 ## Not yet
 
 Theo's dog party and the phone (dropped for now), an app for phones, accounts, sharing. The generated 3D dragon is dropped: everyone likes the art style as it is.
@@ -315,3 +372,4 @@ Theo's dog party and the phone (dropped for now), an app for phones, accounts, s
 - Does earning $120 a party feel right, or is it too slow or too fast?
 - Should the zoo animals make sounds?
 - What should the next theme for the office be?
+- What should New York sound like? Josh picks sounds by listening to a few

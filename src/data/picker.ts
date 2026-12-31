@@ -127,7 +127,7 @@ export const PICKER: PickerTab[] = [
   }),
   tab('Floors', {
     Wood: ['oakFloor', 'walnutFloor', 'paintedBoards', 'herringbone', 'parquet', 'strawMats'],
-    Tiles: ['checkFloor', 'bigChecks', 'tileFloor', 'whiteTiles', 'hexTiles', 'starTiles', 'mosaic', 'terrazzo'],
+    Tiles: ['checkFloor', 'bigChecks', 'tileFloor', 'whiteTiles', 'marble', 'hexTiles', 'starTiles', 'mosaic', 'terrazzo'],
     Carpets: ['pinkCarpet', 'mintCarpet', 'shaggyCarpet', 'stripedCarpet', 'dottedCarpet', 'heartCarpet', 'galaxyFloor'],
     'Stone and brick': ['stoneFloor', 'brickFloor'],
     'Outside floors': ['grassFloor', 'meadow', 'sand', 'snowFloor'],

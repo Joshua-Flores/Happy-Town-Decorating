@@ -488,14 +488,14 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     forestWall: 'Forest', cityWall: 'City at night', seaWall: 'Under the sea', mountainWall: 'Mountains', castleWall: 'Castle', spaceWall: 'Outer space',
   }),
   ...paper('flooring', 'wood', { oakFloor: 'Light wood', walnutFloor: 'Dark wood', paintedBoards: '+Painted boards', herringbone: '+Zigzag wood', parquet: '+Wood squares', strawMats: '+Straw mats' }),
-  ...paper('flooring', 'glass', { checkFloor: '+Checked tiles', bigChecks: '+Big checks', tileFloor: '+Square tiles', whiteTiles: 'White tiles', hexTiles: '+Honeycomb tiles', starTiles: '+Star tiles', mosaic: '+Mosaic', terrazzo: '+Speckles', stoneFloor: '+Stone', brickFloor: '+Brick floor' }),
+  ...paper('flooring', 'glass', { checkFloor: '+Checked tiles', bigChecks: '+Big checks', tileFloor: '+Square tiles', whiteTiles: 'White tiles', marble: '+Marble', hexTiles: '+Honeycomb tiles', starTiles: '+Star tiles', mosaic: '+Mosaic', terrazzo: '+Speckles', stoneFloor: '+Stone', brickFloor: '+Brick floor' }),
   ...paper('flooring', 'soft', { pinkCarpet: '+Plain carpet', mintCarpet: 'Mint carpet', shaggyCarpet: '+Fluffy carpet', stripedCarpet: '+Striped carpet', dottedCarpet: '+Dotted carpet', heartCarpet: '+Heart carpet', galaxyFloor: 'Starry carpet', rainbowFloor: 'Rainbow floor', grassFloor: 'Grass', meadow: 'Flower meadow', sand: 'Beach sand', water: 'Water', lava: 'Lava', cloudFloor: 'Cloud floor', snowFloor: 'Snow' }),
 };
 
 /** What each floor sounds like to walk on. */
 export const UNDERFOOT: Record<FlooringId, Surface> = {
   oakFloor: 'wood', walnutFloor: 'wood', paintedBoards: 'wood', herringbone: 'wood', parquet: 'wood', strawMats: 'carpet',
-  checkFloor: 'tile', bigChecks: 'tile', tileFloor: 'tile', whiteTiles: 'tile', hexTiles: 'tile', starTiles: 'tile', mosaic: 'tile', terrazzo: 'tile', stoneFloor: 'stone', brickFloor: 'stone', lava: 'stone',
+  checkFloor: 'tile', bigChecks: 'tile', tileFloor: 'tile', whiteTiles: 'tile', marble: 'tile', hexTiles: 'tile', starTiles: 'tile', mosaic: 'tile', terrazzo: 'tile', stoneFloor: 'stone', brickFloor: 'stone', lava: 'stone',
   pinkCarpet: 'carpet', mintCarpet: 'carpet', shaggyCarpet: 'carpet', stripedCarpet: 'carpet', dottedCarpet: 'carpet', heartCarpet: 'carpet', galaxyFloor: 'carpet', rainbowFloor: 'carpet', cloudFloor: 'carpet', snowFloor: 'carpet', sand: 'carpet',
   grassFloor: 'grass', meadow: 'grass', water: 'tile',
   seaFloor: 'carpet', lagoon: 'tile', paintFloor: 'wood', colorTiles: 'tile',

@@ -1,4 +1,4 @@
-import type { Town } from '../data/types';
+import type { Outdoors } from '../data/types';
 import { M4, type Mat4 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
@@ -16,7 +16,7 @@ export function paintedWords(renderer: Renderer, text: string, picture: SignPict
 }
 
 /** Signposts, with a board for each place that points the right way. */
-export function standSigns(signs: Town['signs'], renderer: Renderer, stand: (p: Prop, m: Mat4) => void): void {
+export function standSigns(signs: Outdoors['signs'], renderer: Renderer, stand: (p: Prop, m: Mat4) => void): void {
   const arrow = made((g) => board(g)), plain = made((g) => board(g, true));
   for (const { at: [x, z], facing, boards } of signs) {
     stand(new Prop(made((g) => signPost(g, boards.length))), M4.move(x, 0, z));

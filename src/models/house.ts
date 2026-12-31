@@ -8,25 +8,31 @@ const TRIM = rgb('#FFF6EA'), CEILING = rgb('#FFF4E4'), STEP = rgb('#E3B47C'), RI
 const DEEP = 0.09;
 
 /** What the walls, floors and windows are drawn from. A shop has these too. */
-export type Inside = Pick<House, 'rooms' | 'doorways' | 'windows' | 'exit'>;
+export type Inside = Pick<House, 'rooms' | 'doorways' | 'windows' | 'exit' | 'glass' | 'front'>;
 
 /** One side of a room, seen from inside. It runs from `from` to `to` along the other axis. */
-export interface Face { room: Room; axis: 0 | 2; at: number; /** Which way is into the room. */ into: 1 | -1; turn: number; from: number; to: number }
-export const facesOf = (r: Room): Face[] => [
+export interface Face { room: Room; axis: 0 | 2; at: number; /** Which way is into the room. */ into: 1 | -1; turn: number; from: number; to: number; /** A railing, where nothing can hang. */ rail: boolean }
+export const facesOf = (r: Room): Face[] => ([
   { room: r, axis: 0, at: r.x[0], into: 1, turn: PI / 2, from: r.z[0], to: r.z[1] }, { room: r, axis: 0, at: r.x[1], into: -1, turn: -PI / 2, from: r.z[0], to: r.z[1] },
   { room: r, axis: 2, at: r.z[0], into: 1, turn: 0, from: r.x[0], to: r.x[1] }, { room: r, axis: 2, at: r.z[1], into: -1, turn: PI, from: r.x[0], to: r.x[1] },
-];
+] as Omit<Face, 'rail'>[]).map((f) => ({ ...f, rail: !!r.outside?.rails.some((t) => Math.abs(t - f.turn) < 0.01) }));
 /** The gaps in one side of a room: where they start and stop, and how high they are. */
 export const gapsIn = (h: Inside, f: Face) => h.doorways.filter((d) => { const across = f.axis === 0 ? d.x : d.z; return across.some((v) => Math.abs(v - f.at) < 0.01) && d.y[0] >= f.room.y[0] && d.y[1] <= f.room.y[1] && Math.min(...(f.axis === 0 ? d.z : d.x)) < f.to && Math.max(...(f.axis === 0 ? d.z : d.x)) > f.from; }).map((d) => ({ span: f.axis === 0 ? d.z : d.x, y: d.y }));
+
+/** The windows in one side of a room, measured the same way. */
+const panesIn = (h: Inside, f: Face) => h.windows.flatMap(({ at, turn, wide, high }) => {
+  const [across, along] = f.axis === 0 ? [at[0], at[2]] : [at[2], at[0]];
+  return Math.abs(across - f.at) < 0.01 && Math.abs(turn - f.turn) < 0.01 && at[1] >= f.room.y[0] && at[1] < f.room.y[1] && along > f.from && along < f.to ? [{ span: [along - wide / 2, along + wide / 2] as [number, number], y: [at[1], at[1] + high] as [number, number] }] : [];
+});
 
 const point = (f: Face, u: number, y: number, out = 0) => (f.axis === 0 ? [f.at + f.into * out, y, u] : [u, y, f.at + f.into * out]);
 
 /** Walls of one room. Texture positions are in meters, so any wallpaper fits. */
 export const roomWalls = (h: Inside, r: Room): MeshBuilder => build((g) => {
-  for (const f of facesOf(r)) {
+  for (const f of facesOf(r).filter((o) => !o.rail)) {
     const quad = (a: number, b: number, y0: number, y1: number) => { if (b - a > 0.001 && y1 - y0 > 0.001) g.add([point(f, a, y0), point(f, b, y0), point(f, b, y1), point(f, a, y1)], [[0, 1, 2], [0, 2, 3]], C.white, true, [[a, -y0], [b, -y0], [b, -y1], [a, -y1]]); };
     // One strip for each stretch of wall, with the wall under, between and over its gaps. Next to stairs there can be two over each other.
-    const gaps = gapsIn(h, f), edges = [...new Set([f.from, f.to, ...gaps.flatMap((k) => k.span)])].sort((a, b) => a - b);
+    const gaps = [...gapsIn(h, f), ...(h.glass ? panesIn(h, f) : [])], edges = [...new Set([f.from, f.to, ...gaps.flatMap((k) => k.span)])].sort((a, b) => a - b);
     for (let i = 0; i + 1 < edges.length; i++) {
       const [a, b] = [edges[i], edges[i + 1]];
       let low = r.y[0];
@@ -41,13 +47,13 @@ export const roomFloors = (h: Inside, r: Room): MeshBuilder => build((g) => {
   if (r.id === 'hall') for (const d of h.doorways) if (!d.rail) flat(g, d, d.y[0]); // the doorways carry on the hall's floor
 });
 
-export const ceilings = (h: Inside): MeshBuilder => build((g) => h.rooms.forEach((r) => flat(g, r, r.y[1], CEILING)));
+export const ceilings = (h: Inside): MeshBuilder => build((g) => h.rooms.forEach((r) => { if (!r.outside) flat(g, r, r.y[1], h.glass ? C.white : CEILING); }));
 
 export const woodwork = (h: Inside): MeshBuilder => build((g) => {
   // Boards along the bottom of the walls, and a thin one along the top.
   for (const r of h.rooms) for (const f of facesOf(r)) for (const { y, x, z } of r.floors) {
     const along = f.axis === 0 ? z : x, across = f.axis === 0 ? x : z;
-    if (!across.some((v) => Math.abs(v - f.at) < 0.01)) continue;
+    if (f.rail || !across.some((v) => Math.abs(v - f.at) < 0.01)) continue;
     let from = along[0];
     const board = (a: number, b: number, low: number, high: number, deep: number) => { if (b - a < 0.01) return; const [px, , pz] = point(f, (a + b) / 2, 0, deep / 2); g.box(px, low, pz, f.axis === 0 ? deep : b - a, high, f.axis === 0 ? b - a : deep, TRIM); };
     for (const gap of gapsIn(h, f).filter((k) => k.y[0] === y).sort((a, b) => a.span[0] - b.span[0])) { board(from, gap.span[0] - DEEP, y, 0.13, 0.025); from = gap.span[1] + DEEP; }
@@ -63,7 +69,7 @@ export const woodwork = (h: Inside): MeshBuilder => build((g) => {
       g.box(mx, y[1], mz, x[1] - x[0], DEEP, deep, TRIM);
       continue;
     }
-    if (rail) g.box(mx, y[0] - 0.02, (z[0] + z[1]) / 2, wide + 0.06, 0.07, z[1] - z[0], STEP);
+    if (rail) g.box(mx, y[0] - (h.glass ? 0.05 : 0.02), (z[0] + z[1]) / 2, wide + 0.06, 0.07, z[1] - z[0], h.glass ? TRIM : STEP);
     for (const [edge, s] of [[z[0], -1], [z[1], 1]]) g.box(mx, y[0], edge + (s * DEEP) / 2, wide, high + DEEP, DEEP + 0.004, TRIM);
     g.box(mx, y[1], (z[0] + z[1]) / 2, wide, DEEP, z[1] - z[0], TRIM);
   }
@@ -92,14 +98,61 @@ export const stairSide = ({ x, z, y }: House['stairs'], side: 0 | 1, color: Rgb)
 
 const inset = (g: MeshBuilder, { at, turn }: Inset, fn: (g: MeshBuilder) => void) => g.with(M4.of(M4.move(...at), M4.ry(turn)), fn);
 
+const STEEL = rgb('#3B3650'), BRASS = rgb('#D9AE5C');
+/** Thin dark frames with a bar about every meter and a half, for windows as tall as the room. */
+const tallFrame = (q: MeshBuilder, { wide, high }: Inset): void => {
+  const bars = Math.max(1, Math.round(wide / 1.4)), t = 0.05;
+  for (let i = 0; i <= bars; i++) q.box(-wide / 2 + (i * wide) / bars, 0, 0, t, high, 0.09, STEEL);
+  for (const y of [0, high - t]) q.box(0, y, 0, wide + t, t, 0.09, STEEL);
+};
+/** Two doors that meet in the middle, a gold frame, and the arrow for up. */
+const elevator = (g: MeshBuilder, exit: Inset): void => {
+  inset(g, exit, (q) => {
+    const { wide, high } = exit, t = 0.12;
+    for (const s of [-1, 1]) { q.box((s * (wide + t)) / 2, 0, 0.03, t, high + t, 0.1, BRASS); q.box((s * wide) / 4, 0, 0.012, wide / 2 - 0.012, high, 0.03, s < 0 ? rgb('#CFCBDA') : rgb('#D9D6E3')); q.box(s * (wide / 2 - 0.16), 0.12, 0.03, 0.03, high - 0.24, 0.012, C.white); }
+    q.box(0, high, 0.03, wide, t, 0.1, BRASS); q.box(0, 0, 0.02, 0.014, high, 0.03, STEEL);
+    q.box(0, high + 0.22, 0.02, 0.5, 0.2, 0.05, STEEL); q.add([[-0.07, high + 0.27, 0.05], [0.07, high + 0.27, 0.05], [0, high + 0.38, 0.05]], [[0, 1, 2]], [...C.yolk, 0.6], true);
+    q.box(wide / 2 + 0.36, 0.98, 0.012, 0.13, 0.26, 0.025, BRASS); for (const y of [1.05, 1.15]) q.ball(wide / 2 + 0.36, y, 0.04, 0.028, 0.028, 0.012, [...C.white, 0.3], 10, 7);
+  });
+  const [x, y, z] = exit.at;
+  g.box(x, y, z - 0.62, 1.5, 0.02, 0.8, rgb('#8E2F4A')); g.box(x, y + 0.002, z - 0.62, 1.34, 0.021, 0.64, rgb('#B9425F'));
+};
+/** The railings of a terrace: brass on dark posts. The glass between them is in `panes`. */
+export const terraces = (h: Inside): MeshBuilder => build((g) => {
+  for (const r of h.rooms.filter((o) => o.outside)) {
+    const [x0, x1] = r.x, [z0, z1] = r.z, top = r.y[1], y = r.y[0], rails = facesOf(r).filter((f) => f.rail);
+    for (const f of rails) {
+      const long = f.to - f.from, n = Math.round(long / 1.2), bar = (low: number, high: number, deep: number, color: Rgb) => { const [px, , pz] = point(f, (f.from + f.to) / 2, 0); g.box(px, y + low, pz, f.axis === 0 ? deep : long, high, f.axis === 0 ? long : deep, color); };
+      bar(-0.3, 0.38, 0.16, rgb('#EFEAF2')); bar(RAIL - 0.05, 0.06, 0.09, BRASS);
+      for (let i = 0; i <= n; i++) { const [px, , pz] = point(f, f.from + (i * long) / n, 0); g.box(px, y + 0.06, pz, 0.045, RAIL - 0.1, 0.045, STEEL); }
+    }
+    // White beams overhead, on posts in the corners that have no wall.
+    for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) if (rails.some((f) => Math.abs((f.axis === 0 ? px : pz) - f.at) < 0.01)) g.box(px + Math.sign((x0 + x1) / 2 - px) * 0.07, y, pz + Math.sign((z0 + z1) / 2 - pz) * 0.07, 0.13, top - y, 0.13, TRIM);
+    for (const pz of [z0 + 0.07, z1 - 0.07]) g.box((x0 + x1) / 2, top, pz, x1 - x0, 0.16, 0.13, TRIM);
+    const n = Math.round((x1 - x0) / 0.8);
+    for (let i = 0; i <= n; i++) g.box(x0 + 0.07 + (i * (x1 - x0 - 0.14)) / n, top + 0.1, (z0 + z1) / 2, 0.08, 0.13, z1 - z0 + 0.3, TRIM);
+  }
+});
+/** How high a railing is. */
+const RAIL = 1.06;
+/** All the glass in it. It is drawn see-through. */
+export const panes = (h: Inside): MeshBuilder => build((g) => {
+  const tint = rgb('#CFEAF7');
+  for (const w of h.windows) inset(g, w, (q) => q.panel(w.wide, w.high, 0, false, tint));
+  for (const { x, z, y, rail } of h.doorways) if (rail) g.with(M4.of(M4.move((x[0] + x[1]) / 2, y[0], (z[0] + z[1]) / 2), M4.ry(PI / 2)), (q) => q.panel(z[1] - z[0], y[1] - y[0], 0, false, tint));
+  for (const r of h.rooms) for (const f of facesOf(r).filter((o) => o.rail)) { const [px, , pz] = point(f, (f.from + f.to) / 2, 0); g.with(M4.of(M4.move(px, r.y[0] + 0.08, pz), M4.ry(f.turn)), (q) => q.panel(f.to - f.from, RAIL - 0.14, 0, false, tint)); }
+});
+
 export const windowFrames = (h: Inside): MeshBuilder => build((g) => {
   for (const w of h.windows) inset(g, w, (q) => {
+    if (h.glass) { tallFrame(q, w); return; }
     const { wide, high } = w, t = 0.075;
     for (const s of [-1, 1]) q.box((s * (wide + t)) / 2, -t, 0.025, t, high + t * 2, 0.07, TRIM);
     q.box(0, high, 0.025, wide, t, 0.07, TRIM);
     q.box(0, -t, 0.06, wide + t * 3.4, t, 0.14, TRIM);
     q.box(0, 0, 0.02, 0.045, high, 0.04, TRIM); q.box(0, high * 0.6, 0.02, wide, 0.045, 0.04, TRIM);
   });
+  if (h.front === 'elevator') { elevator(g, h.exit); return; }
   inset(g, h.exit, (q) => {
     const { wide, high } = h.exit, t = 0.09;
     for (const s of [-1, 1]) q.box((s * (wide + t)) / 2, 0, 0.03, t, high + t, 0.08, TRIM);

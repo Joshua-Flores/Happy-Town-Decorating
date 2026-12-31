@@ -1,0 +1,175 @@
+import { Color, Fog, Scene } from 'three';
+import { CONFIG } from '../config';
+import type { Look } from '../data/looks';
+import type { TowerDesign } from '../data/towerLights';
+import type { Building, City, FacadeId } from '../data/types';
+import { Lights } from '../engine/lights';
+import { M4, type Mat4, type Vec3 } from '../engine/math';
+import { MeshBuilder } from '../engine/meshBuilder';
+import type { Renderer } from '../engine/renderer';
+import { Sky } from '../engine/sky';
+import { makeModel, Prop, type Model, type ModelOptions } from '../engine/toon';
+import { personModel, townModel, skatingModels, walkingModels } from '../models';
+import { KID } from '../models/avatar';
+import type { Who } from '../models/people';
+import { buildingPlace, buildingTrim, buildingWalls, paintFacade, skyline } from '../models/buildings';
+import { pigeon, pigeonWing } from '../models/city';
+import { cityGround, daySky, nightSky } from '../models/cityGround';
+import { hockeyLines } from '../models/rink';
+import type { Passerby } from './crowd';
+import { CrowdBodies } from './crowdBodies';
+import { IceLines } from './iceLines';
+import type { Pigeons } from './pigeons';
+import { paintedWords, standSigns } from './signs';
+import { placed } from './solids';
+import { Birds, WalkMark } from './streetLife';
+import { TowerGlow } from './towerGlow';
+import type { Traffic } from './traffic';
+import { Fans } from './fans';
+import type { Stance } from './skateStance';
+import { SkatingBody } from './skatingBody';
+import { WalkingBody } from './walkingBody';
+import { heightAt } from './walker';
+
+const made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}): Model => { const g = new MeshBuilder(); fn(g); return makeModel(g, o); };
+
+/** Somebody who always stands in the same spot. */
+export interface Host { who: Extract<Who, 'doorman' | 'mapSeller'>; at: [number, number]; facing: number; happy: boolean }
+
+/** One thing in the city that never moves. `small` things can't be seen from high up, and `hers` is the top of her own building. */
+export interface Piece { model: Model; at: Mat4; small?: true; hers?: true }
+
+const facades = new Map<string, ReturnType<Renderer['texture']>>();
+const facade = (id: FacadeId, renderer: Renderer, dark = false) => { const key = `${id}/${dark}`; let t = facades.get(key); if (!t) facades.set(key, (t = renderer.texture(paintFacade(id, dark)))); return t; };
+/** The painted walls of many buildings at once: one model for each kind of wall, so the whole city takes only a few steps to draw. The tallest tower is apart, because at night only her own lights are on there. */
+export const wallsOf = (buildings: readonly Building[], renderer: Renderer, o: ModelOptions = {}): Model[] => [false, true].flatMap((spire) => { const some = buildings.filter((b) => (b.top === 'spire') === spire); return [...new Set(some.map((b) => b.facade))].map((id) => made((g) => some.filter((b) => b.facade === id).forEach((b) => buildingWalls(g, b)), { line: 0, map: facade(id, renderer), ...(!spire && { nightMap: facade(id, renderer, true) }), ...o })); });
+
+let pieces: Piece[] | null = null;
+/** The ground, the buildings and everything on the street. It is made once, because the penthouse looks out over the same city. */
+export function cityPieces(city: City, renderer: Renderer): Piece[] {
+  if (pieces) return pieces;
+  const { skyline: { from, to }, ground } = CONFIG.city, here = M4.id(), { edge } = city, far: Building[] = skyline({ x: [-from - 45, from + 45], z: [-to, to] }, (x, z) => {
+    const outside = x < edge.x[0] - 14 || x > edge.x[1] + 14 || z < edge.z[0] - 40 || z > edge.z[1] + 12;
+    return outside && !city.low.areas.some((a) => x > a.x[0] - 11 && x < a.x[1] + 11 && z > a.z[0] - 11 && z < a.z[1] + 11) && Math.hypot(x, z - 10) < to;
+  });
+  return (pieces = [
+    ...cityGround(city, renderer, { z: [-ground, ground], wide: ground }).map((model) => ({ model, at: here })),
+    ...wallsOf(city.buildings, renderer).map((model) => ({ model, at: here })),
+    ...city.buildings.map((b) => ({ model: made((g) => buildingTrim(g, b)), at: here })),
+    ...city.buildings.filter((b) => b.top === 'penthouse').map((b) => ({ model: made((g) => buildingTrim(g, b, false, true)), at: here, hers: true as const })),
+    ...wallsOf(far, renderer, { castShadow: false }).map((model) => ({ model, at: here })),
+    { model: made((g) => far.forEach((b) => buildingTrim(g, b, true)), { line: 0, castShadow: false }), at: here },
+    ...city.things.map((t): Piece => { const model = townModel(t.build), { boundingSphere: ball } = model.geometry; return { model, at: M4.of(M4.move(0, heightAt(city, t.at), 0), placed(t)), ...(ball && ball.radius < 1.5 && { small: true as const }) }; }),
+  ]);
+}
+
+/** The sky and the haze, for wherever New York can be seen: blue by day, and full of stars at night. */
+export class Air {
+  private readonly day: Sky;
+  private readonly night: Sky;
+  private readonly fog: Fog;
+  private readonly back = new Color();
+
+  constructor(scene: Scene, renderer: Renderer, { near, far }: { near: number; far: number }, reach: number) {
+    const { haze, sky, night } = CONFIG.city;
+    this.day = new Sky(renderer.texture(daySky(), true), sky, reach - 12);
+    this.night = new Sky(renderer.texture(nightSky(), true), night.sky, reach - 12);
+    scene.fog = this.fog = new Fog(haze.color, near, far);
+    scene.background = this.back;
+    for (const s of [this.day, this.night]) { s.setFlash([0, 0, 0]); s.rotation.y = sky.turn; scene.add(s); }
+    this.around([0, 0, 0], 0);
+  }
+  /** `dark` is 0 by day and 1 at night. */
+  around(eye: Vec3, dark: number): void {
+    const { haze, night } = CONFIG.city;
+    for (const s of [this.day, this.night]) s.position.set(...eye);
+    this.night.veil(dark);
+    this.back.set(haze.color).lerp(new Color(night.haze), dark);
+    this.fog.color.copy(this.back);
+  }
+}
+
+/** The tallest tower, wherever it stands. */
+export const glowOn = (scene: Scene, buildings: readonly Building[], from: Mat4 = M4.id()): TowerGlow | null => { const b = buildings.find((t) => t.top === 'spire'); return b ? new TowerGlow(scene, b, M4.of(from, buildingPlace(b))) : null; };
+
+/** Draws New York. */
+export class CityScene {
+  readonly scene = new Scene();
+  private readonly air: Air;
+  private readonly glow: TowerGlow | null;
+  /** Everything with lamps or windows that light up when it gets dark. */
+  private readonly lamps: Prop[] = [];
+  private readonly lights: Lights;
+  private readonly people: CrowdBodies;
+  private readonly birds: Birds;
+  private readonly mark: WalkMark;
+  private readonly cars: Prop[];
+  private readonly pigeons: { body: Prop; wings: Prop[] }[];
+  /** You, and what you were wearing when you were drawn. */
+  private you: { look: Look; body: WalkingBody } | null = null;
+  /** The same on the ice, in white skates. */
+  private readonly onIce = new Map<string, { look: Look; body: SkatingBody }>();
+  readonly fans: Fans;
+  readonly ice: IceLines;
+
+  /** The people who always stand in the same spot. */
+  private readonly standing: Map<Who, Record<'calm' | 'happy', Prop>>;
+
+  constructor(private readonly city: City, private readonly renderer: Renderer, private readonly traffic: Traffic, private readonly flock: Pigeons) {
+    const { scene } = this, { light, haze, far } = CONFIG.city, stand = (p: Prop, m: Mat4): Prop => { p.setMatrix(m); scene.add(p); this.lamps.push(p); return p; };
+    this.air = new Air(scene, renderer, haze, far);
+    this.glow = glowOn(scene, city.buildings);
+    for (const { model, at } of cityPieces(city, renderer)) stand(new Prop(model), at);
+    standSigns(city.signs, renderer, stand);
+    for (const n of city.notices) stand(paintedWords(renderer, n.text, n.picture, n.wide, n.wide * 0.255), M4.of(M4.move(...n.at), M4.ry(n.turn)));
+    this.ice = new IceLines(scene, renderer, city.rink);
+    this.fans = new Fans(scene, city);
+    this.lamps.push(...this.fans.props);
+    stand(new Prop(made(hockeyLines, { line: 0, castShadow: false })), M4.move(city.rink.at[0], 0, city.rink.at[1]));
+    this.birds = new Birds(city.things, stand);
+    this.mark = new WalkMark(stand);
+    this.people = new CrowdBodies(scene);
+    this.standing = new Map((['doorman', 'mapSeller'] as const).map((who) => [who, { calm: stand(new Prop(personModel(who, 'calm')), M4.id()), happy: stand(new Prop(personModel(who, 'happy')), M4.id()) }]));
+    this.cars = traffic.cars.map((c) => stand(new Prop(townModel(c.kind)), M4.id()));
+    const bird = made(pigeon, { line: CONFIG.outline.person }), wing = made(pigeonWing, { line: CONFIG.outline.person });
+    this.pigeons = flock.all.map(() => ({ body: stand(new Prop(bird), M4.id()), wings: [0, 1].map(() => stand(new Prop(wing), M4.id())) }));
+    this.lights = new Lights(scene, { at: [0, 0, 0], half: 60, tall: 50 }, light, 0);
+  }
+
+  draw(eye: Vec3, yaw: number, { her, look, people, lit, hosts, goTo, now, calm, dark, design, stance, friends, cheer }: { her: { feet: Vec3; facing: number; walked: number; pace: number }; look: Look; people: Passerby[]; lit: Passerby | null; /** Where the doorman and the map seller stand, where they look, and whether they smile. */ hosts: Host[]; goTo: [number, number] | null; now: number; calm: boolean; /** 0 by day and 1 at night. */ dark: number; design: TowerDesign | null; /** How she stands on the ice, while she is on it. */ stance: Stance | null; /** The other skaters. */ friends: { id: string; look: Look; stance: Stance }[]; /** For how many more seconds everybody in the stands cheers. */ cheer: number }): void {
+    const { scene, standing, city } = this, { step: stride, shadow: { ahead }, walk } = CONFIG.town, { size, fly, peck } = CONFIG.city.pigeons;
+    if (this.you?.look !== look) { this.you?.body.dispose(); this.you = { look, body: new WalkingBody(scene, walkingModels(look), KID) }; }
+    this.you!.body.show(her.feet, her.facing, her.walked, her.pace / walk, now, calm, stride);
+    this.you!.body.visible = !stance;
+    this.skate('her', stance, look);
+    for (const f of friends) this.skate(f.id, f.stance, f.look);
+    this.fans.live(cheer, now, calm);
+    this.people.show(people, lit, eye, now, calm);
+    for (const { who, at, facing, happy } of hosts) for (const mood of ['calm', 'happy'] as const) { const p = standing.get(who)![mood]; p.visible = (mood === 'happy') === happy; p.setMatrix(M4.of(M4.move(at[0], 0, at[1]), M4.ry(facing))); }
+    this.traffic.cars.forEach((c, i) => { const { at, facing } = c.place; this.cars[i].setMatrix(M4.of(M4.move(at[0], -city.low.deep, at[1]), M4.ry(facing))); });
+    this.flock.all.forEach((p, i) => {
+      const { body, wings } = this.pigeons[i], up = !!p.flight && p.flight.t > 0, beat = (now / peck.every + i * 0.37) % 1, down = !up && !calm && beat < 0.3 ? Math.abs(Math.sin((beat / 0.3) * Math.PI * 2)) * peck.deep : 0;
+      const m = M4.of(M4.move(...p.feet), M4.ry(p.facing), M4.scale(size), M4.rx(up ? -0.15 : down));
+      body.setMatrix(m);
+      wings.forEach((w, k) => { w.visible = up; if (up) w.setMatrix(M4.of(m, M4.move((k ? 1 : -1) * 0.05, 0.18, 0), M4.scale(k ? 1 : -1, 1, 1), M4.rz(calm ? 0.2 : Math.sin(now * fly.flap + i) * 0.9))); });
+    });
+    this.birds.live(now, calm);
+    this.mark.show(goTo, goTo ? (stance ? CONFIG.city.skating.lines.y : heightAt(city, goTo)) : 0, now, calm);
+    this.air.around(eye, dark);
+    this.lights.blend(CONFIG.city.light, CONFIG.city.night.light, dark);
+    for (const p of this.lamps) p.dusk(dark);
+    this.ice.dim(dark);
+    this.glow?.show(design, dark, now, calm);
+    this.lights.shadowsAround([eye[0] - Math.sin(yaw) * ahead, eye[2] - Math.cos(yaw) * ahead]);
+    this.renderer.show(scene, CONFIG.city.far);
+    this.renderer.draw();
+  }
+
+  /** Somebody on the ice. */
+  private skate(id: string, stance: Stance | null, look: Look): void {
+    let one = this.onIce.get(id);
+    if (!stance) { if (one) one.body.visible = false; return; }
+    if (one?.look !== look) { one?.body.dispose(); this.onIce.set(id, (one = { look, body: new SkatingBody(this.scene, skatingModels(look)) })); }
+    one.body.show(stance);
+  }
+}
