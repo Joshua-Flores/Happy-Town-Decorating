@@ -304,10 +304,10 @@ test('guests arrive as you decorate, and your house is quiet', async ({ page }) 
 });
 
 test('the long sounds go round without a gap or a click', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/licenses/sounds.txt'); // the game itself isn't needed, and it would only slow this down
   for (const [name, seconds] of Object.entries(LOOPS)) {
     const { long, seam, usual, quiet } = await page.evaluate(async ([name, seconds, edge]) => {
-      const file = await (await fetch(`sounds/${name}.mp3`)).arrayBuffer(), buffer = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(file), out = new OfflineAudioContext(1, 44100 * (seconds + 2), 44100), source = out.createBufferSource();
+      const file = await (await fetch(`/sounds/${name}.mp3`)).arrayBuffer(), buffer = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(file), out = new OfflineAudioContext(1, 44100 * (seconds + 2), 44100), source = out.createBufferSource();
       Object.assign(source, { buffer, loop: true, loopStart: edge, loopEnd: edge + seconds });
       source.connect(out.destination);
       source.start(0, edge);

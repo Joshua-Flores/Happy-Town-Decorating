@@ -37,6 +37,7 @@ if (game) {
   if (asked.get('start') === 'penthouse') game.enterHome('penthouse'); // and ?start=penthouse in the penthouse, without buying it
   if (asked.get('start') === 'tower') game.openLights(); // and ?start=tower choosing the lights of the tower
   if (asked.get('start') === 'rink') game.enterRink(); // and ?start=rink on the ice
+  if (asked.get('start') === 'zamboni') game.enterZamboni(); // and ?start=zamboni on the Zamboni
   if (asked.get('start') === 'fashion') game.enterFashion(); // and ?start=fashion in the fashion house
   for (const name of Object.keys(game.state.effects) as (keyof typeof game.state.effects)[]) if (asked.has(name)) game.setEffect(name, asked.get(name) !== '0');
   game.start();

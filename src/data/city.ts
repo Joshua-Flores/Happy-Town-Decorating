@@ -1,4 +1,5 @@
 import { cityfolk } from './cityfolk';
+import { zamboniJob } from './zamboni';
 import { townMap } from './maps';
 import { penthouse } from './penthouse';
 import type { City } from './types';
@@ -19,6 +20,7 @@ export const city: City = {
   start: { at: [-9.8, 11], yaw: 0 },
   edge: { x: [-57, 57], z: [-74, 137] },
   rink: { at: [0, 112], half: [29.95, 12.45], corner: 12.45 },
+  zamboni: { at: [28.96, 100.54], facing: -Math.PI / 4 },
   keepOff: 1.3,
   low: { deep: 0.1, areas: [{ x: [-7, 7], z: [-22, 26] }, { x: [-140, 140], z: [-30, -22] }, { x: [-140, 140], z: [26, 34] }] },
   squares: [{ x: [-14, 14], z: [-76, -34] }, { x: [-49, -12], z: [-18, 22] }, { x: [-7, 7], z: [38, 66] }, { x: [-34.4, 34.4], z: [94, 132] }],
@@ -103,7 +105,7 @@ export const city: City = {
     ...at('flowers', [[-31, -4.2, 1], [-31, 8.2, 3], [-39.4, 2, 2], [-22.6, 2, 4]]),
     { build: 'cafeTableRed', at: [-33.4, 0.4] }, { build: 'cafeTableBlue', at: [-28.6, 0.6], turn: 1 }, { build: 'cafeTableYellow', at: [-31, 4.4], turn: 2 },
     // The rink in the park, with stands on both sides and flags all around it.
-    { build: 'rink', at: [0, 112] }, { build: 'goldenSkater', at: [-6.4, 91.6] }, { build: 'snackCart', at: [6.4, 91.4], turn: NORTH },
+    { build: 'rink', at: [0, 112] }, { build: 'zamboniPad', at: [28.96, 100.54], turn: -Math.PI / 4 }, { build: 'goldenSkater', at: [-6.4, 91.6] }, { build: 'snackCart', at: [6.4, 91.4], turn: NORTH },
     { build: 'standLong', at: [0, 128.6], turn: NORTH }, { build: 'standShort', at: [-13, 95.4] }, { build: 'standShort', at: [13, 95.4] },
     ...(['flagSun', 'flagSea', 'flagLeaf', 'flagRose', 'flagPlum'] as const).flatMap((f, i) => [-1, 1].map((s) => ({ build: f, at: [s * (10.4 + i * 4.6), 91.2] as Spot })).concat([-1, 1].map((s) => ({ build: f, at: [s * 33.4, 102 + i * 5] as Spot })))),
     ...at('bench', [[-38, 16.6, NORTH], [-24, 16.6, NORTH], [-38, -14.6], [-24, -14.6]]),
@@ -171,7 +173,8 @@ export const city: City = {
     { id: 'bus', at: [-8.2, 11.2], facing: [-6.7, 1.3, 11.2], reach: 1.9, button: 'Take the bus home', leads: { to: 'bus', out: [-9.8, 11] } },
     { id: 'penthouse', at: [10.3, 1.5], facing: [11.3, 1.2, 0.5], reach: 1.9, button: `Talk to ${penthouse.doorman.name}`, leads: { to: 'penthouse', out: [8.7, 1.5] } },
     { id: 'tower', at: [0, -73.0], facing: [0, 1.4, -75.6], reach: 2.6, button: 'Light the tower', leads: { to: 'tower', out: [0, -70.5] } },
-    { id: 'rink', at: [0, 97.4], facing: [0, 1, 98.8], reach: 2.4, button: 'Go ice skating', leads: { to: 'rink', out: [0, 96.6] } },
+    { id: 'rink', at: [0, 97.4], facing: [0, 1, 98.8], reach: 2.4, button: 'Go ice skating', leads: { to: 'rink', out: [0, 96.6] }, also: { button: zamboniJob.button, leads: { to: 'zamboni', out: [26, 97.6] } } },
+    { id: 'zamboni', at: [26.6, 98.2], facing: [28.96, 1.2, 100.54], reach: 2.2, button: zamboniJob.button, leads: { to: 'zamboni', out: [26, 97.6] } },
     { id: 'fashion', at: [34, 36.9], facing: [34, 1.4, 38.4], reach: 1.9, button: 'Go into the fashion house', leads: { to: 'fashion', out: [34, 36.7] } },
   ],
   people: cityfolk,

@@ -1,3 +1,4 @@
+import { CONFIG } from '../config';
 import type { Solid } from '../data/types';
 import { M4, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
@@ -11,6 +12,8 @@ const TAU = PI * 2, SIDES = [-1, 1], WHITE = rgb('#FFF8EE'), BLUE = rgb('#3F78C9
 /** As big as a real ice hockey rink: 61 meters long and 26 meters wide. All of these are in meters, from the middle. */
 export const RINK = { half: [30.5, 13] as [number, number], corner: 13, gate: 2.2, blue: 7.6, goal: 27.1, circle: 4.57, spots: [21, 6.7] as const, near: 6.1 };
 const EDGE = around(RINK), LONG = lengthOf(RINK), GATE = RINK.gate / 2 / LONG;
+/** The wide gate for the Zamboni, in the middle of the north east corner: how far around it is, and half of how wide it is. */
+const DOOR = { at: (RINK.half[0] - RINK.corner + (PI / 4) * RINK.corner) / LONG, half: CONFIG.city.zamboni.gate.wide / 2 / LONG };
 
 /** Boxes and circles that fill it exactly, so that people walk smoothly around it. */
 const filled = (off: number, high: number): Solid[] => {
@@ -23,15 +26,16 @@ export const rink: TownModel = {
   build: (g) => {
     const steps = 132, ice = rgb('#DDF3FC'), blue = rgb('#4F92D6');
     const slab = (off: number, y: number, c: Rgb) => g.grid((u, v) => { const [x, z] = EDGE(u, off), k = v === 0 ? 0 : 1; return [x * k, v === 1 ? 0 : y, z * k]; }, steps, 2, c, true);
-    /** Something that goes all around, except for the gate: from `a` to `b` outside the ice, and from `y` up to `to`. */
-    const ring = (a: number, b: number, y: number, to: number, c: Rgb) => { const side = [[a, y], [b, y], [b, to], [a, to], [a, y]]; g.grid((u, v) => { const [off, high] = side[Math.round(v * 4)], [x, z] = EDGE(GATE + u * (1 - GATE * 2), off); return [x, high, z]; }, steps, 4, c, true); };
+    /** Something that goes all around, except for the two gates: from `a` to `b` outside the ice, and from `y` up to `to`. */
+    const ring = (a: number, b: number, y: number, to: number, c: Rgb) => { const side = [[a, y], [b, y], [b, to], [a, to], [a, y]]; for (const [p, q] of [[GATE, DOOR.at - DOOR.half], [DOOR.at + DOOR.half, 1 - GATE]]) g.grid((u, v) => { const [off, high] = side[Math.round(v * 4)], [x, z] = EDGE(p + u * (q - p), off); return [x, high, z]; }, Math.ceil(steps * (q - p)), 4, c, true); };
     slab(0.3, 0.08, C.white); slab(0, 0.1, ice);
     ring(0.13, 0.27, 0, 0.84, WHITE); ring(0.115, 0.13, 0.1, 0.24, C.yolk); ring(0.27, 0.285, 0.1, 0.24, C.yolk); ring(0.09, 0.31, 0.84, 0.94, blue);
     const z = -RINK.half[1] - 0.2;
     for (const s of SIDES) { g.box((s * RINK.gate) / 2, 0, z, 0.26, 1.2, 0.26, blue); g.ball((s * RINK.gate) / 2, 1.3, z, 0.16, 0.16, 0.16, GOLD, 12, 8); }
     g.box(0, 0.12, z, RINK.gate - 0.3, 0.68, 0.08, C.yolk); g.box(0, 0.4, z - 0.05, RINK.gate - 0.3, 0.12, 0.02, WHITE);
+    for (const s of SIDES) { const [x, y] = EDGE(DOOR.at + s * (DOOR.half + 0.1 / LONG), 0.2); g.box(x, 0, y, 0.26, 1.2, 0.26, blue); g.ball(x, 1.3, y, 0.16, 0.16, 0.16, GOLD, 12, 8); }
     // Lamps all around, with strings of lights from one to the next.
-    const n = 20, posts = Array.from({ length: n }, (_, i) => EDGE((i + 0.5) / n, 0.46));
+    const n = 22, posts = Array.from({ length: n }, (_, i) => EDGE((i + 0.5) / n, 0.46));
     posts.forEach(([x, y], i) => {
       const [x2, y2] = posts[(i + 1) % n], hang = (t: number, low = 0): Vec3 => [x + (x2 - x) * t, 4.35 - Math.sin(t * PI) * 0.6 - low, y + (y2 - y) * t];
       g.cyl(x, 0, y, 0.07, 4.3, DARK, 0.055, 8); g.ball(x, 4.42, y, 0.2, 0.2, 0.2, BULB, 12, 8); g.tube((t) => hang(t), 0.014, DARK, 10, 4);

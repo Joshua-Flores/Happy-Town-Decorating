@@ -14,7 +14,7 @@ export class Sound {
   private readonly loaded = new Map<string, AudioBuffer>();
   private readonly turns = new Map<SoundId, number>();
   private readonly last = new Map<SoundId, number>();
-  private readonly loops = new Map<LoopId, { gain: GainNode; pan: StereoPannerNode; loud: number; side: number }>();
+  private readonly loops = new Map<LoopId, { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; loud: number; side: number; rate: number }>();
 
   constructor() {
     const reader = new OfflineAudioContext(1, 1, 44100);
@@ -39,8 +39,8 @@ export class Sound {
     this.start(files[turn % files.length], { rate: big ** -by.pitch * (tune ? 1 : 1 + (Math.random() * 2 - 1) * vary), loud: loud ?? (id === 'tap' ? CONFIG.sound.tap : Math.min(1, big ** by.loud)), from, after, dry: tune || id === 'tap' || id === 'fireworks' || id.startsWith('duck') || id.startsWith('step-') });
   }
 
-  /** How loud something that goes on and on is right now, and from which side. It never makes the first sound: that has to wait for a click. */
-  hum(id: LoopId, loud: number, side = 0): void {
+  /** How loud something that goes on and on is right now, from which side, and how much faster and higher than the recording it plays. It never makes the first sound: that has to wait for a click. */
+  hum(id: LoopId, loud: number, side = 0, rate = 1): void {
     const buffer = this.loaded.get(id), { fade } = CONFIG.sound.around;
     if (!this.out || !buffer) return;
     const { context, all } = this.out;
@@ -52,14 +52,16 @@ export class Sound {
       source.loop = true;
       source.loopStart = LOOP_EDGE;
       source.loopEnd = LOOP_EDGE + LOOPS[id];
+      source.playbackRate.value = rate;
       gain.gain.value = 0;
       source.connect(gain).connect(pan).connect(all);
       source.start(0, LOOP_EDGE);
-      this.loops.set(id, loop = { gain, pan, loud: 0, side: 0 });
+      this.loops.set(id, loop = { source, gain, pan, loud: 0, side: 0, rate });
     }
     // Only when it really changes, as this is asked every frame.
     if (loop.loud !== loud && (!loud || Math.abs(loop.loud - loud) > 0.0005)) { loop.loud = loud; loop.gain.gain.setTargetAtTime(loud, context.currentTime, fade); }
     if (Math.abs(loop.side - side) > 0.01) { loop.side = side; loop.pan.pan.setTargetAtTime(side * CONFIG.sound.side, context.currentTime, fade); }
+    if (Math.abs(loop.rate - rate) > 0.002) { loop.rate = rate; loop.source.playbackRate.setTargetAtTime(rate, context.currentTime, fade); }
   }
 
   /** A little tune on the marimba, in hertz. */

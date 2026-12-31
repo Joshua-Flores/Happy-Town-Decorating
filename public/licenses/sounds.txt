@@ -1,5 +1,6 @@
 The recordings in public/sounds are all in the public domain. All but Fireworks.ogg say so with CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 They were trimmed, softened and made equally loud for this game.
+Two sounds aren't recordings: zamboni and zamboni-wheels were made by a computer for this game.
 
 RPG sounds, by Kenney (kenney.nl)                    soft, gone, part of lift
   https://opengameart.org/content/50-rpg-sound-effects

@@ -235,6 +235,28 @@ export const CONFIG = {
       lines: { tiles: [4, 2] as [number, number], perMeter: 56, y: 0.112, wide: 0.028, step: 0.1, color: '#7FB0D6', fade: { every: 1.5, much: 0.04 }, night: 0.5 },
       follow: 1.5, // how quickly the camera swings around behind her
     },
+    zamboni: {
+      speed: { top: 7, back: 2.6, up: 4.5, brake: 9 }, // meters per second, forward and backward, and how quickly it goes faster and slower
+      turn: { most: 1.7, gain: 3.2, keep: 0.22, wheels: 0.55 }, // how quickly it can turn, how soon it turns to where she wants to go, how much of its speed is left in the sharpest turn, and how far its wheels turn
+      body: { r: 1.4, axle: 1.22 }, // two circles that stay between the boards, this big and this far from its middle
+      over: 3.4, // it drives this far past a dirty spot that you clicked, as it cleans with its back
+      close: { far: 5.5, aim: 0.35, away: 5.5 }, // a dirty spot this close, and not straight ahead (in radians): it first drives this far away from it, and then over it in a straight line
+      along: { near: 4.6, before: 4 }, // a dirty spot this close to the boards: it follows them, from this far before the spot to as far past it
+      thinAfter: 3.4, // a strip that is too thin to drive back for only disappears once the Zamboni is this far away
+      square: 0.5, // the ice is counted in squares this big, in meters
+      lastBits: 0.15, // when less than this is dirty, a ring in the little picture shows where
+      gate: { wide: 4.4, inside: 6.8 }, // the gate in the boards, and how far from its spot it is all the way on the ice
+      park: { near: 1.1, help: 13, ease: 3.2 }, // this close it is parked, from here on it finds the gate by itself, and how quickly it does the last bit
+      arrive: { near: 0.9, slow: 3 }, // this close to where you clicked is there, and how early it slows down for it
+      reach: 60, // how far away you can click
+      mat: 0.035, // how high its parking spot is
+      camera: { fov: 1.0, far: 8.6, closest: 3, height: 2.5, pitch: -0.36, min: -1.05, max: 0.32, ease: 6, follow: 0.9, followClick: 2.4, wait: 1.6 },
+      doors: { open: 1.75, ease: 2.6 }, // how far the gate opens, in radians, and how quickly
+      hands: 1.25, // how far her arms reach forward to the steering wheel, in radians
+      arrow: { high: 2.9, hop: 0.28, speed: 4.2, away: 4.5 }, // over the gate and its parking spot, but never this close to the Zamboni itself
+      waiting: [[-2.7, -13.75], [2.7, -13.75], [3.7, -13.75]] as [number, number][], // where the other skaters wait, from the middle of the rink
+      sheet: { perMeter: 18, y: 0.115, scratches: 700, snow: 'rgba(226,232,242,.88)', wet: 'rgba(84,180,238,.46)' },
+    },
     fans: { full: 0.62, groups: 5, clap: 2.6, hop: 0.13, beat: 9 }, // the people in the stands: how many seats are taken, in how many groups they jump up, for how many seconds they cheer, how high and how fast
     traffic: {
       speed: 6.2, corner: 3.4, // meters per second, and around a corner
@@ -360,6 +382,7 @@ export const CONFIG = {
       birds: { loud: 0.1, near: 2.5, reach: 15, zoo: { near: 6, reach: 16 } }, // in the trees that have birds in them, and at the parrots in the zoo. Nowhere else
       ducks: { loud: 0.13, near: 4, reach: 24, wait: [4, 12], laugh: 0.14 }, // a quack every so many seconds, and how often it is the long laugh instead
       murmur: { loud: 0.1, near: 0, reach: 30, outside: 0.55 }, // guests at the party: silent at first, and more of them the happier the client is
+      zamboni: { loud: 0.32, idle: 0.25, wheels: 0.4, rate: [0.72, 1.08] }, // its soft electric motor, only while she drives it: how loud at full speed, what part of that is left when it stands still, how loud its wheels are, and how low and high the motor sounds, from standing still to full speed
       fade: 0.25, // seconds, so nothing starts or stops suddenly
     },
     wishAfter: 0.12, // seconds between putting something down and the tune for a wish
@@ -395,7 +418,7 @@ export const CONFIG = {
   maxPixelRatio: 2,
 
   // ---------- drawing less, so phones stay cool ----------
-  frames: { most: 60, menus: 30 }, // drawn each second at most: while you play, and while a menu, a card or the character maker is open
+  frames: { most: 30, menus: 30 }, // drawn each second at most: while you play, and while a menu, a card or the character maker is open
   detail: {
     small: 60, // things smaller than this on the screen, in pixels, are drawn with fewer triangles
     line: 0.3, // outlines thinner than this, in pixels, are left out

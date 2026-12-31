@@ -34,6 +34,8 @@ export class IceLines {
 
   /** They don't shine in the dark. */
   dim(dark: number): void { for (const p of this.paint) p.color.setScalar(1 - (1 - CONFIG.city.skating.lines.night) * dark); }
+  /** Smooth ice again. */
+  clear(): void { for (const t of this.tiles) if (t.used) { t.pen.clearRect(0, 0, t.pen.canvas.width, t.pen.canvas.height); t.used = false; t.map.needsUpdate = true; } this.last.clear(); }
   lift(who: string): void { this.last.delete(who); }
   /** The tiles take turns to fade. */
   fade(dt: number): void {

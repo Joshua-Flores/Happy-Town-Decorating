@@ -6,7 +6,7 @@ export type Touch = 'tap' | 'choose' | 'lift' | 'turn' | 'gone';
 export type Surface = 'stone' | 'grass' | 'bridge' | 'wood' | 'tile' | 'carpet';
 export type SoundId = Material | Touch | `step-${Surface}` | 'wish' | 'happy' | 'photo' | 'fireworks' | 'duck' | 'duck-laugh';
 /** Sounds that go on and on, for as long as you are there. */
-export type LoopId = 'birds' | 'murmur';
+export type LoopId = 'birds' | 'murmur' | 'zamboni' | 'zamboni-wheels';
 
 const steps = (on: Surface): string[] => [1, 2, 3, 4].map((n) => `step-${on}-${n}`);
 
@@ -37,7 +37,7 @@ export const SOUNDS: Record<SoundId, string[]> = {
 };
 
 /** How many seconds each one lasts before it starts again. They are MP3s because they are long, and have LOOP_EDGE seconds of themselves repeated at both ends, so the exact spot where they start again doesn't matter. */
-export const LOOPS: Record<LoopId, number> = { birds: 30, murmur: 20 };
+export const LOOPS: Record<LoopId, number> = { birds: 30, murmur: 20, zamboni: 10, 'zamboni-wheels': 10 };
 export const LOOP_EDGE = 0.15;
 
 /** Single notes on a marimba, and how high each one is in hertz. Little tunes are played on the closest one. */

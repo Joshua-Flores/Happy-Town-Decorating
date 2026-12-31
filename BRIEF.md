@@ -61,7 +61,7 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - The job ends with a scrapbook photo
 - Characters are people, in a kodomo anime style
 - Money can buy all four kinds of things listed above
-- Sounds are recordings of real things, a little softer than life. Not beeps, and not babyish: she is growing up
+- Sounds are recordings of real things, a little softer than life. Not beeps, and not babyish: she is growing up. The one exception is the Zamboni's soft electric motor, which is made by a computer: Josh picked it by listening, over two real recordings
 - What you put down sounds like what it is made of: soft, wood, paper, metal or glass. Picking up, turning and deleting each have their own sound, and every button makes a soft tap
 - A wish plays two notes on a marimba. When the client is fully happy, it is a tune on a kalimba
 - Fireworks boom and crackle, without a whistle. You hear every burst, and the ones after the first are quieter
@@ -73,6 +73,7 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - There is a second world: New York City. She takes an open-top double-decker bus from Happy Town, sits on the upper deck, and sees the skyscrapers rise up all around her
 - In New York it is a bright day, unlike Happy Town's golden evening. Lighting up the skyscraper turns it to night, and after that she can switch between day and night whenever she wants
 - She can buy a penthouse there for $500 and decorate it like her house. It is glass and marble: white walls, a marble floor and glass from floor to ceiling. It has a roof terrace, high above the city, that she decorates like a room
+- A second thing to do at the ice rink: "Drive the Zamboni". It is parked next to the ice. She drives it through its gate onto the rink, in any direction she wants, until all of the ice is clean. Then she is told to park it back where it was, and only after that she earns $25
 - A map of both worlds. When she gets off the bus in New York she can buy it for $10. It shows where she is, and clicking a place on it takes her straight there, so she doesn't have to walk everywhere
 - Three things to do in New York that Happy Town doesn't have:
   - Light up the skyscraper: at the top of the tallest tower she picks colors and moving patterns for its lights, any way she likes. No wishes and no pay
@@ -117,19 +118,23 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - The round button in the top left corner fills the whole screen with the game, and Esc or the same button goes back. It only shows where the browser allows it, so not in Safari on an iPhone
 - On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
 - A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
-- To keep phones cool, the game draws 60 frames a second at most, and 30 while a menu, a card or the character maker is open (`frames` in `src/config.ts`)
+- The game draws 30 frames a second at most, everywhere: while you play and in menus. Josh asked for this, as 60 was too much (`frames` in `src/config.ts`)
 - New York: the names of the streets and shops, where everything stands, and the colors (`src/data/city.ts`). The bus is free, both ways, and the ride can be skipped
 - Who walks around New York, and what they say (`src/data/cityfolk.ts`)
 - The doorman who sells her the penthouse: his name (Otis), looks and lines (`src/data/city.ts`)
 - The rooms of the penthouse, and the two basic things in each on the first visit (`src/data/penthouse.ts`). It is all on one floor, with an elevator for a front door, and lamps for the ceiling hang from beams over the terrace. Around it the roof is planted with low bushes, so there is something green right outside the glass
 - The panda's garden room stays in Happy Town. When the panda is with her, it comes along on the bus and into the penthouse
 - Pigeons on the square that fly up when she comes close, and taxis that always stop for people. Nobody can be hit
-- New York makes no sound of its own yet, apart from her steps and the birds in its trees. The tower, the rink and the fashion house only use tunes the game already had
+- New York makes no sound of its own yet, apart from her steps, the birds in its trees and the Zamboni. The tower, the rink and the fashion house only use tunes the game already had
 - The tower's lights: eleven colors, eight patterns (`src/data/towerLights.ts`), and four parts that each get their own color. It gets dark while she chooses, so she sees what she is doing. After lighting it she stands at the park, where she can see all of it
 - The day and night button is a small sun or moon at the top, in the city and in the penthouse. Before she has lit the tower it isn't there. When it is night in New York it gets dark during the bus ride, and light again on the way back. Happy Town keeps its golden evening
 - On the ice: which eight tricks (spin, jump, spiral, sit spin, camel spin, axel, split jump and spread eagle), and that the pose from before is now a spiral. Every spin and jump ends gliding backward on one foot. She crosses her feet in tight curves and curves along the boards by herself instead of bumping into them. The moves are data in `src/data/skateMoves.ts`, and how fast and slippery it is is `city.skating` in `src/config.ts`. It is free, the skates are white, and the panda waits at the gate. With reduced motion she doesn't whirl around
 - The map: one map for both towns, with Happy Town on the back, sold only at the bus stop in New York. The seller (Pippa) asks once when she gets off the bus with enough money, and otherwise stands there waiting. The map opens with the Map button or the M key, outdoors and on the ice. It is painted from the same data as the streets, and the pins use the pictures from the signposts. She lands right in front of a door, so its button is already there. New York lies on its side on a wide screen, with the tower on the left. Which places are on it is data in `src/data/maps.ts`
 - To travel between the two towns she still takes the bus. The map only takes her to the bus stop
+- The Zamboni: it is parked in the corner of the rink that is closest to the city, with its own gate in the boards. At the skating gate there are two buttons, and walking up to the Zamboni works too, or its pin on the map. Dirty ice is snowy and scratched, and clean ice is blue and shiny. A little picture of the ice shows what is left, with a ring around the last spots. An arrow only shows where to drive onto the ice and where to park, never while she cleans. It cleans exactly what is under the wide part behind its back wheels, and nothing next to it. A strip too thin to drive back for gets clean by itself, but only once she is a little way off. A click on a dirty spot always drives all the way over it. If she stops early she earns nothing, but what she cleaned stays clean until she closes the game. She can do it again and again, for $25 each time. The other skaters wait at the gate, and the panda rides along on top of the tank. How much she earns and what it says is in `src/data/zamboni.ts`, and how it drives is in `src/config.ts`
+- The Zamboni looks like a real one, after Josh's photo: a big white tank with a round nose, a blue body, the seat in the back behind a dashboard, a brush at the side, and behind it the part that scrapes and washes the ice (`src/models/zamboni.ts`). It has a snowflake instead of a brand
+- When she hops off the Zamboni she looks back at it, with the ice behind it. She can't walk onto its parking mat, so the camera always has room and never ends up inside it. Close to the gate it finds its way back by itself, also when she steers a little crooked
+- When you hear the Zamboni: only while she drives it. Its motor gets higher and louder as it goes faster, almost disappears when it stands still, and switches off once it is parked and the job is done (`sound.around.zamboni` in `src/config.ts`)
 - The big rink is in the park, which grew to the south to make room for it. The gate is straight down the avenue, and from the ice she sees the skyline with the tallest tower. Where the small rink was, there is now a green square with trees, flowers and café tables
 - The rink's ends are half circles, because it had to be an oval. A real hockey rink has straighter ends: that is one number, `corner`, in `src/models/rink.ts` and in `src/data/city.ts`. The lines are those of a real hockey rink. There are no goals, so nothing is in the way
 - The three other skaters: Juno, Ollie and Tilda, how they look, and what they say after a fall (`src/data/skaters.ts`). They go around in their own lanes, do the same tricks as she can, and skate around her and each other
@@ -177,7 +182,7 @@ Run the prototype with any static server, for example `npx serve prototype`. Ope
 - One low, warm sun casts shadows (`PCFShadowMap`). A purple hemisphere light fills them.
 - Outlines are still an inverted hull: a second mesh with `side: BackSide`, pushed out along the outline normal. They are thinner than the prototype's, and dark plum instead of black.
 - Ambient occlusion and bloom are separate effects, each with its own on/off switch. Add `?look` to the game's address to get the switches and a frame counter, or `?ao=0` and `?bloom=0` to start with one off.
-- While an effect is on, the picture is drawn at 1.5 times screen size at most, to keep a full window above 60 frames per second.
+- While an effect is on, the picture is drawn at 1.5 times screen size at most, to keep a full window smooth.
 - Lanterns and signs need one small addition to the toon material, because the built-in one can only glow in a single flat color.
 
 **Color.** Three.js's default color management. The numbers in `models.js` are sRGB, so vertex colors are converted to linear on load. Color textures are marked `SRGBColorSpace`. Tone mapping stays off.
@@ -352,7 +357,9 @@ This needed changes to the engine: the light, the sky and the windows can now ch
 
 Done when she can light the tower in colors and patterns she picked, sees them from the street and from her terrace, can switch between day and night after that, and can skate and do all eight tricks on the big oval rink without getting stuck. Three others skate there without getting in each other's way, people in the stands cheer, and when she bumps into another skater both fall and get up again.
 
-Add `?start=tower` or `?start=rink` to the game's address to start there.
+She can also drive the Zamboni: clean all of the ice, park it, and earn $25.
+
+Add `?start=tower`, `?start=rink` or `?start=zamboni` to the game's address to start there.
 
 ### 11. New York: the fashion show
 

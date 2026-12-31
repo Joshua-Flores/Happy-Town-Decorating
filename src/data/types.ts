@@ -118,11 +118,13 @@ export interface Place {
   /** People who walk around stay this far away from it, if that isn't as far as from other doors. */
   keepOff?: number;
   button: string;
+  /** Something else she can do there. It gets its own button. */
+  also?: { button: string; leads: Door };
   /** What happens: meet the client of the level, talk to whoever sells the map at `facing`, or go in through a door. */
   leads: { to: 'client' } | { to: 'map' } | Door;
 }
 /** Go into your house, into one of the shops in shops.ts, into the office building, into the zoo after buying a ticket from whoever stands at `facing`, up to the penthouse after buying it from the doorman there, or onto the bus to the other world, to the lights of the tallest tower, onto the ice, or into the fashion house. `out` is where you stand when you come out again. */
-export type Door = { to: 'home' | 'zoo' | 'office' | 'penthouse' | 'bus' | 'tower' | 'rink' | 'fashion'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] };
+export type Door = { to: 'home' | 'zoo' | 'office' | 'penthouse' | 'bus' | 'tower' | 'rink' | 'zamboni' | 'fashion'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] };
 /** The same, for finding the door you come out of. */
 export type DoorTo = { to: Exclude<Door['to'], 'shop'> } | { to: 'shop'; shop: string };
 
@@ -187,6 +189,8 @@ export interface City extends Outdoors {
   buildings: Building[];
   /** The ice she can skate on: its middle, how far she can go from there along its length and its width, and how round its corners are. */
   rink: { at: [number, number]; half: [number, number]; corner: number };
+  /** Where the Zamboni is parked, next to the ice. `facing` is straight through its gate. */
+  zamboni: { at: [number, number]; facing: number };
   /** Paved in another way than the sidewalks. */
   squares: Area[];
   lawns: Area[];

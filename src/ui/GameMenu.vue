@@ -8,9 +8,9 @@ import { forTouch } from './words';
 const { game, state } = useGame();
 const go = useTemplateRef('go'), started = ref(new Set<string>()); // which of them you have played already
 /** Her two homes count as two places. */
-const here = computed(() => (state.value.skating ? 'rink' : state.value.place === 'home' ? state.value.home : state.value.place)), penthouse = computed(() => here.value === 'penthouse');
+const here = computed(() => (state.value.driving ? 'zamboni' : state.value.skating ? 'rink' : state.value.place === 'home' ? state.value.home : state.value.place)), penthouse = computed(() => here.value === 'penthouse');
 const again = computed(() => started.value.has(here.value));
-const back = computed(() => (penthouse.value || state.value.skating || state.value.place === 'fashion' ? 'the city' : state.value.place === 'city' ? 'Happy Town' : 'town'));
+const back = computed(() => (penthouse.value || state.value.skating || state.value.driving || state.value.place === 'fashion' ? 'the city' : state.value.place === 'city' ? 'Happy Town' : 'town'));
 const decorating = computed(() => state.value.place === 'job' || state.value.place === 'home' || !!state.value.office?.decorating);
 /** She has a map, and is somewhere it shows. */
 const mapped = computed(() => state.value.owned.includes(townMap.id) && (state.value.place === 'town' || state.value.place === 'city'));
@@ -19,6 +19,7 @@ const help = computed((): [string[], string][] => {
   const { place, office, shop } = state.value, outside = place === 'town' || place === 'job' || place === 'zoo' || place === 'city', boss = office?.boss, click = touch ? ['Tap'] : ['Click'];
   const act = (withKey: string, withFinger: string): [string[], string] => (touch ? [['Tap'], withFinger] : [['E'], withKey]);
   const rows: [string[], string][] = [[['Drag'], 'Look around'], touch ? [['Tap'], outside ? 'The ground, to walk there' : 'The floor, to walk there'] : [['W', 'A', 'S', 'D'], 'Walk, or click the ground']];
+  if (state.value.driving) return [rows[0], touch ? [['Tap'], 'The ice, to drive there'] : [['W', 'A', 'S', 'D'], 'Drive, or click the ice'], [['White'], 'Dirty ice in the little picture. Blue is clean'], act('Stop driving', '“Stop driving”, to get off')];
   if (state.value.skating) {
     const ice: [string[], string][] = [rows[0], touch ? [['Tap'], 'The ice, to glide there'] : [['W', 'A', 'S', 'D'], 'Skate, or click the ice']];
     return [...ice, touch ? [['Tap'], 'A trick, to do it'] : [['1', '–', '8'], 'Tricks. Space is a jump'], act('Leave the ice', '“Leave the ice”, to stop')];
@@ -63,7 +64,7 @@ function clear() { game.clearStreet(); game.closeMenu(); }
       <dl>
         <template v-for="[keys, what] in help" :key="what"><dt><kbd v-for="k in keys" :key="k">{{ k }}</kbd></dt><dd>{{ what }}</dd></template>
       </dl>
-      <button ref="go" class="go" @click="play">{{ decorating ? (again ? 'Keep decorating' : 'Start decorating') : state.place === 'shop' ? 'Keep shopping' : state.place === 'fashion' ? 'Keep going' : state.skating ? 'Keep skating' : state.place === 'bus' ? 'Keep riding' : again ? 'Keep exploring' : 'Start exploring' }}</button>
+      <button ref="go" class="go" @click="play">{{ decorating ? (again ? 'Keep decorating' : 'Start decorating') : state.place === 'shop' ? 'Keep shopping' : state.place === 'fashion' ? 'Keep going' : state.driving ? 'Keep driving' : state.skating ? 'Keep skating' : state.place === 'bus' ? 'Keep riding' : again ? 'Keep exploring' : 'Start exploring' }}</button>
       <div class="more">
         <button @click="game.openMaker()">Change your character</button>
         <button :aria-pressed="!state.soundOn" @click="game.toggleSound()">{{ state.soundOn ? 'Sound on' : 'Sound off' }}</button>

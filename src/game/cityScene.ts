@@ -16,6 +16,10 @@ import { buildingPlace, buildingTrim, buildingWalls, paintFacade, skyline } from
 import { pigeon, pigeonWing } from '../models/city';
 import { cityGround, daySky, nightSky } from '../models/cityGround';
 import { hockeyLines } from '../models/rink';
+import { around } from '../models/rinkShape';
+import { downArrow, gateLeaf, zamboni, zamboniWheel, ZAMBONI } from '../models/zamboni';
+import { IceSheet } from './iceSheet';
+import type { Zamboni } from './zamboni';
 import type { Passerby } from './crowd';
 import { CrowdBodies } from './crowdBodies';
 import { IceLines } from './iceLines';
@@ -32,6 +36,9 @@ import { WalkingBody } from './walkingBody';
 import { heightAt } from './walker';
 
 const made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}): Model => { const g = new MeshBuilder(); fn(g); return makeModel(g, o); };
+
+/** Where the boards would be, in the middle of the gate for the Zamboni. */
+function middleOfGate({ rink, zamboni: { at, facing } }: City): [number, number] { const f = [Math.sin(facing), Math.cos(facing)], edge = around(rink); let best: [number, number] = [0, 0], least = Infinity; for (let i = 0; i < 4000; i++) { const [x, z] = edge(i / 4000, 0.75), p: [number, number] = [x + rink.at[0], z + rink.at[1]], dx = p[0] - at[0], dz = p[1] - at[1], off = Math.abs(dx * f[1] - dz * f[0]); if (dx * f[0] + dz * f[1] > 0 && Math.hypot(dx, dz) < 9 && off < least) { least = off; best = p; } } return best; }
 
 /** Somebody who always stands in the same spot. */
 export interface Host { who: Extract<Who, 'doorman' | 'mapSeller'>; at: [number, number]; facing: number; happy: boolean }
@@ -111,6 +118,10 @@ export class CityScene {
   private readonly onIce = new Map<string, { look: Look; body: SkatingBody }>();
   readonly fans: Fans;
   readonly ice: IceLines;
+  readonly sheet: IceSheet;
+  /** The Zamboni, its wheels, the two halves of its gate, and the arrow over where she has to go. */
+  private readonly machine: { body: Prop; wheels: Prop[]; doors: { leaf: Prop; at: Mat4; side: number }[]; arrow: Prop };
+  private opened = 0;
 
   /** The people who always stand in the same spot. */
   private readonly standing: Map<Who, Record<'calm' | 'happy', Prop>>;
@@ -123,7 +134,13 @@ export class CityScene {
     standSigns(city.signs, renderer, stand);
     for (const n of city.notices) stand(paintedWords(renderer, n.text, n.picture, n.wide, n.wide * 0.255), M4.of(M4.move(...n.at), M4.ry(n.turn)));
     this.ice = new IceLines(scene, renderer, city.rink);
+    this.sheet = new IceSheet(scene, renderer, city.rink);
     this.fans = new Fans(scene, city);
+    const { gate } = CONFIG.city.zamboni, wheel = made(zamboniWheel), leaf = made(gateLeaf(gate.wide / 2)), { at: [px, pz], facing: way } = city.zamboni, across = [Math.cos(way), -Math.sin(way)], [ex, ez] = middleOfGate(city);
+    this.machine = {
+      body: stand(new Prop(made(zamboni)), M4.of(M4.move(px, 0, pz), M4.ry(way))), wheels: [0, 1, 2, 3].map(() => stand(new Prop(wheel), M4.id())), arrow: stand(new Prop(made(downArrow, { castShadow: false })), M4.id()),
+      doors: [-1, 1].map((side) => ({ side, leaf: stand(new Prop(leaf), M4.id()), at: M4.of(M4.move(ex + across[0] * side * (gate.wide / 2), 0, ez + across[1] * side * (gate.wide / 2)), M4.ry(way + (side > 0 ? Math.PI : 0))) })),
+    };
     this.lamps.push(...this.fans.props);
     stand(new Prop(made(hockeyLines, { line: 0, castShadow: false })), M4.move(city.rink.at[0], 0, city.rink.at[1]));
     this.birds = new Birds(city.things, stand);
@@ -136,11 +153,12 @@ export class CityScene {
     this.lights = new Lights(scene, { at: [0, 0, 0], half: 60, tall: 50 }, light, 0);
   }
 
-  draw(eye: Vec3, yaw: number, { her, look, people, lit, hosts, goTo, now, calm, dark, design, stance, friends, cheer }: { her: { feet: Vec3; facing: number; walked: number; pace: number }; look: Look; people: Passerby[]; lit: Passerby | null; /** Where the doorman and the map seller stand, where they look, and whether they smile. */ hosts: Host[]; goTo: [number, number] | null; now: number; calm: boolean; /** 0 by day and 1 at night. */ dark: number; design: TowerDesign | null; /** How she stands on the ice, while she is on it. */ stance: Stance | null; /** The other skaters. */ friends: { id: string; look: Look; stance: Stance }[]; /** For how many more seconds everybody in the stands cheers. */ cheer: number }): void {
+  draw(eye: Vec3, yaw: number, { her, look, people, lit, hosts, goTo, now, calm, dark, design, stance, friends, cheer, drive }: { /** The Zamboni, whether she drives it, and how much time has passed. */ drive: { it: Zamboni; on: boolean; dt: number }; her: { feet: Vec3; facing: number; walked: number; pace: number }; look: Look; people: Passerby[]; lit: Passerby | null; /** Where the doorman and the map seller stand, where they look, and whether they smile. */ hosts: Host[]; goTo: [number, number] | null; now: number; calm: boolean; /** 0 by day and 1 at night. */ dark: number; design: TowerDesign | null; /** How she stands on the ice, while she is on it. */ stance: Stance | null; /** The other skaters. */ friends: { id: string; look: Look; stance: Stance }[]; /** For how many more seconds everybody in the stands cheers. */ cheer: number }): void {
     const { scene, standing, city } = this, { step: stride, shadow: { ahead }, walk } = CONFIG.town, { size, fly, peck } = CONFIG.city.pigeons;
     if (this.you?.look !== look) { this.you?.body.dispose(); this.you = { look, body: new WalkingBody(scene, walkingModels(look), KID) }; }
     this.you!.body.show(her.feet, her.facing, her.walked, her.pace / walk, now, calm, stride);
     this.you!.body.visible = !stance;
+    this.drive(drive, now, calm);
     this.skate('her', stance, look);
     for (const f of friends) this.skate(f.id, f.stance, f.look);
     this.fans.live(cheer, now, calm);
@@ -159,10 +177,27 @@ export class CityScene {
     this.lights.blend(CONFIG.city.light, CONFIG.city.night.light, dark);
     for (const p of this.lamps) p.dusk(dark);
     this.ice.dim(dark);
+    this.sheet.dim(dark);
     this.glow?.show(design, dark, now, calm);
     this.lights.shadowsAround([eye[0] - Math.sin(yaw) * ahead, eye[2] - Math.cos(yaw) * ahead]);
     this.renderer.show(scene, CONFIG.city.far);
     this.renderer.draw();
+  }
+
+  /** The Zamboni, with her on it when she drives. */
+  private drive({ it, on, dt }: { it: Zamboni; on: boolean; dt: number }, now: number, calm: boolean): void {
+    const { body, wheels, doors, arrow } = this.machine, { doors: { open, ease }, hands, arrow: { high, hop, speed } } = CONFIG.city.zamboni, { at, tip } = it.stands, { wheel: { r, front, back }, seat } = ZAMBONI;
+    const m = M4.of(M4.move(...at), M4.ry(it.facing), M4.rx(tip));
+    body.setMatrix(m);
+    wheels.forEach((w, i) => { const { x, z } = i < 2 ? front : back; w.setMatrix(M4.of(m, M4.move(i % 2 ? x : -x, r, z), M4.ry(i < 2 ? it.steer : 0), M4.rx(it.rolled / r))); });
+    this.opened += ((on ? 1 : 0) - this.opened) * (calm ? 1 : 1 - Math.exp(-dt * ease));
+    for (const { leaf, at: hinge, side } of doors) leaf.setMatrix(M4.of(hinge, M4.ry(-side * open * this.opened)));
+    const { target } = it;
+    arrow.visible = on && !!target;
+    if (target) arrow.setMatrix(M4.of(M4.move(target[0], high + (calm ? 0 : Math.abs(Math.sin(now * speed)) * hop), target[1]), M4.ry(calm ? 0 : now * 1.6)));
+    if (!on) return;
+    const turn = it.steer * 0.5;
+    this.you!.body.pose(M4.pt(m, [seat[0], seat[1] - KID.hip[1] + 0.1, seat[2]]), it.facing, { lean: 0.06, legs: [-1.42, -1.42], arms: [-0.12, -0.12], reach: [hands + turn, hands - turn] });
   }
 
   /** Somebody on the ice. */

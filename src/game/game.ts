@@ -26,6 +26,7 @@ import { Renderer, type View } from '../engine/renderer';
 import { GROWN_UP } from '../models/avatar';
 import { placeOf, ray, type Item, type ThingId } from './aiming';
 import { around, fading, together, type Around } from './around';
+import { zamboniJob } from '../data/zamboni';
 import { TRICKS } from '../data/skateMoves';
 import type { Bubble, GameApi, HudState, Picture, SelectionSpot, TrayItem, Trick, Used } from './api';
 import { BusRide } from './busRide';
@@ -145,14 +146,14 @@ export class Game implements GameApi {
     };
     this.last = this.score();
     this.happyAtFirst = this.last.happy;
-    this.state = { place: 'town', home: 'house', ...this.purse, shop: null, office: null, drawing: null, animal: null, near: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, picking: false, used: this.bar.used, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, map: null, lights: null, fashion: null, night: this.night.choice, skating: false, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
+    this.state = { place: 'town', home: 'house', ...this.purse, shop: null, office: null, drawing: null, animal: null, near: null, nearAlso: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, picking: false, used: this.bar.used, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, map: null, lights: null, fashion: null, night: this.night.choice, skating: false, driving: null, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
     this.townView = this.stroll.walker.view(0);
     this.controls = new Controls(canvas, {
       look: (dx, dy) => (this.outdoors?.walker ?? this.you).lookBy(dx, dy),
       dragStart: () => this.you.stop(), // in town you can look around while you walk
       click: (again) => this.click(again),
       walkKey: () => { this.you.stop(); this.outdoors?.walker.stop(); },
-      act: (key) => { if (this.state.skating && key === ' ') { this.trick('jump'); return; } if (this.outdoors || this.visiting || this.atOffice || this.riding) this.act(); else if (key === 'e') this.openPicker(); },
+      act: (key) => { if (this.state.driving && key !== 'e') return; if (this.state.skating && key === ' ') { this.trick('jump'); return; } if (this.outdoors || this.visiting || this.atOffice || this.riding) this.act(); else if (key === 'e') this.openPicker(); },
       spin: (a) => this.decor?.spin(a),
       cancel: () => { this.pet.pick(false); if (this.decor?.hold) this.decor.cancel(); else this.decor?.select(null); },
       map: () => this.openMap(),
@@ -184,7 +185,7 @@ export class Game implements GameApi {
   private get inCity(): CityVisit | null { return this.state.place === 'city' ? this.newYork : null; }
   /** The fashion house, while she is in it. */
   private get atFashion(): FashionVisit | null { return this.state.place === 'fashion' ? this.fashion : null; }
-  private get city(): CityVisit { return (this.newYork ??= new CityVisit(city, this.renderer, this.pet, this.outside, this.night)); }
+  private get city(): CityVisit { return (this.newYork ??= new CityVisit(city, this.renderer, this.pet, this.outside, this.night, () => this.paidForIce())); }
   /** Walking around outside and seen from behind, in either world. */
   private get outdoors(): Stroll | null { return this.inTown ? this.stroll : this.inCity?.stroll ?? null; }
   /** Her house or her penthouse, whichever she is in. */
@@ -196,7 +197,7 @@ export class Game implements GameApi {
   private get decor(): Decorator | null { if (this.atOffice) return this.atOffice.isDecorating ? this.atOffice.decor : null; return this.outdoors || this.riding || this.visiting || this.atFashion ? null : this.state.place === 'home' ? this.home.decor : this.street; }
   private townView: View;
   private nameTheView(): void {
-    this.canvas.setAttribute('aria-label', this.state.skating ? 'On the ice. Skate with W A S D, turn with the arrow keys or by dragging. Do tricks with ' + TRICKS.map((t, i) => `${i + 1}: ${t.name}`).join(', ') + '. Press E to leave the ice.' : this.atFashion ? `${fashion.name}. Dress three models for a fashion show.` : this.riding ? 'On the bus. Look around by dragging or with the arrow keys. Press E to skip the ride.' : this.outdoors
+    this.canvas.setAttribute('aria-label', this.state.driving ? 'Driving the Zamboni. Drive with W A S D, turn with the arrow keys or by dragging. Clean all of the ice, and then park where it was. Press E to stop.' : this.state.skating ? 'On the ice. Skate with W A S D, turn with the arrow keys or by dragging. Do tricks with ' + TRICKS.map((t, i) => `${i + 1}: ${t.name}`).join(', ') + '. Press E to leave the ice.' : this.atFashion ? `${fashion.name}. Dress three models for a fashion show.` : this.riding ? 'On the bus. Look around by dragging or with the arrow keys. Press E to skip the ride.' : this.outdoors
       ? `${(this.inCity?.city ?? this.town).name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E next to a person or a door.`
       : this.atZoo ? `${zoo.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E at a fence to learn about the animals, or next to a person to talk.`
       : this.atOffice ? `${building.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E to talk to ${building.boss.name}. In your own office, click something to move, turn or delete it.`
@@ -242,7 +243,8 @@ export class Game implements GameApi {
   endDrawing(src: string | null): void { this.tell({ drawing: null }); if (src) { this.atOffice?.keepDrawing(src); this.sound.play('wish'); } this.focus(); }
   nameOffice(name: string | null): void { this.atOffice?.nameIt(name); this.focus(); }
 
-  act(): void { if (this.atFashion) this.atFashion.skip(); else if (this.state.skating) this.leaveIce(); else if (this.riding) this.riding.skip(); else if (this.atOffice) this.atOffice.talk(); else if (this.shopping) this.shopping.talk(); else (this.atZoo ?? this.outdoors)?.act(); }
+  act(): void { if (this.atFashion) this.atFashion.skip(); else if (this.state.driving) this.endDrive(false); else if (this.state.skating) this.leaveIce(); else if (this.riding) this.riding.skip(); else if (this.atOffice) this.atOffice.talk(); else if (this.shopping) this.shopping.talk(); else (this.atZoo ?? this.outdoors)?.act(); }
+  actAlso(): void { if (!this.state.driving && !this.state.skating) this.outdoors?.actAlso(); }
   answer(n: number): void { (this.visiting ?? this.atOffice ?? this.atFashion ?? this.outdoors)?.answer(n); if (!this.state.shop?.browsing) this.focus(); }
 
   /** The first time, the menu opens by itself to show how decorating works. */
@@ -272,7 +274,7 @@ export class Game implements GameApi {
     const toCity = this.inTown;
     this.leaveFor(() => {
       if (door.to === 'shop') this.enterShop(door.shop);
-      else ({ home: () => this.enterHome(), penthouse: () => this.enterHome('penthouse'), zoo: () => this.enterZoo(), office: () => this.enterOffice(), tower: () => this.openLights(), rink: () => this.enterRink(), fashion: () => this.enterFashion(), bus: () => this.enterBus(toCity) })[door.to]();
+      else ({ home: () => this.enterHome(), penthouse: () => this.enterHome('penthouse'), zoo: () => this.enterZoo(), office: () => this.enterOffice(), tower: () => this.openLights(), rink: () => this.enterRink(), zamboni: () => this.enterZamboni(), fashion: () => this.enterFashion(), bus: () => this.enterBus(toCity) })[door.to]();
     });
   }
 
@@ -326,6 +328,25 @@ export class Game implements GameApi {
   }
   private leaveIce(): void { if (!this.fade) this.leaveFor(() => { this.city.stopSkating(); this.tell({ skating: false, faded: false }); this.nameTheView(); this.focus(); }); }
   trick(is: Trick): void { this.city.skater?.do(is); this.focus(); }
+
+  // ---------- driving the Zamboni ----------
+  enterZamboni(): void {
+    if (!this.inCity) this.enterCity();
+    this.controls.stop();
+    this.pet.pick(false);
+    this.city.startDriving();
+    this.tell({ driving: { step: 'out', clean: this.city.zamboni.ice.done }, near: 'Stop driving', faded: false });
+    this.nameTheView();
+    this.nothingOver();
+  }
+  /** Off the Zamboni. Unless the ice is clean and it is parked, she hasn't earned anything. */
+  endDrive(skate: boolean): void { if (!this.fade && this.state.driving) this.leaveFor(() => { this.city.stopDriving(); this.tell({ driving: null, faded: false }); if (skate) { this.enterRink(); this.focus(); return; } this.nameTheView(); this.focus(); }); }
+  private paidForIce(): void { this.keep(earn(this.purse, zamboniJob.pay)); this.sound.play('wish'); }
+  get ice(): GameApi['ice'] {
+    if (!this.state.driving) return null;
+    const { zamboni: { ice, at, facing, lastBit }, city: { zamboni: home } } = this.city, { cells, wide, deep } = ice;
+    return { cells, wide, deep, at: ice.part(at), facing, home: ice.part(home.at), last: lastBit && ice.part(lastBit) };
+  }
 
   /** Goes straight onto the bus: to New York, or back to Happy Town. */
   enterBus(toCity: boolean): void {
@@ -440,6 +461,7 @@ export class Game implements GameApi {
     this.you.stop();
     if (place === 'home' && home === 'house') this.pet.leaving(); else this.pet.pick(false);
     if (place === 'home' && home === 'penthouse') { this.leaveFor(() => this.enterCity('penthouse')); return; }
+    if (this.state.driving) { this.endDrive(false); return; }
     if (this.state.skating) { this.leaveIce(); return; }
     if (this.atFashion) { this.maker.close(); this.leaveFor(() => { this.enterCity('fashion'); this.tell({ fashion: null }); this.rescore(); this.focus(); }); return; }
     this.inCity?.stroll.bye();
@@ -458,7 +480,7 @@ export class Game implements GameApi {
   /** Covers the screen, then goes somewhere else. */
   private leaveFor(then: () => void): void {
     this.controls.stop();
-    this.tell({ faded: true, photo: null, menuOpen: false, map: null, near: null, talk: null });
+    this.tell({ faded: true, photo: null, menuOpen: false, map: null, near: null, nearAlso: null, talk: null });
     this.fade = { at: this.now + CONFIG.town.enter.fade, then };
   }
 
@@ -472,14 +494,15 @@ export class Game implements GameApi {
   }
   closeMap(): void { this.tell({ map: null }); this.focus(); }
   travel(name: string): void {
-    const { outdoors, inCity, fade } = this, { map, skating } = this.state, spot = map && MAPS[map.world].spots.find((s) => s.name === name);
+    const { outdoors, inCity, fade } = this, { map, skating, driving } = this.state, spot = map && MAPS[map.world].spots.find((s) => s.name === name);
     if (!outdoors || !spot || fade) return;
     this.leaveFor(() => {
       if (skating) inCity?.stopSkating();
+      if (driving) inCity?.stopDriving();
       const { at, facing } = arrivalOf(inCity?.city ?? this.town, spot);
       outdoors.arrive(at, facing);
       if (inCity) inCity.enter(); else this.pet.arrive(this.walkerNow, this.townGround, null);
-      this.tell({ skating: false, faded: false });
+      this.tell({ skating: false, driving: null, faded: false });
       this.nameTheView();
       this.focus();
     });
@@ -598,6 +621,7 @@ export class Game implements GameApi {
   private hearAround(at: [number, number] | null | 'zoo' | 'city'): void {
     const { birds, ducks, murmur } = CONFIG.sound.around, { done } = CONFIG.happiness, guests = clamp((this.last.happy - this.happyAtFirst) / (done - this.happyAtFirst), 0, 1);
     const side = ([x, z]: [number, number]) => this.from([x, 0, z]).pan;
+    this.hearZamboni(at === 'city' ? this.city.motor : null);
     if (at === 'zoo') {
       const [x, , z] = this.you.view.pos, here = together(this.zoo!.site.homes.flatMap((h) => (h.home.birds ? [h.at] : [])), [x, z], birds.zoo);
       this.sound.hum('birds', birds.loud * here.much, side(here.at));
@@ -619,6 +643,13 @@ export class Game implements GameApi {
     if (duck?.much && !first) this.sound.play(Math.random() < ducks.laugh ? 'duck-laugh' : 'duck', { loud: ducks.loud * duck.much, from: { pan: side(duck.at), far: 0 } });
   }
 
+  /** She sits right on top of it, so it is never to one side. */
+  private hearZamboni(motor: number | null): void {
+    const { loud, idle, wheels, rate: [low, high] } = CONFIG.sound.around.zamboni, k = motor ?? 0;
+    this.sound.hum('zamboni', motor === null ? 0 : loud * (idle + (1 - idle) * k), 0, low + (high - low) * k);
+    this.sound.hum('zamboni-wheels', wheels * k);
+  }
+
   private placed(kind: DecorationId, item: Item<DecorationId> | null): void {
     const { lines } = this.level.client, before = this.last, s = this.rescore(), full = CONFIG.happiness.done;
     this.putDown(kind, item && placeOf(this.level, item.spot));
@@ -637,6 +668,7 @@ export class Game implements GameApi {
     if (this.atOffice) { const what = this.atOffice.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
     if (this.state.place === 'home') { const what = this.home.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
     if (this.riding) return; // a drag looks around, and there is nothing to click
+    if (this.state.driving) { this.city.driveTo(this.view.pos, this.pointing()); return; }
     if (this.overPanda()) { this.decor?.select(null); this.clickPanda(); return; }
     const picked = this.pet.isPicked;
     this.pet.pick(false);
@@ -675,7 +707,7 @@ export class Game implements GameApi {
   private tell(change: Partial<HudState>): void { this.state = { ...this.state, ...change }; this.stateListeners.forEach((fn) => fn(this.state)); }
 
   // ---------- each frame ----------
-  /** A menu, a card or the character maker is open, so fewer frames are enough. Pictures for it come one per frame, so those are finished first. */
+  /** A menu, a card or the character maker is open, so `CONFIG.frames.menus` frames are enough. Pictures for it come one per frame, so those are finished first. */
   private get isResting(): boolean {
     const { menuOpen, map, making, picking, shop, animal, drawing, office, place } = this.state;
     if (!(menuOpen || map || making || picking || shop?.browsing || shop?.looking || animal || drawing || office?.naming)) return false;

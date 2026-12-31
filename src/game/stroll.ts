@@ -104,7 +104,7 @@ export class Stroll {
     const near = this.town.places.filter((p) => off(p) < p.reach).sort((a, b) => off(a) - off(b))[0] ?? this.someoneNear();
     if (near === this.near) return;
     this.near = near;
-    this.on.tell({ near: near && (isPerson(near) ? `Talk to ${near.who.name}` : near.button) });
+    this.on.tell({ near: near && (isPerson(near) ? `Talk to ${near.who.name}` : near.button), nearAlso: (near && !isPerson(near) && near.also?.button) || null });
   }
 
   /** The closest person in front of her. */
@@ -117,6 +117,9 @@ export class Stroll {
   /** The button that shows when you are close to a door or a person. */
   act(): void { if (this.near && !this.busy) { if (isPerson(this.near)) this.chat(this.near); else this.use(this.near); } }
 
+  /** The second button, at a place where she can do two things. */
+  actAlso(): void { if (this.near && !this.busy && !isPerson(this.near) && this.near.also) { this.walker.stop(); this.on.chime([587, 784]); this.on.go(this.near.also.leads); } }
+
   /** A click: on a person or a door it takes you there, and anywhere else you walk to that spot. */
   click(from: Vec3, d: Vec3): void {
     const client = this.party?.level.door.client ?? [0, 0, 0], someone = this.pointedAt(from, d);
@@ -125,7 +128,8 @@ export class Stroll {
     const place = this.town.places.find((p) => { const c: Vec3 = p.leads.to === 'client' ? [client[0], 0.85, client[2]] : p.facing, q = V.sub(c, from), t = V.dot(q, d); return t > 0 && Math.sqrt(Math.max(0, V.dot(q, q) - t * t)) < (p.leads.to === 'client' ? 0.75 : 1.1); });
     if (place) {
       if (place === this.near) { this.use(place); return; }
-      this.walker.walkTo(this.spotAt(place), () => this.use(place));
+      // Where she can do two things, she walks up to it and then chooses.
+      this.walker.walkTo(this.spotAt(place), place.also ? null : () => this.use(place));
     } else if (d[1] < -0.02) {
       const t = Math.min(CONFIG.town.clickFar, -from[1] / d[1]);
       this.walker.walkTo([from[0] + d[0] * t, from[2] + d[2] * t]);

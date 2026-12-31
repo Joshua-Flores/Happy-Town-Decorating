@@ -23,6 +23,7 @@ import TowerPanel from './TowerPanel.vue';
 import TownButtons from './TownButtons.vue';
 import TurnSideways from './TurnSideways.vue';
 import WishList from './WishList.vue';
+import ZamboniPanel from './ZamboniPanel.vue';
 import ZooCard from './ZooCard.vue';
 import { useGame } from './useGame';
 import { useTaps } from './useTaps';
@@ -50,6 +51,7 @@ const look = new URLSearchParams(location.search).has('look');
     <MapCard v-if="state.map" />
     <ZooCard v-if="state.animal" :key="state.animal" :id="state.animal" />
     <SkateButtons v-if="state.skating && !state.menuOpen && !state.faded" />
+    <ZamboniPanel v-if="state.driving && !state.menuOpen && !state.map && !state.faded" />
     <PlaceHint />
     <ItemButtons />
     <PandaButtons />

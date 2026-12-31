@@ -3,6 +3,7 @@ import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { C, lit, PI, rgb, shade } from './palette';
 import { rink, standLong, standShort } from './rink';
+import { zamboniPad } from './zamboni';
 import { awning } from './shops';
 import type { TownModel } from './town';
 
@@ -287,7 +288,7 @@ export const CITY_MODELS = {
   taxi: car('#FFC62E', true), carRed: car('#E2504A'), carBlue: car('#5AA0DE'), carMint: car('#74C9A8'), carWhite: car('#F6F1F4'),
   doubleDecker: { solid: box(BUS.wide, BUS.long, 3.2), build: doubleDecker },
   brownstoneRed: brownstone('#B4604C', '#2F7D6B'), brownstoneBrown: brownstone('#97654C', '#C23B3B'), brownstoneCream: brownstone('#D9B48C', '#4B6CB0'), brownstoneRose: brownstone('#C27B78', '#5B3A8E'),
-  theatre, library, fashionHouse, rink, standLong, standShort, goldenSkater, bigApple, parkArch, lobbyCanopy, cityLamp, trafficLight, hydrant, postBox, trashCan, newsstand, mapStand, snackCart, planter, ironFence, busStop, railPost, railDeck,
+  theatre, library, fashionHouse, rink, zamboniPad, standLong, standShort, goldenSkater, bigApple, parkArch, lobbyCanopy, cityLamp, trafficLight, hydrant, postBox, trashCan, newsstand, mapStand, snackCart, planter, ironFence, busStop, railPost, railDeck,
   cafeTableRed: cafeTable('#E8536A'), cafeTableBlue: cafeTable('#4F92D6'), cafeTableYellow: cafeTable('#F2B53C'),
   flagSun: flag(['#FFC83D', '#FF9A2B']), flagSea: flag(['#6CB9EC', '#FFFFFF', '#3E7FC4']), flagLeaf: flag(['#8CCB5E', '#FFFFFF', '#3E9A5B']), flagRose: flag(['#F487B0', '#E8536A']), flagPlum: flag(['#9A66D0', '#FFFFFF']),
 } satisfies Record<string, TownModel>;

@@ -55,6 +55,7 @@ kbd{display:grid;place-items:center;min-width:25px;height:25px;padding:3px 5px 0
 #photo h2{font-size:30px;color:var(--red)}#photo button{height:56px;padding:4px 28px 0;border-radius:28px;background:var(--gold);font:400 21px "Bagel Fat One",Grandstander,sans-serif}
 #photo .next{display:flex;flex-wrap:wrap;gap:10px}#photo .quiet{background:#F6EEF2}
 #near,#talk{position:fixed;left:50%;bottom:calc(26px + var(--notch-b));transform:translateX(-50%)}#near.above{bottom:calc(94px + var(--notch-b))}
+#also{position:fixed;left:50%;bottom:calc(98px + var(--notch-b));transform:translateX(-50%);height:52px;padding:4px 26px 0;border-radius:26px;background:#fff;color:var(--ink);font:400 20px "Bagel Fat One",Grandstander,sans-serif;box-shadow:0 5px 0 rgba(43,27,61,.35);white-space:nowrap}#also:hover{background:#F1E6EE}
 #near{height:60px;padding:4px 30px 0;border-radius:30px;background:var(--gold);font:400 22px "Bagel Fat One",Grandstander,sans-serif;box-shadow:0 5px 0 rgba(43,27,61,.35);white-space:nowrap}
 #talk{display:grid;justify-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:18px 22px 20px;border-radius:26px;background:var(--plum);color:#fff;text-align:center}
 #talk div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
@@ -88,7 +89,7 @@ kbd{display:grid;place-items:center;min-width:25px;height:25px;padding:3px 5px 0
 #photo h2{margin-bottom:6px;font-size:25px}#photo button{height:48px;padding:4px 16px 0;font-size:18px}
 #photo .next{flex-direction:column}
 #near,#talk{bottom:calc(14px + var(--notch-b))}
-#near{height:52px}
+#near{height:52px}#also{bottom:calc(76px + var(--notch-b));height:46px}
 #talk{gap:8px;padding:12px 18px 14px}
 #talk button{min-height:46px}
 }
@@ -103,3 +104,6 @@ kbd{display:grid;place-items:center;min-width:25px;height:25px;padding:3px 5px 0
 @media (pointer:coarse){#tray button{touch-action:pan-x}}
 /* On a phone there is only room for the name of the place. */
 @media (max-width:480px){#corner .roomy{display:none}}
+/* While she drives, the way out isn't where she clicks. */
+#near.quiet{left:auto;right:max(20px,var(--notch-r));transform:none;height:44px;padding:4px 18px 0;border-radius:22px;background:var(--plum);color:#fff;font:inherit;box-shadow:none}
+#near.quiet:hover{background:#4C3266}

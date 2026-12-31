@@ -38,11 +38,11 @@ export class WalkingBody {
     this.visible = true;
   }
 
-  /** Standing or sitting still in a pose: how far they lean forward from their hips, each leg back, and each arm up from their side. All of it in radians. */
-  pose(at: Vec3, facing: number, { lean, legs, arms }: { lean: number; legs: [number, number]; arms: [number, number] }): void {
+  /** Standing or sitting still in a pose: how far they lean forward from their hips, each leg back, and each arm up from their side. `reach` is how far each arm goes forward. All of it in radians. */
+  pose(at: Vec3, facing: number, { lean, legs, arms, reach = [0, 0] }: { lean: number; legs: [number, number]; arms: [number, number]; reach?: [number, number] }): void {
     const { hip, shoulder } = this.joints, base = M4.of(M4.move(...at), M4.ry(facing)), body = M4.of(base, M4.move(0, hip[1], 0), M4.rx(lean), M4.move(0, -hip[1], 0));
     this.trunk.setMatrix(body);
-    SIDES.forEach((s, i) => { this.legs[i].setMatrix(M4.of(base, M4.move(s * hip[0], hip[1], 0), M4.rx(legs[i]), M4.move(-s * hip[0], -hip[1], 0))); this.arms[i].setMatrix(M4.of(body, M4.move(s * shoulder[0], shoulder[1], 0), M4.rz(s * arms[i]), M4.move(-s * shoulder[0], -shoulder[1], 0))); });
+    SIDES.forEach((s, i) => { this.legs[i].setMatrix(M4.of(base, M4.move(s * hip[0], hip[1], 0), M4.rx(legs[i]), M4.move(-s * hip[0], -hip[1], 0))); this.arms[i].setMatrix(M4.of(body, M4.move(s * shoulder[0], shoulder[1], 0), M4.rx(-reach[i]), M4.rz(s * arms[i]), M4.move(-s * shoulder[0], -shoulder[1], 0))); });
     this.visible = true;
   }
 

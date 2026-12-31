@@ -4,6 +4,7 @@ import type { ColorId } from '../data/colors';
 import type { FurnitureId } from '../data/furniture';
 import type { PandaLook, PandaPart } from '../data/panda';
 import type { ProductId } from '../data/clothes';
+import type { DriveStep } from '../data/zamboni';
 import type { TowerDesign } from '../data/towerLights';
 import type { WareId } from '../data/wares';
 import type { DecorationId, WorldId } from '../data/types';
@@ -57,6 +58,8 @@ export interface HudState {
   animal: AnimalId | null;
   /** What the button says when you are close to a person or a door in town, or to an animal in the zoo. */
   near: string | null;
+  /** The second button, at a place where she can do two things. It only shows together with the first one. */
+  nearAlso: string | null;
   /** Talking to someone. They say their lines in a speech bubble. */
   talk: { title: string; choices: string[] } | null;
   /** The screen is covered while you go in or out. */
@@ -91,6 +94,8 @@ export interface HudState {
   fashion: { step: 'talk' | 'dress' | 'show'; theme: string; model: number; models: { name: string; look: Look }[] } | null;
   /** She is on the ice. */
   skating: boolean;
+  /** She drives the Zamboni: what she has to do now, and how much of the ice is clean, from 0 to 100. */
+  driving: { step: DriveStep; clean: number } | null;
   soundOn: boolean;
   effects: EffectSwitches;
   /** `earned` is 0 when she was already paid for this party or office. */
@@ -142,6 +147,8 @@ export interface GameApi {
   nameOffice(name: string | null): void;
   /** Uses the person or door you are close to in town. */
   act(): void;
+  /** The second button. */
+  actAlso(): void;
   /** Picks one of the things to say, counted from 0. */
   answer(n: number): void;
   /** In a shop: shows everything it sells, or closes that again. */
@@ -200,6 +207,10 @@ export interface GameApi {
   setNight(on: boolean): void;
   /** On the ice. */
   trick(is: Trick): void;
+  /** The ice from above, while she drives. 0 is not ice, 1 is dirty and 2 is clean, row after row. Where things are goes from 0 to 1, across and down. */
+  readonly ice: { cells: Uint8Array; wide: number; deep: number; at: [number, number]; facing: number; home: [number, number]; /** The closest dirty spot, once there are only a few left. */ last: [number, number] | null } | null;
+  /** She gets off the Zamboni after her work, or goes right on to skate. */
+  endDrive(skate: boolean): void;
   /** In the fashion house: which model she dresses, what that one wears, what the camera looks at, and starting the show once every wish is granted. */
   pickModel(n: number): void;
   dressModel(part: Part, id: string): void;
