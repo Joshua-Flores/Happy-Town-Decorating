@@ -1,4 +1,5 @@
 import type { STORE_THINGS } from '../models/storeThings';
+import { bookIn } from './books';
 import { THEMED } from './themes';
 
 export type SpecialId = keyof typeof STORE_THINGS;
@@ -32,5 +33,5 @@ export const SPECIALS: readonly Special[] = [
 
 const PRICED = new Map<string, Special>(SPECIALS.map((s) => [s.id, s]));
 export const specialOf = (id: string): Special | undefined => PRICED.get(id);
-/** Whether she can put it in her house: it is free, or she has bought it. What belongs to the office stays there. */
-export const canPlace = (id: string, owned: readonly string[]): boolean => !THEMED.has(id) && (!PRICED.has(id) || owned.includes(id));
+/** Whether she can put it in her house: it is free, or she has bought it. What belongs to the office stays there. Library books count as hers while she has borrowed them. */
+export const canPlace = (id: string, owned: readonly string[]): boolean => !THEMED.has(id) && ((!PRICED.has(id) && !bookIn(id)) || owned.includes(id));

@@ -1,5 +1,6 @@
 import type { Trick } from '../data/skateMoves';
 import type { Frame, Look, Part } from '../data/looks';
+import type { BookId } from '../data/books';
 import type { ColorId } from '../data/colors';
 import type { FurnitureId } from '../data/furniture';
 import type { PandaLook, PandaPart } from '../data/panda';
@@ -14,6 +15,7 @@ import type { ThingId } from './aiming';
 import type { PandaPictureRequest, PictureRequest } from './maker';
 import type { HomeId } from './save';
 import type { Task } from './scoring';
+import type { SleepStep } from './sleep';
 
 /** What she can do on the ice. */
 export type { Trick };
@@ -38,10 +40,13 @@ export interface Picture extends Used { big?: true }
 /** One picture has one key, for each thing in each color. */
 export const pictureKey = ({ id, color, big }: Picture): string => `${id}/${color ?? ''}${big ? '/big' : ''}`;
 
+/** One picture in a book has one key. */
+export const pageKey = (book: BookId, page: number): string => `${book}/${page}`;
+
 /** What the HUD draws. The game sends a new one whenever something in it changes. */
 export interface HudState {
-  /** Walking around town, decorating a party, at home, in a shop, at the zoo, in the office building, on the bus to the other world, walking around New York, or in the fashion house. */
-  place: 'town' | 'job' | 'home' | 'shop' | 'zoo' | 'office' | 'bus' | 'city' | 'fashion';
+  /** Walking around town, decorating a party, at home, in a shop, at the zoo, in the office building, on the bus to the other world, walking around New York, in the fashion house, or in the library. */
+  place: 'town' | 'job' | 'home' | 'shop' | 'zoo' | 'office' | 'bus' | 'city' | 'fashion' | 'library';
   /** Which of her homes she is in, or was in last. */
   home: HomeId;
   /** What she has to spend. She earns it at parties. */
@@ -54,6 +59,14 @@ export interface HudState {
   office: { boss: string; theme: string | null; things: Used[]; decorating: boolean; naming: boolean; owner: string } | null;
   /** The picture she is drawing. `src` is what was on the paper before. */
   drawing: { src: string | null } | null;
+  /** The library books she has at home. */
+  borrowed: readonly BookId[];
+  /** Choosing a book: which ones she sees, `null` for none when she went straight to one book, and the one she looks at up close. */
+  shelf: { of: 'all' | 'mine' | null; looking: BookId | null } | null;
+  /** The book that is open, and how far she is. After the last page comes the end, so `page` can be as high as the number of pages. */
+  reading: { book: BookId; page: number } | null;
+  /** The pictures in the books that are made already. The keys come from `pageKey`. */
+  bookPictures: Readonly<Record<string, string>>;
   /** The animal she is reading about. */
   animal: AnimalId | null;
   /** What the button says when you are close to a person or a door in town, or to an animal in the zoo. */
@@ -73,7 +86,7 @@ export interface HudState {
   holding: ThingId | null;
   hint: string | null;
   /** The thing you clicked, which can be moved, turned or deleted, and sometimes get another color. */
-  selected: { name: string; canTurn: boolean; canPaint: boolean; /** It has paper to draw on. */ canDraw: boolean; color: ColorId | null } | null;
+  selected: { name: string; canTurn: boolean; canPaint: boolean; /** It has paper to draw on. */ canDraw: boolean; /** It is a bed she can sleep in. */ canSleep: boolean; /** The library book it is, which she can read. */ book: BookId | null; /** It is food or a drink, or the empty plate or glass of it. */ food: 'eat' | 'drink' | 'gone' | null; color: ColorId | null } | null;
   /** The big picker is open. */
   picking: boolean;
   /** The things in the bar in your house: the last ones you used. */
@@ -96,6 +109,10 @@ export interface HudState {
   skating: boolean;
   /** She drives the Zamboni: what she has to do now, and how much of the ice is clean, from 0 to 100. */
   driving: { step: DriveStep; clean: number } | null;
+  /** She is in bed: what she is doing, and how many seconds that takes. */
+  sleeping: { step: SleepStep; seconds: number } | null;
+  /** What she is eating or drinking right now. */
+  eating: { name: string; drink: boolean } | null;
   soundOn: boolean;
   effects: EffectSwitches;
   /** `earned` is 0 when she was already paid for this party or office. */
@@ -143,6 +160,12 @@ export interface GameApi {
   draw(): void;
   /** Puts away the pencils. Null leaves the paper the way it was. */
   endDrawing(src: string | null): void;
+  /** Goes to sleep in the bed she has selected. About 10 seconds later it is morning. */
+  sleep(): void;
+  /** Eats or drinks some of what she has selected. */
+  eat(): void;
+  /** Makes the night shorter. It is morning anyway. */
+  wakeUp(): void;
   /** What it says on the door of her office. Null if she changed her mind. */
   nameOffice(name: string | null): void;
   /** Uses the person or door you are close to in town. */
@@ -159,6 +182,19 @@ export interface GameApi {
   buy(id: WareId): void;
   /** Puts on something she bought, or takes it off. */
   putOn(id: ProductId, on: boolean): void;
+  /** Shows all the books in the library, or only the ones she has borrowed. Null puts them away. */
+  showBooks(of: 'all' | 'mine' | null): void;
+  /** Looks at one book up close, or puts it back. */
+  lookAtBook(id: BookId | null): void;
+  /** Takes it home. She can have three, and it never costs anything. */
+  borrowBook(id: BookId): void;
+  /** Gives it back. That only works in the library. */
+  returnBook(id: BookId): void;
+  /** Opens a book where she was the last time. */
+  readBook(id: BookId): void;
+  /** Goes to this page. */
+  turnTo(page: number): void;
+  closeBook(): void;
   /** The animals in the zoo, with their facts. */
   readonly animals: readonly AnimalHome[];
   /** Opens the card with facts about an animal, or closes it. */

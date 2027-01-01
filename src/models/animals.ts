@@ -445,6 +445,14 @@ export function animalParts(id: AnimalId, other = false): AnimalParts {
   const a = animalOf(id, other);
   return { body: build(a.body), awake: build((g) => a.head.draw(g, false)), asleep: build((g) => a.head.draw(g, true)), limbs: a.limbs.map((l) => build(l.draw)), tail: a.tail ? build(a.tail.draw) : null, holds: a.holds ? build(a.holds.draw) : null };
 }
+/** The whole animal in one piece, in any pose, for a picture in a book. `more` is what it has on its head. */
+export const posedAnimal = (id: AnimalId, pose: AnimalPose, { asleep = false, look = 0, more }: { asleep?: boolean; look?: number; more?: Draw } = {}): MeshBuilder => build((g) => {
+  const a = ANIMALS[id], j = animalJoints(id, stanceOf(id, pose), { step: pose === 'walk' ? 0.28 : 0, paddle: 0, look, wag: 0 });
+  g.with(j.body, a.body); g.with(j.head, (q) => { a.head.draw(q, asleep); more?.(q); });
+  a.limbs.forEach((l, i) => g.with(j.limbs[i], l.draw));
+  if (a.tail) g.with(j.tail!, a.tail.draw);
+  if (a.holds && holdsIn(id, pose)) g.with(j.holds!, a.holds.draw);
+});
 /** The whole animal in one piece, for its picture. The ones from the trees get a branch. */
 export const animalPicture = (id: AnimalId): MeshBuilder => build((g) => {
   const a = ANIMALS[id], { pose, turn } = a.picture, s = stanceOf(id, pose), j = animalJoints(id, s, { step: 0, paddle: 0, look: id === 'sloth' ? -turn : id === 'otter' ? PI - turn : -turn * 0.7, wag: 0 });

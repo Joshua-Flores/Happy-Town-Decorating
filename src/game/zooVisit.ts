@@ -12,6 +12,7 @@ import { HomeLife } from './zooAnimals';
 import { middleOf, ZooScene } from './zooScene';
 import { seenFrom, ZooSite } from './zooSite';
 import { GROWN_UP } from '../models/avatar';
+import type { Day } from './day';
 
 type Close = AnimalHome | Passerby | 'keeper';
 type Target = Passerby | AnimalId | 'keeper' | 'panda' | 'gate';
@@ -30,7 +31,7 @@ export class ZooVisit {
   private speech = { text: '', until: -9 };
   private said = 0;
 
-  constructor(readonly zoo: Zoo, private readonly sky: string, private readonly renderer: Renderer, private readonly pet: Pet, private readonly on: {
+  constructor(readonly zoo: Zoo, private readonly sky: string, private readonly renderer: Renderer, private readonly pet: Pet, private readonly day: Day, private readonly on: {
     tell(change: Partial<HudState>): void;
     pointing(): Vec3;
     now(): number;
@@ -45,7 +46,7 @@ export class ZooVisit {
 
   /** The zoo is built the first time you go in. */
   enter(): void {
-    this.scene ??= new ZooScene(this.site, this.lives, this.sky, this.renderer);
+    this.scene ??= new ZooScene(this.site, this.lives, this.sky, this.renderer, this.day);
     this.player.restart();
     this.pet.arrive(this.her, this.site, null);
     this.close = this.person = null;

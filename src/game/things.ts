@@ -3,18 +3,18 @@ import { M4, type Mat4 } from '../engine/math';
 import type { Scene } from 'three';
 import type { ColorId } from '../data/colors';
 import { Prop, type Model } from '../engine/toon';
-import type { Item, ThingId } from './aiming';
+import type { Item, Plate, ThingId } from './aiming';
 
 /** What something looks like. */
-type Looks = Pick<Item, 'kind' | 'color'>;
-const same = ({ kind, color }: Looks): string => `${kind}/${color ?? ''}`;
+type Looks = Pick<Item, 'kind' | 'color' | 'plate'>;
+const same = ({ kind, color, plate }: Looks): string => `${kind}/${color ?? ''}${plate ? `/${plate.left}/${plate.away}` : ''}`;
 
 /** Shows a set of placed items, and the see-through copy of the one you are about to place. */
 export class Things {
   private readonly shown = new Map<number, { looks: string; prop: Prop }>();
   private readonly ghosts = new Map<string, Prop>();
 
-  constructor(private readonly scene: Scene, private readonly model: (kind: ThingId, color?: ColorId) => Model | null, private readonly matrix: (i: Item, now: number, calm: boolean) => Mat4) {}
+  constructor(private readonly scene: Scene, private readonly model: (kind: ThingId, color?: ColorId, plate?: Plate) => Model | null, private readonly matrix: (i: Item, now: number, calm: boolean) => Mat4) {}
 
   /** Adds, moves and removes props to match the items. */
   show(items: Item[], now: number, calm: boolean, hidden: (i: Item) => boolean = () => false): void {
@@ -23,7 +23,7 @@ export class Things {
     for (const i of items) {
       let prop = this.shown.get(i.id)?.prop;
       if (!prop) {
-        const model = this.model(i.kind, i.color);
+        const model = this.model(i.kind, i.color, i.plate);
         if (!model) continue;
         prop = new Prop(model); this.shown.set(i.id, { looks: same(i), prop }); this.scene.add(prop);
       }
@@ -40,10 +40,10 @@ export class Things {
     for (const p of this.ghosts.values()) p.visible = false;
     if (g) [g, ...(g.on ?? [])].forEach((thing, n) => this.showGhost(`${n}/${same(thing)}`, thing, thing.at, g.now));
   }
-  private showGhost(key: string, { kind, color }: Looks, at: Mat4, now: number): void {
+  private showGhost(key: string, { kind, color, plate }: Looks, at: Mat4, now: number): void {
     let prop = this.ghosts.get(key);
     if (!prop) {
-      const model = this.model(kind, color);
+      const model = this.model(kind, color, plate);
       if (!model) return;
       prop = new Prop(model, { opacity: CONFIG.ghost.alpha }); this.ghosts.set(key, prop); this.scene.add(prop);
     }

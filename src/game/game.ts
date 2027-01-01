@@ -4,11 +4,13 @@ import { stores } from '../data/stores';
 import { wareOf, type WareId } from '../data/wares';
 import type { ColorId } from '../data/colors';
 import { DECORATIONS } from '../data/decorations';
-import { FURNITURE, type FurnitureId } from '../data/furniture';
+import { FURNITURE, type FurnitureId, type Food } from '../data/furniture';
 import type { House } from '../data/house';
 import { fashion } from '../data/fashion';
 import { FIRST_LOOK, mendLook, surprise, type Frame, type Look, type Part } from '../data/looks';
 import type { PandaPart } from '../data/panda';
+import { bookOf, BOOKS, thingOf, type BookId } from '../data/books';
+import { library } from '../data/library';
 import { ride } from '../data/busRide';
 import { city } from '../data/city';
 import { office as building } from '../data/office';
@@ -33,9 +35,13 @@ import { BusRide } from './busRide';
 import { CityVisit } from './cityVisit';
 import { Controls } from './controls';
 import type { Passerby } from './crowd';
+import { Day } from './day';
 import { Decorator } from './decorator';
 import { FashionVisit } from './fashionVisit';
 import { Home, HomeBar } from './home';
+import { BookBag } from './bookBag';
+import { BookPictures } from './bookPictures';
+import { LibraryVisit } from './libraryVisit';
 import { Night } from './night';
 import { Maker, type PandaPictureRequest, type PictureRequest } from './maker';
 import { Player, StreetGround } from './movement';
@@ -84,7 +90,12 @@ export class Game implements GameApi {
   private newYork: CityVisit | null = null;
   private bus: BusRide | null = null;
   private fashion: FashionVisit | null = null;
+  private library: LibraryVisit | null = null;
+  /** The books she has borrowed, and the pictures in all of them. */
+  private readonly bag = new BookBag();
+  private readonly books: BookPictures;
   readonly night = new Night();
+  readonly day = new Day();
   readonly animals = zoo.homes;
   private readonly zooPaving = pavingOf(zoo);
   private purse: Purse = loadPurse();
@@ -122,6 +133,7 @@ export class Game implements GameApi {
     const saved = loadLook(this.purse.owned), look = saved ?? FIRST_LOOK;
     this.world = new World(level, town, this.renderer, look);
     this.maker = new Maker(town);
+    this.books = new BookPictures(this.renderer, (bookPictures) => this.tell({ bookPictures }));
     this.ground = new StreetGround(level);
     this.townSurface = townSurface(town, level);
     this.around = around(town, level);
@@ -138,15 +150,16 @@ export class Game implements GameApi {
     const tell = (change: Partial<HudState>) => this.tell(change), pointing = () => this.pointing(), now = () => this.now, touched = (how: Touch) => this.sound.play(how);
     this.site = new StreetSite(level);
     this.street = new Decorator(this.site, { tell, pointing, now, view: () => this.player.view, changed: () => void this.rescore(), placed: (kind, item) => this.placed(kind as DecorationId, item as Item<DecorationId> | null), touched });
-    this.bar = new HomeBar(this.renderer, this.purse.owned, tell);
-    const indoors = { tell, pointing, now, touched, put: (kind: ThingId, at: Vec3 | null) => this.putDown(kind, at) };
+    const owned = [...this.purse.owned, ...this.bag.borrowed.map(thingOf)];
+    this.bar = new HomeBar(this.renderer, owned, tell);
+    const indoors = { tell, pointing, now, touched, put: (kind: ThingId, at: Vec3 | null) => this.putDown(kind, at), morning: () => this.newDay(), up: () => this.focus(), look: () => this.state.look, bitten: (food: Food) => this.bitten(food), bookMoved: (id: FurnitureId, home: HomeId) => this.homes[home === 'house' ? 'penthouse' : 'house'].takeAway(id) };
     this.homes = {
-      house: new Home('house', house, this.bar, this.renderer, this.pet, this.purse.owned, indoors),
-      penthouse: new Home('penthouse', penthouse.plan, this.bar, this.renderer, this.pet, this.purse.owned, indoors, () => ({ city, traffic: this.city.traffic, at: penthouse.at, night: this.night }), this.night),
+      house: new Home('house', house, this.bar, this.renderer, this.pet, owned, this.day, indoors),
+      penthouse: new Home('penthouse', penthouse.plan, this.bar, this.renderer, this.pet, owned, this.day, indoors, () => ({ city, traffic: this.city.traffic, at: penthouse.at, night: this.night }), this.night),
     };
     this.last = this.score();
     this.happyAtFirst = this.last.happy;
-    this.state = { place: 'town', home: 'house', ...this.purse, shop: null, office: null, drawing: null, animal: null, near: null, nearAlso: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, picking: false, used: this.bar.used, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, map: null, lights: null, fashion: null, night: this.night.choice, skating: false, driving: null, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
+    this.state = { place: 'town', home: 'house', ...this.purse, shop: null, office: null, drawing: null, borrowed: this.bag.borrowed, shelf: null, reading: null, bookPictures: {}, animal: null, near: null, nearAlso: null, talk: null, faded: false, happy: this.last.happy, tasks: this.last.tasks, photoReady: false, holding: null, hint: null, selected: null, picking: false, used: this.bar.used, menuOpen: !!saved, making: saved ? null : 'you', look, panda: this.pet.state, listOpen: true, map: null, lights: null, fashion: null, night: this.night.choice, skating: false, driving: null, sleeping: null, eating: null, soundOn: true, effects: { ...this.renderer.effects.on }, photo: null };
     this.townView = this.stroll.walker.view(0);
     this.controls = new Controls(canvas, {
       look: (dx, dy) => (this.outdoors?.walker ?? this.you).lookBy(dx, dy),
@@ -161,7 +174,7 @@ export class Game implements GameApi {
       number: (n) => { if (this.state.skating) { const trick = TRICKS[n]; if (trick) this.trick(trick.is); return; } const kind = level.tray[n], used = this.bar.used[n], thing = this.state.office?.things[n]; if (this.atOffice) { if (thing) this.decor?.choose(thing.id); } else if (this.state.place === 'home') { if (used) this.home.decor.choose(used.id, used.color); } else if (kind && this.state.place === 'job') this.street.choose(kind); },
       trayDrop: () => this.decor?.drop(),
       isHolding: () => !!this.decor?.hold,
-      isPaused: () => this.state.menuOpen || !!this.state.map || !!this.state.lights || !!this.atFashion || this.state.picking || !!this.state.making || !!this.state.photo || this.state.faded || !!this.state.shop?.browsing || !!this.state.shop?.looking || !!this.state.animal || !!this.state.talk || !!this.state.drawing || !!this.state.office?.naming || !!this.outdoors?.busy,
+      isPaused: () => this.state.menuOpen || !!this.state.map || !!this.state.lights || !!this.atFashion || this.state.picking || !!this.state.making || !!this.state.photo || this.state.faded || !!this.state.shop?.browsing || !!this.state.shop?.looking || !!this.state.animal || this.withBooks || !!this.state.talk || !!this.state.drawing || !!this.state.sleeping || !!this.state.eating || !!this.state.office?.naming || !!this.outdoors?.busy,
     });
     this.nameTheView();
     this.pet.arrive(this.walkerNow, this.townGround, null);
@@ -176,8 +189,12 @@ export class Game implements GameApi {
   private get atZoo(): ZooVisit | null { return this.state.place === 'zoo' ? this.zoo : null; }
   /** The office building, while she is in it. */
   private get atOffice(): OfficeVisit | null { return this.state.place === 'office' ? this.office : null; }
+  /** The library, while she is in it. */
+  private get atLibrary(): LibraryVisit | null { return this.state.place === 'library' ? this.library : null; }
+  /** She is choosing a book, or reading one. */
+  private get withBooks(): boolean { return !!this.state.shelf || !!this.state.reading; }
   /** Somewhere you look around and nothing can be decorated. */
-  private get visiting(): ShopVisit | ZooVisit | null { return this.shopping ?? this.atZoo; }
+  private get visiting(): ShopVisit | ZooVisit | LibraryVisit | null { return this.shopping ?? this.atZoo ?? this.atLibrary; }
   private get inTown(): boolean { return this.state.place === 'town'; }
   /** The bus, while she is on it. */
   private get riding(): BusRide | null { return this.state.place === 'bus' ? this.bus : null; }
@@ -201,6 +218,7 @@ export class Game implements GameApi {
       ? `${(this.inCity?.city ?? this.town).name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E next to a person or a door.`
       : this.atZoo ? `${zoo.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E at a fence to learn about the animals, or next to a person to talk.`
       : this.atOffice ? `${building.name}. Walk with W A S D, turn with the arrow keys or by dragging. Press E to talk to ${building.boss.name}. In your own office, click something to move, turn or delete it.`
+      : this.atLibrary ? `${library.name}. Walk with W A S D, turn with the arrow keys or by dragging. Click a book to look at it, or press E to talk to ${library.keeper.name}.`
       : this.shopping ? `${this.shopping.shop.name}. Walk with W A S D, turn with the arrow keys or by dragging. Click something to look at it, or press E to talk.`
       : `${this.state.place === 'home' ? (this.state.home === 'house' ? 'My House' : penthouse.plan.name) : this.level.name}. Walk with W A S D, turn with the arrow keys or by dragging. Click something to move, turn or delete it.`);
   }
@@ -243,9 +261,9 @@ export class Game implements GameApi {
   endDrawing(src: string | null): void { this.tell({ drawing: null }); if (src) { this.atOffice?.keepDrawing(src); this.sound.play('wish'); } this.focus(); }
   nameOffice(name: string | null): void { this.atOffice?.nameIt(name); this.focus(); }
 
-  act(): void { if (this.atFashion) this.atFashion.skip(); else if (this.state.driving) this.endDrive(false); else if (this.state.skating) this.leaveIce(); else if (this.riding) this.riding.skip(); else if (this.atOffice) this.atOffice.talk(); else if (this.shopping) this.shopping.talk(); else (this.atZoo ?? this.outdoors)?.act(); }
+  act(): void { if (this.atFashion) this.atFashion.skip(); else if (this.state.driving) this.endDrive(false); else if (this.state.skating) this.leaveIce(); else if (this.riding) this.riding.skip(); else if (this.atOffice) this.atOffice.talk(); else if (this.shopping) this.shopping.talk(); else if (this.atLibrary) this.atLibrary.talk(); else (this.atZoo ?? this.outdoors)?.act(); }
   actAlso(): void { if (!this.state.driving && !this.state.skating) this.outdoors?.actAlso(); }
-  answer(n: number): void { (this.visiting ?? this.atOffice ?? this.atFashion ?? this.outdoors)?.answer(n); if (!this.state.shop?.browsing) this.focus(); }
+  answer(n: number): void { (this.visiting ?? this.atOffice ?? this.atFashion ?? this.outdoors)?.answer(n); if (!this.state.shop?.browsing && !this.state.shelf) this.focus(); }
 
   /** The first time, the menu opens by itself to show how decorating works. */
   private startJob(): void {
@@ -274,7 +292,7 @@ export class Game implements GameApi {
     const toCity = this.inTown;
     this.leaveFor(() => {
       if (door.to === 'shop') this.enterShop(door.shop);
-      else ({ home: () => this.enterHome(), penthouse: () => this.enterHome('penthouse'), zoo: () => this.enterZoo(), office: () => this.enterOffice(), tower: () => this.openLights(), rink: () => this.enterRink(), zamboni: () => this.enterZamboni(), fashion: () => this.enterFashion(), bus: () => this.enterBus(toCity) })[door.to]();
+      else ({ home: () => this.enterHome(), penthouse: () => this.enterHome('penthouse'), zoo: () => this.enterZoo(), office: () => this.enterOffice(), tower: () => this.openLights(), rink: () => this.enterRink(), zamboni: () => this.enterZamboni(), fashion: () => this.enterFashion(), library: () => this.enterLibrary(), bus: () => this.enterBus(toCity) })[door.to]();
     });
   }
 
@@ -297,6 +315,31 @@ export class Game implements GameApi {
     this.focus();
   }
   setNight(on: boolean): void { if (this.night.lit) { this.night.set({ on }); this.tell({ night: on }); } this.focus(); }
+
+  // ---------- sleeping ----------
+  sleep(): void {
+    if (this.state.place !== 'home' || this.state.sleeping || this.state.eating || this.fade) return;
+    this.controls.stop();
+    if (this.home.goToBed()) { this.sound.notes([659, 523, 440, 349]); this.spotListeners.forEach((fn) => fn(null)); }
+  }
+  wakeUp(): void { if (this.state.sleeping) this.home.wakeUp(); }
+  /** It is morning in both worlds. */
+  private newDay(): void {
+    this.day.begin();
+    this.night.set({ on: false });
+    this.night.level = 0;
+    this.tell({ night: this.night.choice });
+    this.sound.notes([392, 523, 659, 784]);
+  }
+
+  // ---------- eating ----------
+  eat(): void {
+    if (this.state.place !== 'home' || this.state.sleeping || this.state.eating || this.fade) return;
+    this.controls.stop();
+    if (this.home.eat()) { this.sound.play('lift'); this.spotListeners.forEach((fn) => fn(null)); }
+  }
+  /** A crunch is a step in the grass, and everything soft is a small cushion. */
+  private bitten({ crunchy, with: by }: Food): void { const { crunch, soft, sip } = CONFIG.eat.sound; if (crunchy) this.sound.play('step-grass', { loud: crunch, size: 0.2 }); else this.sound.play('soft', { loud: by === 'glass' ? sip : soft, size: 0.2 }); }
 
   // ---------- in the fashion house ----------
   enterFashion(): void {
@@ -359,7 +402,7 @@ export class Game implements GameApi {
     this.nothingOver();
   }
   /** Goes straight to New York, next to the bus. */
-  enterCity(from: 'bus' | 'penthouse' | 'fashion' = 'bus'): void {
+  enterCity(from: 'bus' | 'penthouse' | 'fashion' | 'library' = 'bus'): void {
     this.controls.stop();
     this.city.stroll.leaveThrough({ to: from });
     this.city.enter();
@@ -384,7 +427,7 @@ export class Game implements GameApi {
   /** Goes straight into a shop. */
   enterShop(id: string): void {
     const shop = [...shops, ...stores].find((s) => s.id === id)!;
-    const visit = this.visits.get(id) ?? new ShopVisit(shop, this.renderer, this.pet, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), browse: () => this.browse(true) });
+    const visit = this.visits.get(id) ?? new ShopVisit(shop, this.renderer, this.pet, this.day, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), browse: () => this.browse(true), owned: () => this.purse.owned });
     this.visits.set(id, visit);
     this.shopping = visit;
     this.controls.stop();
@@ -396,7 +439,7 @@ export class Game implements GameApi {
 
   /** Goes straight into the zoo. The ticket is paid at the gate. */
   enterZoo(): void {
-    this.zoo ??= new ZooVisit(zoo, this.level.sky, this.renderer, this.pet, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), lookAt: (id) => this.lookAtAnimal(id) });
+    this.zoo ??= new ZooVisit(zoo, this.level.sky, this.renderer, this.pet, this.day, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), lookAt: (id) => this.lookAtAnimal(id) });
     this.controls.stop();
     this.zoo.enter();
     this.tell({ place: 'zoo', near: null, faded: false, animal: null });
@@ -405,7 +448,7 @@ export class Game implements GameApi {
   }
   /** Goes straight into the office building. */
   enterOffice(): void {
-    this.office ??= new OfficeVisit(building, this.renderer, this.pet, {
+    this.office ??= new OfficeVisit(building, this.renderer, this.pet, this.day, {
       tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, touched: (how) => this.sound.play(how), put: (kind, at) => this.putDown(kind, at),
       chime: (notes) => this.sound.notes(notes), granted: (all) => this.sound.play(all ? 'happy' : 'wish', { after: CONFIG.sound.wishAfter }), photo: () => this.takePhoto(),
     });
@@ -425,6 +468,67 @@ export class Game implements GameApi {
     if (!id) this.focus();
   }
   animalPicture(id: AnimalId, done: (src: string) => void): void { this.zoo?.picture(id, done); }
+
+  // ---------- books ----------
+  /** Goes straight into the library. */
+  enterLibrary(): void {
+    this.library ??= new LibraryVisit(this.renderer, this.pet, this.night, { tell: (change) => this.tell(change), pointing: () => this.pointing(), now: () => this.now, chime: (notes) => this.sound.notes(notes), shelf: (of) => this.showBooks(of), borrowed: () => this.bag.borrowed, pictures: () => this.state.bookPictures });
+    this.books.want(BOOKS.map((b) => ({ book: b.id, page: b.front })));
+    this.controls.stop();
+    this.library.enter();
+    this.tell({ place: 'library', near: this.library.near, faded: false });
+    this.nameTheView();
+    this.nothingOver();
+  }
+  private tellBooks(change: Partial<Pick<HudState, 'shelf' | 'reading' | 'borrowed'>>): void {
+    this.controls.stop();
+    this.you.stop();
+    this.outdoors?.walker.stop();
+    this.pet.pick(false);
+    this.tell(change);
+    if (!this.withBooks) this.focus();
+  }
+  showBooks(of: 'all' | 'mine' | null): void {
+    if (of) { this.decor?.rest(); this.books.want(BOOKS.filter((b) => of === 'all' || this.bag.has(b.id)).map((b) => ({ book: b.id, page: b.front }))); }
+    this.tellBooks({ shelf: of && { of, looking: null } });
+  }
+  lookAtBook(id: BookId | null): void {
+    const of = this.state.shelf?.of ?? null;
+    if (id) { this.sound.play('choose'); this.books.want([{ book: id, page: bookOf(id).front }]); }
+    this.tellBooks({ shelf: id || of ? { of, looking: id } : null });
+  }
+  borrowBook(id: BookId): void {
+    const first = !this.bag.card;
+    if (!this.atLibrary || !this.bag.take(id)) return;
+    this.bar.remember({ id: thingOf(id) });
+    this.sound.play('wood');
+    this.atLibrary.lend(first);
+    this.tellBooks({ borrowed: this.bag.borrowed, shelf: null });
+  }
+  returnBook(id: BookId): void {
+    if (!this.atLibrary || !this.bag.giveBack(id)) return;
+    const thing = thingOf(id), { shelf } = this.state;
+    for (const home of Object.values(this.homes)) home.takeAway(thing);
+    this.bar.forget(thing);
+    this.sound.play('wood');
+    this.atLibrary.takeBack();
+    // With more to bring back she goes on choosing.
+    this.tellBooks({ borrowed: this.bag.borrowed, shelf: shelf?.of === 'mine' && this.bag.borrowed.length ? { of: 'mine', looking: null } : null });
+  }
+  readBook(id: BookId): void { if (this.state.sleeping || this.state.eating) return; this.decor?.rest(); this.sound.play('paper'); this.open(id, this.bag.pageOf(id)); }
+  /** With the pictures on this page and the next ones, and the one before it. */
+  private open(book: BookId, page: number): void {
+    this.books.want([page, page + 1, page - 1, page + 2, bookOf(book).front].map((p) => ({ book, page: p })));
+    this.tellBooks({ reading: { book, page } });
+  }
+  turnTo(page: number): void {
+    const { reading } = this.state;
+    if (!reading || page === reading.page || page < 0 || page > bookOf(reading.book).pages.length) return;
+    this.sound.play('paper');
+    this.bag.mark(reading.book, page);
+    this.open(reading.book, page);
+  }
+  closeBook(): void { if (!this.state.reading) return; this.sound.play('soft'); this.tellBooks({ reading: null }); }
 
   // ---------- in a shop ----------
   private tellShop(change: Partial<NonNullable<HudState['shop']>>): void {
@@ -464,6 +568,7 @@ export class Game implements GameApi {
     if (this.state.driving) { this.endDrive(false); return; }
     if (this.state.skating) { this.leaveIce(); return; }
     if (this.atFashion) { this.maker.close(); this.leaveFor(() => { this.enterCity('fashion'); this.tell({ fashion: null }); this.rescore(); this.focus(); }); return; }
+    if (this.atLibrary) { this.leaveFor(() => { this.enterCity('library'); this.focus(); }); return; }
     this.inCity?.stroll.bye();
     this.leaveFor(() => this.backInTown(place === 'job' ? null : shop ? { to: 'shop', shop } : { to: place === 'zoo' || place === 'office' ? place : place === 'city' ? 'bus' : 'home' }));
   }
@@ -480,14 +585,14 @@ export class Game implements GameApi {
   /** Covers the screen, then goes somewhere else. */
   private leaveFor(then: () => void): void {
     this.controls.stop();
-    this.tell({ faded: true, photo: null, menuOpen: false, map: null, near: null, nearAlso: null, talk: null });
+    this.tell({ faded: true, photo: null, menuOpen: false, map: null, near: null, nearAlso: null, talk: null, shelf: null, reading: null });
     this.fade = { at: this.now + CONFIG.town.enter.fade, then };
   }
 
   // ---------- the map ----------
   openMap(): void {
     const { outdoors, state } = this;
-    if (!outdoors || !this.purse.owned.includes(townMap.id) || state.map || state.menuOpen || state.talk || state.faded || state.lights || state.making) return;
+    if (!outdoors || !this.purse.owned.includes(townMap.id) || state.map || this.withBooks || state.menuOpen || state.talk || state.faded || state.lights || state.making) return;
     this.pet.pick(false); this.controls.stop(); outdoors.walker.stop();
     const { at, facing } = outdoors.walker;
     this.tell({ map: { world: (this.inCity?.city ?? this.town).id, at: [at[0], at[1]], facing } });
@@ -525,7 +630,7 @@ export class Game implements GameApi {
   napPanda(): void { if (this.pet.state.asleep) this.pet.wake(); else this.pet.sleep(); this.focus(); }
   callPanda(come: boolean): void { if (come) this.pet.follow(); else this.pet.goHome(this.state.place === 'home' && this.state.home === 'house' ? null : this.wayHome()); this.focus(); }
   /** From a party it leaves through the gate, in town it goes the way your house is, and in New York to the bus. */
-  private wayHome(): [number, number] { if (this.shopping) { const [x, , z] = this.shopping.exit; return [x, z]; } if (this.atZoo) return [0, zoo.exit.z]; if (this.atOffice) { const [x, , z] = building.plan.exit.at; return [x, z]; } if (this.state.place === 'home') return this.home.door; if (this.inCity) return city.places.find((p) => p.leads.to === 'bus')!.at; if (!this.inTown) return [-60, 0]; const door = this.town.places.find((p) => p.leads.to === 'home')!; return door.at; }
+  private wayHome(): [number, number] { if (this.shopping) { const [x, , z] = this.shopping.exit; return [x, z]; } if (this.atZoo) return [0, zoo.exit.z]; if (this.atLibrary) { const [x, , z] = library.exit.at; return [x, z]; } if (this.atOffice) { const [x, , z] = building.plan.exit.at; return [x, z]; } if (this.state.place === 'home') return this.home.door; if (this.inCity) return city.places.find((p) => p.leads.to === 'bus')!.at; if (!this.inTown) return [-60, 0]; const door = this.town.places.find((p) => p.leads.to === 'home')!; return door.at; }
   changePanda(): void { this.decor?.rest(); this.pet.pick(false); this.controls.stop(); this.you.stop(); this.outdoors?.walker.stop(); this.maker.open(); this.maker.frame = 'panda'; this.tell({ making: 'panda' }); }
   setPanda(part: PandaPart, id: string): void { this.pet.setPart(part, id); this.changedLookAt = this.now; }
   namePanda(name: string): void { this.pet.setName(name); }
@@ -664,6 +769,11 @@ export class Game implements GameApi {
       if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); else if (what === 'keeper') this.shopping.talk(); else if (what) this.lookAt(what);
       return;
     }
+    if (this.atLibrary) {
+      const what = this.atLibrary.click();
+      if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); else if (what === 'keeper') this.atLibrary.talk(); else if (what === 'returns') { if (this.bag.borrowed.length) { this.sound.play('choose'); this.showBooks('mine'); } else this.atLibrary.talk(); } else if (what) this.lookAtBook(what);
+      return;
+    }
     if (this.atZoo) { const what = this.atZoo.click(); if (what === 'gate') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
     if (this.atOffice) { const what = this.atOffice.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
     if (this.state.place === 'home') { const what = this.home.click(again); if (what === 'door') this.leave(); else if (what === 'panda') this.clickPanda(); return; }
@@ -710,7 +820,8 @@ export class Game implements GameApi {
   /** A menu, a card or the character maker is open, so `CONFIG.frames.menus` frames are enough. Pictures for it come one per frame, so those are finished first. */
   private get isResting(): boolean {
     const { menuOpen, map, making, picking, shop, animal, drawing, office, place } = this.state;
-    if (!(menuOpen || map || making || picking || shop?.browsing || shop?.looking || animal || drawing || office?.naming)) return false;
+    if (this.books.waiting) return false;
+    if (!(this.withBooks || menuOpen || map || making || picking || shop?.browsing || shop?.looking || animal || drawing || office?.naming)) return false;
     return !((making || place === 'shop') && this.maker.isBusy) && !((place === 'home' || place === 'shop' || place === 'office') && this.bar.isBusy);
   }
   private readonly frame = (ms: number): void => {
@@ -725,6 +836,10 @@ export class Game implements GameApi {
     this.now += dt;
     const { now } = this, at = level.clientAt;
     if (this.fade && now >= this.fade.at) { const { then } = this.fade; this.fade = null; then(); }
+    if (!resting) this.day.step(dt);
+    this.world.morning = this.state.place === 'job' && !this.state.making ? 0 : this.day.morning;
+    // All the covers in the library are made at once, before she sees them. Any other time it is one picture per frame.
+    if (this.books.waiting && this.atLibrary && !this.withBooks) { this.renderer.aim(this.view); while (this.books.waiting) this.books.drawOne(); } else this.books.drawOne();
     if (this.state.making) { this.makerFrame(dt, calm); return; }
     if (this.inTown) { this.townFrame(dt, calm); return; }
     if (this.inCity) { this.cityFrame(this.inCity, dt, calm); return; }
@@ -738,11 +853,20 @@ export class Game implements GameApi {
       return;
     }
     if (this.shopping) {
-      const { menuOpen, faded, talk, shop, owned } = this.state, open = !!shop?.browsing || !!shop?.looking, paused = menuOpen || faded || open;
+      const { menuOpen, faded, talk, shop } = this.state, open = !!shop?.browsing || !!shop?.looking, paused = menuOpen || faded || open;
       this.maker.drawPicture(this.renderer);
       this.bar.drawPicture();
-      const bubble = this.shopping.frame(dt, controls, { still: paused || !!talk, talking: !!talk, paused, calm, owned, canvas: this.canvas });
+      const bubble = this.shopping.frame(dt, controls, { still: paused || !!talk, talking: !!talk, paused, calm, canvas: this.canvas });
       this.hearOwnSteps(() => this.shopping?.underfoot ?? 'wood');
+      this.hearAround(null);
+      this.bubbleListeners.forEach((fn) => fn(paused ? { text: '', at: null } : bubble));
+      const spot = this.pandaSpot();
+      this.spotListeners.forEach((fn) => fn(spot));
+      return;
+    }
+    if (this.atLibrary) {
+      const { menuOpen, faded, talk } = this.state, paused = menuOpen || faded || this.withBooks, bubble = this.atLibrary.frame(dt, controls, { still: paused || !!talk, talking: !!talk, paused, calm, canvas: this.canvas });
+      this.hearOwnSteps(() => this.library!.underfoot);
       this.hearAround(null);
       this.bubbleListeners.forEach((fn) => fn(paused ? { text: '', at: null } : bubble));
       const spot = this.pandaSpot();
@@ -769,11 +893,11 @@ export class Game implements GameApi {
       return;
     }
     if (this.state.place === 'home') {
-      const spot = this.home.frame(dt, controls, { paused: this.state.menuOpen || this.state.picking || this.state.faded, calm, canvas: this.canvas });
+      const spot = this.home.frame(dt, controls, { paused: this.state.menuOpen || this.state.picking || this.state.faded || this.withBooks, still: !!this.state.sleeping || !!this.state.eating, calm, canvas: this.canvas });
       this.hearOwnSteps(() => this.home.underfoot);
       this.hearAround(null);
       this.spotListeners.forEach((fn) => fn(spot));
-      const hello = this.pet.met || this.state.home !== 'house' || this.state.menuOpen || this.state.picking || this.state.faded || this.state.holding ? '' : 'Hi! Click me!', bubble = { text: hello, at: this.renderer.toScreen(this.pet.ends[0]) };
+      const hello = this.pet.met || this.state.home !== 'house' || this.withBooks || this.state.menuOpen || this.state.picking || this.state.faded || this.state.sleeping || this.state.eating || this.state.holding ? '' : 'Hi! Click me!', bubble = { text: hello, at: this.renderer.toScreen(this.pet.ends[0]) };
       this.bubbleListeners.forEach((fn) => fn(bubble));
       return;
     }
@@ -815,7 +939,7 @@ export class Game implements GameApi {
 
   private townFrame(dt: number, calm: boolean): void {
     const { stroll, world, renderer, controls, level, now } = this, { walker } = stroll, { town } = CONFIG, { client: at } = level.door;
-    const { menuOpen, map } = this.state, paused = menuOpen || !!map;
+    const { menuOpen, map } = this.state, paused = menuOpen || !!map || this.withBooks;
     if (map) this.maker.drawPicture(renderer);
     if (!paused) stroll.step(dt, stroll.busy ? controls.still : controls.steps(false), calm);
     if (!this.inTown) return; // just went in
@@ -860,10 +984,10 @@ export class Game implements GameApi {
   private cityFrame(visit: CityVisit, dt: number, calm: boolean): void {
     const { every } = CONFIG.sound.steps, { menuOpen, map, faded, look, lights } = this.state, { walker } = visit.stroll;
     if (map) this.maker.drawPicture(this.renderer);
-    const bubble = visit.frame(dt, this.controls, { paused: menuOpen || !!map || !!lights, lights, calm, canvas: this.canvas, look, now: this.now, pointed: () => { const panda = this.hovering; return { panda, person: panda ? null : this.pointedAt }; } });
+    const bubble = visit.frame(dt, this.controls, { paused: menuOpen || !!map || !!lights || this.withBooks, lights, calm, canvas: this.canvas, look, now: this.now, pointed: () => { const panda = this.hovering; return { panda, person: panda ? null : this.pointedAt }; } });
     this.hearSteps(walker.walked, (CONFIG.town.step.long / 2) * every, 0.5 / every, () => visit.underfoot);
     this.hearAround('city');
-    this.bubbleListeners.forEach((fn) => fn(menuOpen || map || faded || lights ? { text: '', at: null } : bubble));
+    this.bubbleListeners.forEach((fn) => fn(menuOpen || map || faded || lights || this.withBooks ? { text: '', at: null } : bubble));
     const spot = this.pandaSpot();
     this.spotListeners.forEach((fn) => fn(spot));
   }

@@ -41,6 +41,9 @@ export class OfficeSite extends HouseSite {
   clearOut(): void { this.items = this.items.filter((i) => i.id < 0); this.papers = { ...this.papers, [this.mine.id]: this.bare }; this.art = {}; }
 
   isMine([x, , z]: Vec3, slack = 0): boolean { const { x: a, z: b } = this.mine; return x > a[0] + slack && x < a[1] - slack && z > b[0] + slack && z < b[1] - slack; }
+  /** She works here. */
+  override canSleep(): boolean { return false; }
+  override canEat(): null { return null; }
   canDraw(kind: FurnitureId): boolean { return kind in DRAWN_ON; }
 
   override hit(view: View, d: Vec3): Item<FurnitureId> | string | null { const what = super.hit(view, d); return what && typeof what !== 'string' && what.id < 0 ? null : what; }

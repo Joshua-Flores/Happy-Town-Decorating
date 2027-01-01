@@ -60,6 +60,10 @@ export class Pet {
   cuddle(): void { this.panda.cuddle(); this.on.notes([523, 659, 880]); }
   feed(): void { this.panda.feed(); this.on.notes([392, 494]); this.tell(); }
   sleep(): void { this.panda.sleep(); this.pick(false); this.on.notes([523, 440, 349]); this.tell(); }
+  /** She goes to sleep herself, so it does too, without a tune of its own. */
+  rest(): void { this.pick(false); if (!this.met || this.panda.gone || this.panda.mode === 'sleep') return; this.panda.sleep(); this.tell(); }
+  /** It is morning. If it goes where she goes, it comes back to her, `to` there. */
+  rise(to: Vec3): void { if (this.panda.mode !== 'sleep') return; this.panda.wake(this.mine.out); if (this.mine.out) this.panda.comeTo(to); this.tell(); }
   wake(): void { this.panda.wake(this.mine.out); this.on.notes([440, 587]); this.tell(); }
   follow(): void { this.mine.out = true; this.panda.follow(); this.on.notes([587, 784]); this.save(); }
   /** At home it stays there. Anywhere else it walks off, and will be waiting at home. */

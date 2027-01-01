@@ -5,15 +5,16 @@ import { FURNITURE, type FlooringId, type FurnitureId, type WallpaperId } from '
 import type { House, Room } from '../data/house';
 import { PANDA_BED } from '../data/panda';
 import type { City } from '../data/types';
-import { Lights, type Lamp } from '../engine/lights';
+import { Lights, mixGlow, type Lamp } from '../engine/lights';
 import { M4, type Mat4, type Vec3 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
 import { disposeModel, makeModel, Prop, type Model, type ModelOptions } from '../engine/toon';
-import { furnitureModel, townModel } from '../models';
+import { furnitureModel, leftoversModel, townModel } from '../models';
 import type { FurnitureModelId } from '../models/furniture';
-import { ceilings, paintView, panes, roomFloors, roomWalls, staircase, terraces, windowFrames, windowViews, woodwork } from '../models/house';
+import { ceilings, panes, roomFloors, roomWalls, staircase, terraces, windowFrames, woodwork } from '../models/house';
 import { paintLabel } from '../models/labels';
+import type { FoodId } from '../models/servings';
 import { FLOORINGS, paintPaper, WALLPAPERS } from '../models/papers';
 import type { Item } from './aiming';
 import { Air, cityPieces, glowOn } from './cityScene';
@@ -23,6 +24,8 @@ import type { Night } from './night';
 import { bounce, sway, Things } from './things';
 import type { TowerGlow } from './towerGlow';
 import type { Traffic } from './traffic';
+import type { Day } from './day';
+import { WindowViews } from './windowViews';
 
 /** What is really outside the windows of a house with glass walls: a city, with its cars, and where in it the house is. */
 export interface Outlook { city: City; traffic: Traffic; at: Vec3; night: Night }
@@ -39,15 +42,16 @@ export class HouseScene {
   /** The panda's name, painted on its bed. */
   private air: Air | null = null;
   private glow: TowerGlow | null = null;
+  private views: WindowViews | null = null;
   /** What is out there and gets dark at night. */
   private outside: Prop[] = [];
   private cars: Prop[] = [];
   private sign: { name: string; model: Model; map: Texture; props: Prop[] } | null = null;
 
-  constructor(private readonly house: House, private readonly site: HouseSite, private readonly renderer: Renderer, private readonly outlook: Outlook | null = null) {
+  constructor(private readonly house: House, private readonly site: HouseSite, private readonly renderer: Renderer, private readonly day: Day, private readonly outlook: Outlook | null = null) {
     const { scene } = this, { home, light, penthouse } = CONFIG, still = (g: MeshBuilder, o: ModelOptions = {}) => { const p = new Prop(makeModel(g, { castShadow: false, ...o })); scene.add(p); return p; };
     scene.fog = new Fog(light.haze.color, 200, 400); // never seen indoors, but it keeps the outlines the same as outside
-    this.things = new Things(scene, (kind, color) => furnitureModel(kind as FurnitureModelId, color), (i, now, calm) => {
+    this.things = new Things(scene, (kind, color, plate) => (plate ? leftoversModel(kind as FoodId, plate.left, color, plate.away) : furnitureModel(kind as FurnitureModelId, color)), (i, now, calm) => {
       const m = site.matrix(i as Item<FurnitureId>), { zone } = FURNITURE[i.kind as FurnitureId];
       return zone === 'ceiling' ? M4.of(m, sway(i, now, calm)) : M4.of(m, bounce(i, now, calm));
     });
@@ -56,7 +60,7 @@ export class HouseScene {
     still(woodwork(house), { line: CONFIG.outline.rope });
     still(staircase(house), { line: CONFIG.outline.rope });
     still(windowFrames(house));
-    if (outlook) this.lookOut(outlook); else still(windowViews(house), { line: 0, map: renderer.texture(paintView()), mapGlow: home.windowGlow });
+    if (outlook) this.lookOut(outlook); else this.views = new WindowViews(scene, renderer, house);
     const xs = house.rooms.flatMap((r) => r.x), zs = house.rooms.flatMap((r) => r.z), mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2, half = Math.hypot(Math.max(...xs) - mid(xs), Math.max(...zs) - mid(zs)) + 0.5;
     this.lights = new Lights(scene, { at: [mid(xs), house.stairs.y[1], mid(zs)], half, tall: half }, outlook ? penthouse.light : home);
   }
@@ -72,16 +76,16 @@ export class HouseScene {
     put(new Prop(made(terraces(house), CONFIG.outline.item)), M4.id());
     put(new Prop(made(panes(house), 0), { opacity: glass }), M4.id());
   }
-  /** Far below, the cars go on. */
+  /** What time it is outside. In the city, far below, the cars go on. */
   private showOutside(dt: number, eye: Vec3, now: number, calm: boolean): void {
-    if (!this.outlook) return;
+    if (!this.outlook) { const { home, day: { home: morning, night } } = CONFIG, { day } = this; this.views!.show(day.morning, day.dark); this.lights.blend(mixGlow(home, morning, day.morning), night, day.dark); return; }
     const { traffic, city, at: [x, y, z], night } = this.outlook, { penthouse, city: { night: { outside } } } = CONFIG, dark = night.level, shade = new Color(outside);
     traffic.step(dt, []);
     traffic.cars.forEach((c, i) => { const { at, facing } = c.place; this.cars[i].setMatrix(M4.of(M4.move(at[0] - x, -y - city.low.deep, at[1] - z), M4.ry(facing))); });
     this.air!.around(eye, dark);
     this.lights.blend(penthouse.light, penthouse.night, dark);
     for (const p of this.outside) p.dusk(dark, shade);
-    this.glow?.show(night.design, dark, now, calm);
+    this.glow?.show(night.design, night.lit ? dark : 0, now, calm); // her lights aren't on before she has lit them
   }
 
   /** Only so many are kept, because she can try hundreds and each one takes a lot of memory. */

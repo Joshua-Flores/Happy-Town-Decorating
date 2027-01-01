@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { bookIn, type BookId } from '../data/books';
 import type { ColorId } from '../data/colors';
 import { FURNITURE, HOUSE_HINTS, UNDERFOOT, type FlooringId, type FurnitureId, type WallpaperId } from '../data/furniture';
 import type { FloorPiece, House, Inset, Room } from '../data/house';
@@ -65,6 +66,15 @@ export class HouseSite implements Site {
   hint(kind: FurnitureId): string { return HOUSE_HINTS[FURNITURE[kind].zone]; }
   canTurn(kind: FurnitureId): boolean { return FURNITURE[kind].zone !== 'wall'; }
   canPaint(kind: FurnitureId): boolean { return !!FURNITURE[kind].paint; }
+  canRead(kind: FurnitureId): BookId | null { return bookIn(kind); }
+  canSleep(kind: FurnitureId): boolean { return !!FURNITURE[kind].pillows; }
+  canEat({ kind, plate }: Item<FurnitureId>): 'eat' | 'drink' | 'gone' | null { const { food } = FURNITURE[kind]; return !food ? null : plate?.left === 0 ? 'gone' : food.with === 'glass' ? 'drink' : 'eat'; }
+  /** Where her eyes are when she lies in this bed, and which way she looks. She takes the pillow with the most room, so she isn't inside a teddy. */
+  pillow(i: Item<FurnitureId>): { pos: Vec3; yaw: number; pitch: number } | null {
+    const m = this.matrix(i), on = this.items.filter((o) => 'on' in o.spot && o.spot.on === i.id).map((o) => M4.pt(this.matrix(o), [0, FURNITURE[o.kind].size[1] / 2, 0]));
+    const spots = (FURNITURE[i.kind].pillows ?? []).map((p) => { const pos = M4.pt(m, p); return { pos, room: Math.min(9, ...on.map((o) => Math.hypot(...V.sub(o, pos)))) }; }).sort((a, b) => b.room - a.room);
+    return spots[0] ? { pos: spots[0].pos, yaw: this.worldTurn(i) + Math.PI, pitch: CONFIG.sleep.pitch } : null;
+  }
 
   // ---------- where things are ----------
   matrix(i: Pick<Item<FurnitureId>, 'spot' | 'rot'>): Mat4 {

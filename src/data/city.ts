@@ -141,11 +141,11 @@ export const city: City = {
   ],
   signs: [
     // At the bus stop.
-    { at: [-12.3, 7.4], facing: 0, boards: [{ text: 'Penthouse', picture: 'penthouse', toward: [12, 1.5] }, { text: 'Tallest tower', picture: 'tower', toward: [-9, -70] }, { text: 'Ice rink', picture: 'skate', toward: [-9, 98] }] },
+    { at: [-12.3, 7.4], facing: 0, boards: [{ text: 'Penthouse', picture: 'penthouse', toward: [12, 1.5] }, { text: 'Tallest tower', picture: 'tower', toward: [-9, -70] }, { text: 'Library', picture: 'book', toward: [-27, -33] }, { text: 'Ice rink', picture: 'skate', toward: [-9, 98] }] },
     { at: [-12.3, 14.4], facing: NORTH, boards: [{ text: 'Fashion house', picture: 'fashion', toward: [-6, 40] }, { text: 'Park', picture: 'park', toward: [-9, 80] }, { text: 'Ice rink', picture: 'skate', toward: [-9, 98] }] },
     // On the corners.
     { at: [12.4, 22.9], facing: NORTH, boards: [{ text: 'Fashion house', picture: 'fashion', toward: [34, 30] }, { text: 'Park', picture: 'park', toward: [10, 80] }] },
-    { at: [12.2, -19.3], facing: 0, boards: [{ text: 'Tallest tower', picture: 'tower', toward: [6, -74] }] },
+    { at: [12.2, -19.3], facing: 0, boards: [{ text: 'Library', picture: 'book', toward: [-20, -32] }, { text: 'Tallest tower', picture: 'tower', toward: [6, -74] }] },
     { at: [12.6, -32.6], facing: NORTH, boards: [{ text: 'Penthouse', picture: 'penthouse', toward: [11, 2] }, { text: 'Bus home', picture: 'bus', toward: [-6, 8] }, { text: 'Ice rink', picture: 'skate', toward: [-9, 98] }] },
     { at: [12.6, 36.8], facing: WEST, boards: [{ text: 'Fashion house', picture: 'fashion', toward: [40, 37] }] },
     { at: [-4.6, 63.4], facing: 0, boards: [{ text: 'Bus home', picture: 'bus', toward: [-6, 8] }, { text: 'Fashion house', picture: 'fashion', toward: [34, 37] }, { text: 'Tallest tower', picture: 'tower', toward: [-4, -70] }] },
@@ -176,6 +176,7 @@ export const city: City = {
     { id: 'rink', at: [0, 97.4], facing: [0, 1, 98.8], reach: 2.4, button: 'Go ice skating', leads: { to: 'rink', out: [0, 96.6] }, also: { button: zamboniJob.button, leads: { to: 'zamboni', out: [26, 97.6] } } },
     { id: 'zamboni', at: [26.6, 98.2], facing: [28.96, 1.2, 100.54], reach: 2.2, button: zamboniJob.button, leads: { to: 'zamboni', out: [26, 97.6] } },
     { id: 'fashion', at: [34, 36.9], facing: [34, 1.4, 38.4], reach: 1.9, button: 'Go into the fashion house', leads: { to: 'fashion', out: [34, 36.7] } },
+    { id: 'library', at: [-27, -33.5], facing: [-27, 1.4, -35.4], reach: 2.3, button: 'Go into the library', leads: { to: 'library', out: [-27, -32.9] } },
   ],
   people: cityfolk,
 };

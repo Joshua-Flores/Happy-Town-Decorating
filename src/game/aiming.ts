@@ -9,7 +9,9 @@ import type { View } from '../engine/renderer';
 /** Anything you can place, on the street or in your house. */
 export type ThingId = DecorationId | FurnitureId;
 /** `on` is the thing it stands on; then the spot is measured from the middle of that thing, and turns with it. */
-export interface Item<K extends ThingId = ThingId> { id: number; kind: K; /** The color she chose. Without one it looks the way it was made. */ color?: ColorId; spot: Spot | { on: number; at: Vec3 }; rot: number; born: number }
+export interface Item<K extends ThingId = ThingId> { id: number; kind: K; /** The color she chose. Without one it looks the way it was made. */ color?: ColorId; spot: Spot | { on: number; at: Vec3 }; rot: number; born: number; plate?: Plate }
+/** Food she has eaten some of: how many servings are left, when she last ate from it, and whether she is holding its glass. It isn't saved, because it fills up again anyway. */
+export interface Plate { left: number; at: number; away: boolean }
 
 export const ropePoint = (r: Rope, z: number): Vec3 => [r.x, r.height - r.sag * (1 - (z / r.end) ** 2), z];
 export const placeOf = (level: Level, spot: Spot): Vec3 => ('rope' in spot ? ropePoint(level.ropes[spot.rope], spot.z) : spot.at);

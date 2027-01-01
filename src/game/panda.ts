@@ -23,6 +23,8 @@ export class Panda {
   facing = 0;
   /** `wait` sits and looks at her, `follow` goes where she goes, `free` potters around the house, and `leave` walks off. */
   mode: 'wait' | 'follow' | 'free' | 'sleep' | 'leave' = 'wait';
+  /** Where she was when it woke up somewhere else in the house, and whether it knows the way there. */
+  private coming: { to: Vec3; found: boolean } | null = null;
   /** It has walked off, or was never here. */
   gone = true;
   private now = 0;
@@ -58,7 +60,7 @@ export class Panda {
 
   // ---------- putting it somewhere ----------
   place(at: Vec3, facing: number, mode: 'wait' | 'follow'): void {
-    Object.assign(this, { at: [...at], facing, mode, gone: false, velocity: [0, 0], pace: 0, trail: [], tight: 0, stuck: 0, settled: null, route: [], act: null, happyUntil: -1, floating: null, hop: null, on: null, plan: null, leaving: null, stillFor: mode === 'wait' ? 99 : 0 });
+    Object.assign(this, { at: [...at], facing, mode, gone: false, velocity: [0, 0], pace: 0, coming: null, trail: [], tight: 0, stuck: 0, settled: null, route: [], act: null, happyUntil: -1, floating: null, hop: null, on: null, plan: null, leaving: null, stillFor: mode === 'wait' ? 99 : 0 });
     this.pose = mode === 'wait' ? 'sit' : 'stand';
     this.posture = POSTURES[this.pose];
   }
@@ -87,11 +89,13 @@ export class Panda {
   feed(): void { if (this.mode === 'sleep') this.wake(false); this.act = { is: 'eat', until: this.now + CONFIG.panda.eat }; this.floating = null; this.happyUntil = -1; }
   sleep(): void { this.stopAll(); this.mode = 'sleep'; }
   wake(follow: boolean): void { this.stopAll(); this.mode = follow ? 'follow' : 'free'; this.restUntil = this.now + 1; }
+  /** It follows her, and first finds its own way through the house to where she is. */
+  comeTo(at: Vec3): void { this.coming = { to: [...at], found: false }; }
   follow(): void { this.stopAll(); this.mode = 'follow'; this.cheer(1.2); }
   stay(): void { this.stopAll(); this.mode = 'free'; this.restUntil = this.now + 2; }
   leave(to: Spot): void { this.stopAll(); this.mode = 'leave'; this.leaving = { to, t: 0 }; this.cheer(1.2); }
   cheer(seconds: number): void { this.happyUntil = this.now + seconds; this.floating = { kind: 'heart', since: this.now }; }
-  private stopAll(): void { Object.assign(this, { act: null, plan: null, route: [], settled: null, trail: [], stuck: 0, stillFor: 0, floating: null }); }
+  private stopAll(): void { Object.assign(this, { coming: null, act: null, plan: null, route: [], settled: null, trail: [], stuck: 0, stillFor: 0, floating: null }); }
 
   // ---------- each frame ----------
   step(dt: number, her: Leader, ground: PandaGround, home: HouseSite | null): void {
@@ -108,6 +112,7 @@ export class Panda {
       if (this.mode !== 'sleep') { pose = this.act.is === 'eat' ? 'eat' : 'sit'; if (!this.on) turnTo = this.toward(her.at); }
     } else if (this.mode === 'follow') {
       if (this.on) this.jump(this.landing(home));
+      else if (this.coming && home) walking = this.comeBack(dt, ground, home);
       else [walking, turnTo] = this.followHer(dt, her, ground);
     } else if (this.mode === 'wait') turnTo = this.toward(her.at);
     else if (this.mode === 'leave') walking = this.walkOff(dt, ground);
@@ -159,6 +164,14 @@ export class Panda {
     return 'lost';
   }
 
+  /** Through the house to where she was. After that her own steps show it the way. */
+  private comeBack(dt: number, ground: PandaGround, home: HouseSite): boolean {
+    const { to } = this.coming!;
+    if (!this.coming!.found) { this.coming!.found = true; this.route = home.wayAround(this.at, to); }
+    const near = flat(this.at, to) < CONFIG.panda.near && Math.abs(this.at[1] - to[1]) < 0.4, going = near ? 'done' : this.along(dt, CONFIG.panda.hurry, ground);
+    if (going !== 'going') { this.coming = null; this.route = []; }
+    return going === 'going';
+  }
   private followHer(dt: number, her: Leader, ground: PandaGround): [boolean, number | null] {
     const { panda } = CONFIG, face = this.toward(her.at);
     if (this.settled) {

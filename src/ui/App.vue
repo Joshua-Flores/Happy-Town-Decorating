@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import BookCard from './BookCard.vue';
+import BookReader from './BookReader.vue';
+import BookShelf from './BookShelf.vue';
 import CharacterMaker from './CharacterMaker.vue';
 import DecorationTray from './DecorationTray.vue';
 import DrawCard from './DrawCard.vue';
@@ -17,6 +20,7 @@ import PhotoCard from './PhotoCard.vue';
 import PlaceHint from './PlaceHint.vue';
 import ShopCard from './ShopCard.vue';
 import ShopPicker from './ShopPicker.vue';
+import SleepScreen from './SleepScreen.vue';
 import SkateButtons from './SkateButtons.vue';
 import SpeechBubble from './SpeechBubble.vue';
 import TowerPanel from './TowerPanel.vue';
@@ -35,9 +39,9 @@ const look = new URLSearchParams(location.search).has('look');
 
 <template>
   <!-- Kept ready while you make your character, so its pictures have loaded by the time it shows. -->
-  <div v-show="!state.making && !state.lights && state.fashion?.step !== 'dress'">
+  <div v-show="!state.making && !state.lights && !state.sleeping && !state.eating && state.fashion?.step !== 'dress'">
     <SpeechBubble />
-    <TownButtons v-if="state.place === 'town' || state.place === 'shop' || state.place === 'zoo' || state.place === 'office' || state.place === 'city' || state.place === 'bus' || state.place === 'fashion'" :class="{ above: state.office?.decorating }" />
+    <TownButtons v-if="state.place === 'town' || state.place === 'shop' || state.place === 'zoo' || state.place === 'office' || state.place === 'city' || state.place === 'bus' || state.place === 'fashion' || state.place === 'library'" :class="{ above: state.office?.decorating }" />
     <WishList v-show="state.place === 'job' || state.office?.theme" />
     <DecorationTray v-show="state.place === 'job'" />
     <HouseTray v-if="state.place === 'home' || (state.office?.decorating && !state.talk)" />
@@ -48,6 +52,9 @@ const look = new URLSearchParams(location.search).has('look');
       <ShopCard v-if="state.shop.looking" :key="state.shop.looking" :id="state.shop.looking" />
       <ShopPicker v-else-if="state.shop.browsing" />
     </template>
+    <BookReader v-if="state.reading" :key="state.reading.book" />
+    <BookCard v-else-if="state.shelf?.looking" :key="state.shelf.looking" :id="state.shelf.looking" />
+    <BookShelf v-else-if="state.shelf" :key="state.shelf.of ?? ''" />
     <MapCard v-if="state.map" />
     <ZooCard v-if="state.animal" :key="state.animal" :id="state.animal" />
     <SkateButtons v-if="state.skating && !state.menuOpen && !state.faded" />
@@ -65,5 +72,11 @@ const look = new URLSearchParams(location.search).has('look');
   <PhotoCard />
   <TurnSideways />
   <LookPanel v-if="look" />
+  <SleepScreen />
+  <div v-if="state.eating" class="words" role="status">{{ state.eating.drink ? 'Drinking' : 'Eating' }}: {{ state.eating.name }}</div>
   <div id="fade" :class="{ on: state.faded }" aria-hidden="true" />
 </template>
+
+<style scoped>
+.words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>

@@ -11,19 +11,22 @@ import { furnitureModel, productModel, standModel } from '../models';
 import type { FurnitureModelId } from '../models/furniture';
 import { buildRooms, Keeper, Price, type Seen, type ShopView } from './shopParts';
 import type { Shown } from './shopSite';
+import type { Day } from './day';
+import type { WindowViews } from './windowViews';
 
 /** Draws the inside of a shop. */
 export class ShopScene implements ShopView {
   readonly scene = new Scene();
   private readonly lights: Lights;
+  private readonly views: WindowViews;
   private readonly lamps: Lamp[];
   private readonly things: { shown: Shown; prop: Prop; up: number; price: Price }[];
   private readonly keeper: Keeper;
 
-  constructor(shop: Shop, private readonly renderer: Renderer, shown: Shown[]) {
+  constructor(shop: Shop, private readonly renderer: Renderer, shown: Shown[], private readonly day: Day) {
     const { scene } = this, { home } = CONFIG, { room } = shop, inside = { rooms: [room], doorways: [], windows: shop.windows, exit: shop.exit };
     const put = (prop: Prop, at: Mat4) => { prop.setMatrix(at); scene.add(prop); return prop; };
-    buildRooms(scene, renderer, inside, { [room.id]: shop.wallColor });
+    this.views = buildRooms(scene, renderer, inside, { [room.id]: shop.wallColor });
 
     const where = (at: Vec3, turn: number) => M4.of(M4.move(...at), M4.ry(turn));
     for (const f of shop.furniture) put(new Prop(furnitureModel(f.kind as FurnitureModelId, f.color)), where(f.at, f.turn));
@@ -46,6 +49,8 @@ export class ShopScene implements ShopView {
       t.prop.highlight(on);
     }
     this.keeper.draw(eye, lit === 'keeper', keeper);
+    this.views.show(this.day.morning, 0);
+    this.lights.blend(CONFIG.home, CONFIG.day.home, this.day.morning);
     this.lights.update(this.lamps, eye, dt);
     this.renderer.show(this.scene);
     this.renderer.draw();

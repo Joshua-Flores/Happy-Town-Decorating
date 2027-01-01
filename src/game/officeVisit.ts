@@ -19,6 +19,7 @@ import type { Pet } from './pet';
 import { loadOffice, mendOwner, saveOffice, type SavedOffice } from './save';
 import { score, type Score } from './scoring';
 import { passes } from './shopSite';
+import type { Day } from './day';
 
 interface Choice { text: string; pick: () => void }
 export interface OfficeEvents extends IndoorsEvents {
@@ -46,7 +47,7 @@ export class OfficeVisit extends Indoors<OfficeSite> {
   private leading = false;
   private naming = false;
 
-  constructor(private readonly office: Office, renderer: Renderer, pet: Pet, on: OfficeEvents) {
+  constructor(private readonly office: Office, renderer: Renderer, pet: Pet, private readonly day: Day, on: OfficeEvents) {
     const saved = loadOffice(), site = new OfficeSite(office, saved);
     super(office.plan, site, renderer, pet, on);
     this.on = on;
@@ -61,7 +62,7 @@ export class OfficeVisit extends Indoors<OfficeSite> {
 
   /** It is built the first time you go in. */
   enter(): void {
-    if (!this.scene) { this.scene = new HouseScene(this.house, this.site, this.renderer); this.walls = new OfficeDecor(this.scene.scene, this.office, this.renderer); this.body = new BossBody(this.scene.scene, this.office.boss); }
+    if (!this.scene) { this.scene = new HouseScene(this.house, this.site, this.renderer, this.day); this.walls = new OfficeDecor(this.scene.scene, this.office, this.renderer); this.body = new BossBody(this.scene.scene, this.office.boss); }
     this.player.restart();
     this.choices = []; this.speech.until = -9; this.near = this.decorating = this.leading = this.naming = false;
     this.boss.place(this.met ? this.office.boss.at.his : this.office.boss.at.first, 0);

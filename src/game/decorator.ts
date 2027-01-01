@@ -1,4 +1,5 @@
 import type { ColorId } from '../data/colors';
+import type { BookId } from '../data/books';
 import type { Touch } from '../data/sounds';
 import type { Vec3 } from '../engine/math';
 import type { View } from '../engine/renderer';
@@ -15,6 +16,12 @@ export interface Site {
   canPaint?(kind: ThingId): boolean;
   /** Whether she can draw a picture on it. */
   canDraw?(kind: ThingId): boolean;
+  /** Whether it is a bed she can sleep in. */
+  canSleep?(kind: ThingId): boolean;
+  /** Which library book it is, if it is one. */
+  canRead?(kind: ThingId): BookId | null;
+  /** Whether it is something to eat or drink, and whether any is left. */
+  canEat?(item: Item): 'eat' | 'drink' | 'gone' | null;
   /** One press of R or the Turn button, in radians. */
   readonly turnStep: number;
   /** Where something would go if you clicked now, and which way it would face. `spin` is how far you have turned it yourself. */
@@ -86,7 +93,7 @@ export class Decorator {
   }
   private tellSelected(): void {
     const { site, selected: i } = this;
-    this.on.tell({ selected: i && { name: site.name(i.kind), canTurn: site.canTurn(i.kind), canPaint: !!site.canPaint?.(i.kind), canDraw: !!site.canDraw?.(i.kind), color: i.color ?? null } });
+    this.on.tell({ selected: i && { name: site.name(i.kind), canTurn: site.canTurn(i.kind), canPaint: !!site.canPaint?.(i.kind), canDraw: !!site.canDraw?.(i.kind), canSleep: !!site.canSleep?.(i.kind), book: site.canRead?.(i.kind) ?? null, food: site.canEat?.(i) ?? null, color: i.color ?? null } });
   }
 
   private lift(item: Item, riders: Item[]): void {
@@ -140,7 +147,7 @@ export class Decorator {
   drop(): void {
     if (!this.hold) return;
     const { kind, color, spin, from, riders } = this.hold, view = this.on.view(), d = this.on.pointing();
-    const item: Item | null = this.site.use?.(kind, view, d, color) ? null : { id: from?.id ?? this.nextId, kind, color, ...this.site.aim(kind, spin, view, d), born: this.on.now() };
+    const item: Item | null = this.site.use?.(kind, view, d, color) ? null : { id: from?.id ?? this.nextId, kind, color, ...this.site.aim(kind, spin, view, d), born: this.on.now(), plate: from?.plate };
     if (item) this.site.items.push(item, ...riders);
     this.letGo();
     this.justPlaced = true;

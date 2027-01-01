@@ -1,3 +1,4 @@
+import { BOOKS, thingOf } from './books';
 import type { FurnitureId } from './furniture';
 import { canPlace } from './specials';
 
@@ -6,6 +7,7 @@ export interface PickerTab { name: string; groups: { name: string; things: Furni
 const tab = (name: string, groups: Record<string, FurnitureId[]>): PickerTab => ({ name, groups: Object.entries(groups).map(([name, things]) => ({ name, things })) });
 
 export const STORE_TAB = 'From the store';
+export const BOOK_TAB = 'Library books';
 export const PICKER: PickerTab[] = [
   tab('Beds and seats', {
     Beds: ['bed', 'bunkBed', 'canopyBed', 'cloudBed', 'carBed', 'moonBed'],
@@ -139,6 +141,8 @@ export const PICKER: PickerTab[] = [
     'Cool and stylish': ['curvySofa', 'loungeChair', 'glassTable', 'archShelf', 'lightMirror', 'globeLamp', 'twistCandles'],
     'Extra big': ['treehouseBed', 'giantAquarium'],
   }),
+  // Empty until she borrows some.
+  tab(BOOK_TAB, { Books: BOOKS.map((b) => thingOf(b.id)) }),
 ];
 
 /** Other words for things, so that searching for them works too. The keys are group names. */

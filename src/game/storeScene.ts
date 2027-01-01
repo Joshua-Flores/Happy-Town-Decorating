@@ -13,6 +13,8 @@ import { staircase, stairSide } from '../models/house';
 import { rgb } from '../models/palette';
 import { Fish } from './fish';
 import { buildRooms, Keeper, Price, type Seen, type ShopView } from './shopParts';
+import type { Day } from './day';
+import type { WindowViews } from './windowViews';
 
 interface Thing { id: number; kind: FurnitureId; ware: WareId | null; at: Mat4; prop: Prop; up: number; upstairs: boolean; price: { stand: Prop; tag: Price } | null }
 
@@ -20,14 +22,15 @@ interface Thing { id: number; kind: FurnitureId; ware: WareId | null; at: Mat4; 
 export class StoreScene implements ShopView {
   readonly scene = new Scene();
   private readonly lights: Lights;
+  private readonly views: WindowViews;
   private readonly things: Thing[];
   private readonly keeper: Keeper;
   private readonly fish: Fish;
   private now = 0;
 
-  constructor(private readonly store: Store, private readonly renderer: Renderer) {
+  constructor(private readonly store: Store, private readonly renderer: Renderer, private readonly day: Day) {
     const { scene } = this, { plan, wares, furniture } = store, { stairs, rooms } = plan;
-    buildRooms(scene, renderer, plan, store.wallColors);
+    this.views = buildRooms(scene, renderer, plan, store.wallColors);
     for (const g of [staircase(plan), stairSide(stairs, 0, rgb('#FFF6EA'))]) scene.add(new Prop(makeModel(g, { castShadow: false, line: CONFIG.outline.rope })));
     const thing = (id: number, kind: FurnitureId, at: Vec3, turn: number, color: Store['wares'][number]['color'], ware: WareId | null): Thing => {
       const m = M4.of(M4.move(...at), M4.ry(turn)), prop = new Prop(furnitureModel(kind as FurnitureModelId, color));
@@ -71,6 +74,8 @@ export class StoreScene implements ShopView {
     }
     this.fish.show(tanks, this.now, calm);
     this.keeper.draw(eye, lit === 'keeper', keeper, feet < this.store.plan.stairs.y[1] - CONFIG.shop.otherFloor.to);
+    this.views.show(this.day.morning, 0);
+    this.lights.blend(CONFIG.home, CONFIG.day.home, this.day.morning);
     this.lights.update(lamps, eye, dt);
     this.renderer.show(this.scene);
     this.renderer.draw();

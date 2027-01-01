@@ -496,3 +496,13 @@ export const iceParts = (look: Look): Record<'trunk' | 'arms' | 'thighs' | 'shin
 };
 /** The blade under one ice skate, with the little teeth at its front. */
 const skateBlade = (g: MeshBuilder, s: number): void => { const x = s * HIP[0]; g.box(x, -0.045, 0.025, 0.014, 0.03, 0.25, C.silver); g.tube((t) => [x, -0.03 + t * 0.03, 0.15 + Math.sin(t * PI) * 0.018], 0.009, C.silver, 5, 6); for (const z of [-0.06, 0.09]) g.box(x, -0.02, z, 0.02, 0.03, 0.03, C.silver); };
+
+/** Her right forearm, seen by herself: her hand is in the middle, holding something on its left, and her arm comes up from below. */
+export const eatingArm = (look: Look): MeshBuilder => build((g) => {
+  const { sleeve } = TOP[look.top], skin = rgb(skinOf(look).color), p = (t: number) => [0.01 + t * 0.1, -0.02 - t * 0.3, 0.005 + t * 0.1], jacket = look.jacket === 'none' ? null : paintOf(look, 'jacketColor');
+  g.ball(0, 0, 0, 0.036, 0.034, 0.038, skin, 18, 12);
+  g.with(M4.of(M4.move(-0.026, 0.012, 0.012), M4.rz(0.35)), (q) => q.ball(0, 0, 0, 0.028, 0.0125, 0.0135, skin, 12, 8)); // her thumb on top, and her fingers under it
+  for (const [z, y] of [[-0.02, -0.014], [0, -0.018], [0.02, -0.018]]) g.ball(-0.022, y, z, 0.03, 0.0115, 0.0115, skin, 12, 8);
+  limb(g, p, (t) => 0.026 + t * 0.006, Z, skin, 10);
+  if (jacket || sleeve.to > 0.8) limb(g, (t) => p(0.16 + t * 0.84), (t) => (t < 0.01 ? 0.032 : 0.041), Z, jacket ? JACKET[look.jacket as Exclude<Look['jacket'], 'none'>].sleeve(jacket) : paintOf(look, 'topColor'), 10);
+});

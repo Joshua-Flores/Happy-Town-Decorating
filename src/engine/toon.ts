@@ -232,9 +232,14 @@ export class Prop extends Group {
     for (const m of this.plain) { const { glow, night } = m.userData as { glow: number; night: boolean }; m.emissive.setScalar(night ? windows * t : glow * (1 + (lamps - 1) * t)); m.color.setRGB(1, 1, 1); if (dark) m.color.lerp(dark, t); }
   }
 
+  /** How much you see of it, from 0 to 1. Only for a prop that was made see-through. */
+  fade(opacity: number): void { for (const m of this.plain) m.opacity = opacity; }
+  /** Makes it dark and blue, with what shines by itself too: 0 is not at all, and 1 is night. Props with the same model share this. */
+  darken(t: number): void { for (const m of this.plain) { m.emissive.setScalar((m.userData as { glow: number }).glow * (1 - t * 0.85)); m.color.setRGB(1 - t * 0.8, 1 - t * 0.75, 1 - t * 0.5); } }
+
   /** Frees what belongs to this prop alone. The model is shared, so it stays. */
   dispose(): void {
     this.tinted?.forEach((m) => m.dispose());
-    if (this.plain[0].transparent) this.plain.forEach((m) => m.dispose());
+    if (this.plain[0]?.transparent) this.plain.forEach((m) => m.dispose());
   }
 }

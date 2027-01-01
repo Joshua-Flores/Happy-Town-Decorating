@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BOOKS } from '../src/data/books';
 import { FURNITURE, type FurnitureId } from '../src/data/furniture';
 import { house } from '../src/data/house';
 import { hers, PICKER, search, STORE_TAB } from '../src/data/picker';
@@ -33,7 +34,7 @@ test('the picker only has furniture from the store that she has bought', () => {
   expect(special(things(['leafBed']))).toEqual(['leafBed']);
   expect(things([], 'treehouse')).not.toContain('treehouseBed');
   expect(things(['treehouseBed'], 'treehouse')).toContain('treehouseBed');
-  expect(things([]).length).toBe(Object.keys(FURNITURE).length - SPECIALS.length - THEMED.size);
+  expect(things([]).length).toBe(Object.keys(FURNITURE).length - SPECIALS.length - THEMED.size - BOOKS.length);
 });
 
 test('she can walk to everything on both floors, and never through things or walls', () => {

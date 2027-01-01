@@ -39,6 +39,7 @@ if (game) {
   if (asked.get('start') === 'rink') game.enterRink(); // and ?start=rink on the ice
   if (asked.get('start') === 'zamboni') game.enterZamboni(); // and ?start=zamboni on the Zamboni
   if (asked.get('start') === 'fashion') game.enterFashion(); // and ?start=fashion in the fashion house
+  if (asked.get('start') === 'library') game.enterLibrary(); // and ?start=library in the library
   for (const name of Object.keys(game.state.effects) as (keyof typeof game.state.effects)[]) if (asked.has(name)) game.setEffect(name, asked.get(name) !== '0');
   game.start();
 }

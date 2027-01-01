@@ -6,7 +6,6 @@ import { Lights, type Lamp } from '../engine/lights';
 import { M4, type Mat4, type Vec3 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
-import { Sky } from '../engine/sky';
 import { disposeModel, makeModel, Prop, type Model } from '../engine/toon';
 import { avatarModel, decorationModel, personModel, walkingModels, type DecorationModelId } from '../models';
 import { KID } from '../models/avatar';
@@ -21,6 +20,7 @@ import { CrowdBodies } from './crowdBodies';
 import { bounce, sway, Things } from './things';
 import { TownScene } from './townScene';
 import { WalkingBody } from './walkingBody';
+import { TownAir } from './townAir';
 
 const SHELLS = SHELL_COLORS.map(([a, b]) => [rgb(a), rgb(b)] as const);
 
@@ -44,7 +44,9 @@ export class World {
   readonly town: TownScene;
   private readonly ropes: Prop[];
   private readonly lights: Lights;
-  private readonly sky: Sky;
+  private readonly air: TownAir;
+  /** How much it is morning, from 0 to 1. On the party street it is always evening. */
+  morning = 0;
   private readonly fireworks: Fireworks;
 
   constructor(private readonly level: Level, town: Town, private readonly renderer: Renderer, look: Look) {
@@ -64,8 +66,7 @@ export class World {
     });
     scene.add(...this.ropes);
     this.lights = new Lights(scene, streetArea(level));
-    this.sky = new Sky(renderer.texture(level.sky, true));
-    scene.add(this.sky);
+    this.air = new TownAir(scene, renderer, level.sky);
     this.fireworks = new Fireworks((p) => scene.add(p));
     for (const mood of ['worried', 'happy', 'joy'] as const) this.person(level.client.model, mood);
   }
@@ -98,8 +99,9 @@ export class World {
 
   /** Lights lanterns, food stands and the street's own lamps. */
   light(items: Item<DecorationId>[], dt: number, { extra = [], hidden = () => false, instant = false, inTown = null }: { extra?: LampSpec[]; hidden?: (i: Item<DecorationId>) => boolean; instant?: boolean; inTown?: { at: [number, number]; shadows: [number, number] } | null } = {}): void {
-    const lamps: Lamp[] = [...extra, ...this.level.lamps].map((l, n) => ({ ...l, id: `${extra.length ? 'photo' : 'street'}${n}` }));
-    if (inTown) this.town.lamps.forEach((l, n) => lamps.push({ ...l, id: `town${n}` }));
+    const sunny = this.morning > CONFIG.day.lampsOut, lamps: Lamp[] = [...extra, ...(sunny ? [] : this.level.lamps)].map((l, n) => ({ ...l, id: `${extra.length ? 'photo' : 'street'}${n}` }));
+    this.lights.blend(CONFIG.light, CONFIG.day.light, this.morning);
+    if (inTown && !sunny) this.town.lamps.forEach((l, n) => lamps.push({ ...l, id: `town${n}` }));
     this.lights.shadowsAround(inTown?.shadows ?? null);
     for (const i of items) {
       const l = DECORATIONS[i.kind].light;
@@ -123,12 +125,12 @@ export class World {
     });
     this.fireworks.update(shells, this.renderer.pixelHeight);
     this.lights.setFlash(flash);
-    this.sky.setFlash(flash);
+    this.air.setFlash(flash);
   }
 
   draw(): void {
     this.renderer.show(this.renderer.scene);
-    this.sky.position.copy(this.renderer.camera.position);
+    this.air.around(this.renderer.camera.position.toArray(), this.morning);
     this.renderer.draw();
   }
 

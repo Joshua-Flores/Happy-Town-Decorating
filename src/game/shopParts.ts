@@ -9,17 +9,18 @@ import type { Renderer } from '../engine/renderer';
 import { makeModel, Prop, type ModelOptions } from '../engine/toon';
 import { shopkeeperModel } from '../models';
 import { GROWN_UP } from '../models/avatar';
-import { ceilings, paintView, roomFloors, roomWalls, windowFrames, windowViews, woodwork, type Inside } from '../models/house';
+import { ceilings, roomFloors, roomWalls, windowFrames, woodwork, type Inside } from '../models/house';
 import { paintLabel } from '../models/labels';
 import { FLOORINGS, paintPaper, WALLPAPERS, type Paper } from '../models/papers';
+import { WindowViews } from './windowViews';
 
 /** What is going on in a shop, to draw it. `lit` is what you point at, and `hop` is how high the shopkeeper jumps. */
 export interface Seen { eye: Vec3; lit: WareId | 'keeper' | null; owned: readonly WareId[]; happy: boolean; hop: number; calm: boolean }
 /** Draws the inside of a shop or a store. */
 export interface ShopView { readonly scene: Scene; draw(dt: number, seen: Seen): void }
 
-/** Walls, floors, ceilings, windows and the door. */
-export function buildRooms(scene: Scene, renderer: Renderer, inside: Inside, colors: Record<string, ColorId | undefined>): void {
+/** Walls, floors, ceilings, windows and the door. Returns what is behind the windows. */
+export function buildRooms(scene: Scene, renderer: Renderer, inside: Inside, colors: Record<string, ColorId | undefined>): WindowViews {
   const still = (g: MeshBuilder, o: ModelOptions = {}) => scene.add(new Prop(makeModel(g, { castShadow: false, ...o })));
   const paper = (p: Paper, color?: string) => { const t = renderer.texture(paintPaper(p, color)); t.repeat.setScalar(1 / p.meters); return t; };
   scene.fog = new Fog(CONFIG.light.haze.color, 200, 400); // never seen indoors, but it keeps the outlines the same as outside
@@ -31,7 +32,7 @@ export function buildRooms(scene: Scene, renderer: Renderer, inside: Inside, col
   still(ceilings(inside), { line: 0 });
   still(woodwork(inside), { line: CONFIG.outline.rope });
   still(windowFrames(inside));
-  still(windowViews(inside), { line: 0, map: renderer.texture(paintView()), mapGlow: CONFIG.home.windowGlow });
+  return new WindowViews(scene, renderer, inside);
 }
 
 /** A price tag, which says "Yours" once it is hers. */

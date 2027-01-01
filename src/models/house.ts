@@ -165,16 +165,17 @@ export const windowFrames = (h: Inside): MeshBuilder => build((g) => {
   g.box(x, y, z - 0.5, 1.0, 0.02, 0.55, rgb('#C98F5A')); g.box(x, y + 0.002, z - 0.5, 0.86, 0.021, 0.41, rgb('#F0D0A4'));
 });
 /** What you see through the windows, one picture each. */
-export const windowViews = (h: Inside): MeshBuilder => build((g) => h.windows.forEach((w, i) => inset(g, w, (q) => {
+/** `out` is how far in front of the wall, in meters. */
+export const windowViews = (h: Inside, out = 0.008): MeshBuilder => build((g) => h.windows.forEach((w, i) => inset(g, w, (q) => {
   const { wide, high } = w, x = wide / 2, across = wide / 4, u = (i * 0.37) % 1, v = high / 2;
-  q.add([[-x, 0, 0.008], [x, 0, 0.008], [x, high, 0.008], [-x, high, 0.008]], [[0, 1, 2], [0, 2, 3]], C.white, true, [[u, 0.98], [u + across, 0.98], [u + across, Math.max(0, 0.98 - v)], [u, Math.max(0, 0.98 - v)]]);
+  q.add([[-x, 0, out], [x, 0, out], [x, high, out], [-x, high, out]], [[0, 1, 2], [0, 2, 3]], C.white, true, [[u, 0.98], [u + across, 0.98], [u + across, Math.max(0, 0.98 - v)], [u, Math.max(0, 0.98 - v)]]);
 })));
 
-/** Trees and hills in the evening sun. It repeats sideways. */
-export function paintView(): HTMLCanvasElement {
+/** Trees and hills in the evening sun, or in the morning. It repeats sideways. */
+export function paintView(morning = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas'), W = (canvas.width = 1024), H = (canvas.height = 512), x = canvas.getContext('2d')!;
   const sky = x.createLinearGradient(0, 0, 0, H);
-  for (const [t, c] of [[0, '#A9B4EC'], [0.4, '#F6C3C4'], [0.75, '#FFDCA4'], [1, '#FFE6B8']] as const) sky.addColorStop(t, c);
+  for (const [t, c] of morning ? ([[0, '#6DB6F2'], [0.5, '#A9D8F8'], [0.8, '#E3F3FC'], [1, '#FFF3DC']] as const) : ([[0, '#A9B4EC'], [0.4, '#F6C3C4'], [0.75, '#FFDCA4'], [1, '#FFE6B8']] as const)) sky.addColorStop(t, c);
   x.fillStyle = sky; x.fillRect(0, 0, W, H);
   const again = (fn: (dx: number) => void) => { for (const dx of [-W, 0, W]) fn(dx); };
   const ball = (c: string, a: number, b: number, rx: number, ry = rx) => again((dx) => { x.fillStyle = c; x.beginPath(); x.ellipse(a + dx, b, rx, ry, 0, 0, 7); x.fill(); });

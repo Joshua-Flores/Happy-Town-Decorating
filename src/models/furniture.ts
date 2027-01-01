@@ -1,6 +1,7 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { BULB, candle, flower, HEART, LILAC, leaf, legs, METAL, MINT, PALE, PINK, PLUM, plate, pot, ring, rnd, SIDES, SKY, soft, STAR, TAU, WHITE, WOOD, type Draw } from './bits';
+import { BOOK_MODELS } from './books';
 import { FOOD } from './food';
 import { FUN_THINGS } from './funThings';
 import { GARDEN_THINGS } from './gardenThings';
@@ -27,6 +28,7 @@ const cone = (n: number, c1: Rgb, c2: Rgb) => (u: number) => (Math.floor(u * n) 
 
 export const FURNITURE_MODELS = {
   ...PANDA_THINGS,
+  ...BOOK_MODELS,
   ...PLUSHIES,
   ...SEATS_AND_BEDS,
   ...TABLES_AND_STORAGE,

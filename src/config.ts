@@ -93,6 +93,38 @@ export const CONFIG = {
     fish: { count: 9, size: 1.25, round: [15, 27] as [number, number], bob: 0.035, wag: { speed: 6, wide: 0.22 } }, // in the giant aquarium: how many, seconds to swim around once, and how much they move
   },
 
+  // ---------- sleeping, and the morning after it ----------
+  sleep: {
+    steps: { down: 1.6, close: 1.7, night: 3.9, open: 1.4, up: 1.4 }, // seconds: lying down, her eyes closing, the night, her eyes opening, and getting up. Together that is 10
+    pitch: 0.06, // how far she looks up from her pillow
+    panda: 10, // how many times faster the panda walks to its bed while her eyes are closed
+  },
+  eat: {
+    take: 0.75, up: 0.5, chew: 0.95, put: 0.55, // seconds: picking it up, bringing it to her mouth, chewing, and putting down what is left
+    gulp: 0.6, // the part of chewing that a glass stays at her mouth
+    pitch: -0.1, // how far down she looks meanwhile
+    hold: [0, -0.07, -0.4] as Vec3, // where she holds it, from her eyes
+    mouth: [0, -0.118, -0.125] as Vec3, // and where her mouth is: just out of sight
+    tilt: { flat: 0.8, tall: 0.3, drink: 1.15 }, // how far its top is turned towards her, and how far she tips a glass
+    close: 0.5, // everything is this much smaller and closer than it looks, so that it is never inside a wall
+    line: 0.0024, // outlines, thinner because it is so close
+    nod: { speed: 15, size: 0.005 }, // while she chews
+    crumbs: { many: 6, seconds: 0.7, fall: 1.6, apart: 0.35, color: '#E3A75C' },
+    again: 180, // seconds until the plate is full again after the last time she ate from it
+    sound: { crunch: 0.5, soft: 0.45, sip: 0.3 }, // how loud
+  },
+  day: {
+    lasts: 600, // seconds of playing from the morning until it is evening in Happy Town
+    fade: 150, // the last part of that, in which it slowly becomes evening
+    save: 5, // remembered every so many seconds
+    lampsOut: 0.5, // street lamps are off when it is more morning than this
+    light: { sun: { color: '#FFF3D6', strength: 2.7 }, fill: { sky: '#D2E4FA', ground: '#DDD6C2', strength: 2.35 } },
+    haze: '#CFE6F4',
+    sky: { brightness: 1, zenith: '#5AA6EA', horizon: '#FFE6CC', zenithFrom: 0.8, zenithTo: 1.5, zenithMix: 0.2, horizonTo: 0.35, horizonMix: 0.7 },
+    home: { sun: { color: '#FFF3DA', strength: 1.95 }, fill: { sky: '#DCE9FB', ground: '#EFE8DC', strength: 2.65 } }, // in every room with painted windows
+    night: { sun: { color: '#8FA4EE', strength: 0.5 }, fill: { sky: '#8B94DC', ground: '#6C649E', strength: 1.1 } }, // in her house, while she falls asleep
+  },
+
   // ---------- the shops ----------
   shop: {
     body: 0.3, // how close you can get to stands and walls
@@ -108,6 +140,21 @@ export const CONFIG = {
     hello: 6, // seconds
     lookAt: 1.3, // how high on the shopkeeper she looks then
     turnTo: 5, // how quickly she turns to the shopkeeper when they talk
+  },
+
+  // ---------- the library ----------
+  library: {
+    most: 3, // books at home at once
+    click: 0.29, // how close to the middle of a book on a rack a click has to be, in meters
+    returns: 0.5, // and for the box where books go back
+    hop: 0.05, // how far a book comes forward when you point at it, in meters
+    light: { // tall windows: softer than outside, and warmer at night
+      day: { sun: { color: '#FFF3DA', strength: 1.7 }, fill: { sky: '#E4ECFA', ground: '#F0E2CF', strength: 2.15 } },
+      night: { sun: { color: '#FFCF94', strength: 0.95 }, fill: { sky: '#D9BFC4', ground: '#C99C7C', strength: 1.75 } },
+      dark: 0.85, // how dark it is behind the windows at night
+    },
+    page: 0.7, // seconds for turning a page
+    picture: { size: [960, 720] as [number, number], fov: 34, area: 7, shadow: 2048, lamp: 2.2 }, // pages in the books: pixels, degrees from top to bottom, how far shadows reach in meters, their sharpness, and how bright lamps are
   },
 
   // ---------- your office ----------
@@ -323,6 +370,7 @@ export const CONFIG = {
     size: 0.96, // 1 is 0.9 m tall on all fours and 1.1 m sitting; she is 1.5
     step: { long: 0.95, swing: 0.55, bounce: 0.03, waddle: 0.05 }, // `long` is meters for a left and a right step
     walk: 1.7, // pottering around the house, meters per second
+    hurry: 3.4, // from its bed to her in the morning, meters per second
     catchUp: 5, // how hard it hurries when it is behind: higher is closer
     fastest: 9,
     lost: 4.5, // further behind than this, it walks exactly in her steps

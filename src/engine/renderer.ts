@@ -137,6 +137,21 @@ export class Renderer {
     return picture.toDataURL('image/webp', 0.9);
   }
 
+  /** A picture of a whole scene, for a page in a book. Also made in a corner of the canvas, so call it just before draw(). */
+  picture(scene: Scene, camera: PerspectiveCamera, [wide, high]: readonly [number, number]): string {
+    const { gl, canvas } = this, out = document.createElement('canvas'), k = Math.min(1, canvas.width / wide, canvas.height / high), w = Math.floor(wide * k), h = Math.floor(high * k), ratio = gl.getPixelRatio();
+    out.width = wide; out.height = high;
+    camera.aspect = wide / high;
+    camera.updateProjectionMatrix();
+    gl.setRenderTarget(null);
+    gl.setViewport(0, 0, w / ratio, h / ratio); gl.setScissor(0, 0, w / ratio, h / ratio); gl.setScissorTest(true);
+    gl.shadowMap.needsUpdate = true;
+    gl.render(scene, camera);
+    out.getContext('2d')!.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, wide, high);
+    gl.setScissorTest(false); gl.setViewport(0, 0, this.width, this.height);
+    return out.toDataURL('image/webp', 0.9);
+  }
+
   /** Where a point in the world lands on the page, or null if it is behind you. */
   toScreen(p: Vec3): [number, number] | null {
     const q = new Vector3(...p).applyMatrix4(this.camera.matrixWorldInverse);

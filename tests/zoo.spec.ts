@@ -28,7 +28,8 @@ async function leaveZoo(page: Page): Promise<void> {
 /** Holds a key until something shows. */
 async function walkUntil(page: Page, key: string, name: string): Promise<void> {
   await page.keyboard.down(key);
-  await expect(page.getByRole('button', { name })).toBeVisible();
+  // Looks every frame: she walks past someone in half a second, and `expect` may look only once a second.
+  await page.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent!.includes(name) && b.getClientRects().length), name, { polling: 'raf', timeout: 10_000 });
   await page.keyboard.up(key);
 }
 

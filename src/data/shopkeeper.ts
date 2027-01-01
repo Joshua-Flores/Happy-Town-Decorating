@@ -7,7 +7,7 @@ export interface Shopkeeper {
   /** 1 is a grown-up. */
   size?: number;
   /** What they have on over their clothes. */
-  wears: 'tape' | 'paint' | 'glitz';
+  wears: 'tape' | 'paint' | 'glitz' | 'beads';
   at: [number, number];
   says: {
     /** Over their head when you come in, the first time and later. */

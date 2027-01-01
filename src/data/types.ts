@@ -123,8 +123,8 @@ export interface Place {
   /** What happens: meet the client of the level, talk to whoever sells the map at `facing`, or go in through a door. */
   leads: { to: 'client' } | { to: 'map' } | Door;
 }
-/** Go into your house, into one of the shops in shops.ts, into the office building, into the zoo after buying a ticket from whoever stands at `facing`, up to the penthouse after buying it from the doorman there, or onto the bus to the other world, to the lights of the tallest tower, onto the ice, or into the fashion house. `out` is where you stand when you come out again. */
-export type Door = { to: 'home' | 'zoo' | 'office' | 'penthouse' | 'bus' | 'tower' | 'rink' | 'zamboni' | 'fashion'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] };
+/** Go into your house, into one of the shops in shops.ts, into the office building, into the zoo after buying a ticket from whoever stands at `facing`, up to the penthouse after buying it from the doorman there, or onto the bus to the other world, to the lights of the tallest tower, onto the ice, into the fashion house, or into the library. `out` is where you stand when you come out again. */
+export type Door = { to: 'home' | 'zoo' | 'office' | 'penthouse' | 'bus' | 'tower' | 'rink' | 'zamboni' | 'fashion' | 'library'; out: [number, number] } | { to: 'shop'; shop: string; out: [number, number] };
 /** The same, for finding the door you come out of. */
 export type DoorTo = { to: Exclude<Door['to'], 'shop'> } | { to: 'shop'; shop: string };
 

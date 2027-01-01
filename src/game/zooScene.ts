@@ -5,7 +5,6 @@ import { Lights } from '../engine/lights';
 import { M4, type Mat4, type Vec3 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
-import { Sky } from '../engine/sky';
 import { makeModel, Prop, type ModelOptions } from '../engine/toon';
 import { animalModels, animalPictureModel, personModel, townModel, zooModel } from '../models';
 import { animalJoints, headOf, holdsIn } from '../models/animals';
@@ -16,6 +15,8 @@ import { CrowdBodies } from './crowdBodies';
 import { paintedWords, standSigns } from './signs';
 import { drawn, type Critter, type HomeLife } from './zooAnimals';
 import type { ZooSite } from './zooSite';
+import type { Day } from './day';
+import { TownAir } from './townAir';
 
 const rnd = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5; return v - Math.floor(v); };
 
@@ -54,14 +55,14 @@ export const middleOf = (a: Critter, home: Mat4): Vec3 => M4.pt(home, [a.at[0], 
 /** Draws the zoo. */
 export class ZooScene {
   readonly scene = new Scene();
-  private readonly sky: Sky;
+  private readonly air: TownAir;
   private readonly lights: Lights;
   private readonly animals: { body: AnimalBody; id: AnimalId }[];
   private readonly signs: { id: AnimalId; prop: Prop }[] = [];
   private readonly people: CrowdBodies;
   private readonly keeper: { calm: Prop; happy: Prop };
 
-  constructor(private readonly site: ZooSite, lives: HomeLife[], sky: string, private readonly renderer: Renderer) {
+  constructor(private readonly site: ZooSite, lives: HomeLife[], sky: string, private readonly renderer: Renderer, private readonly day: Day) {
     const { scene } = this, { zoo } = site;
     scene.fog = renderer.scene.fog;
     const put = (p: Prop, m: Mat4): Prop => { p.setMatrix(m); scene.add(p); return p; }, made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}) => { const g = new MeshBuilder(); fn(g); return new Prop(makeModel(g, o)); };
@@ -89,9 +90,7 @@ export class ZooScene {
     this.people = new CrowdBodies(scene);
     this.keeper = { calm: put(new Prop(personModel('zookeeper', 'calm')), M4.id()), happy: put(new Prop(personModel('zookeeper', 'happy')), M4.id()) };
     this.lights = new Lights(scene, { at: [0, 0, 0], half: zoo.r + 5, tall: zoo.r * 0.62 + 5 }, CONFIG.light, 0);
-    this.sky = new Sky(renderer.texture(sky, true));
-    this.sky.setFlash([0, 0, 0]);
-    scene.add(this.sky);
+    this.air = new TownAir(scene, renderer, sky);
   }
 
   /** A hedge around the zoo with woods behind it, and an opening for the gate. */
@@ -110,7 +109,8 @@ export class ZooScene {
     const stand = M4.of(M4.move(at[0], 0, at[1]), M4.ry(Math.atan2(eye[0] - at[0], eye[2] - at[1])));
     keeper.happy.visible = happy; keeper.calm.visible = !happy;
     for (const p of [keeper.happy, keeper.calm]) { p.setMatrix(stand); p.highlight(lit === 'keeper'); }
-    this.sky.position.set(...eye);
+    this.air.around(eye, this.day.morning);
+    this.lights.blend(CONFIG.light, CONFIG.day.light, this.day.morning);
     const { ahead } = CONFIG.town.shadow;
     this.lights.shadowsAround([eye[0] - Math.sin(yaw) * ahead, eye[2] - Math.cos(yaw) * ahead]);
     this.renderer.show(this.scene);

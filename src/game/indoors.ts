@@ -24,7 +24,7 @@ export interface IndoorsEvents {
   put(kind: FurnitureId, at: Vec3 | null): void;
 }
 /** One frame, as it comes from the game. `still` is when she doesn't walk, because she is talking. */
-export interface IndoorsFrame { paused: boolean; still?: boolean; calm: boolean; canvas: HTMLCanvasElement }
+export interface IndoorsFrame { paused: boolean; still?: boolean; /** What she sees from her bed, or while she eats. She doesn't walk then. */ lying?: View | null; calm: boolean; canvas: HTMLCanvasElement }
 
 /** Being in rooms that can be decorated: your house, or the office. It works like the party street, with the same Decorator. */
 export abstract class Indoors<S extends HouseSite = HouseSite> {
@@ -44,7 +44,9 @@ export abstract class Indoors<S extends HouseSite = HouseSite> {
   protected abstract save(): void;
   protected abstract placed(kind: FurnitureId, how: { color?: ColorId; moved: boolean }): void;
 
-  protected get her(): Leader { const { pos, yaw } = this.player.view; return { at: [pos[0], this.player.standsAt, pos[2]], yaw, inside: true }; }
+  /** Where she stands. */
+  protected get stands(): View { return this.player.view; }
+  protected get her(): Leader { const { pos, yaw } = this.stands; return { at: [pos[0], this.player.standsAt, pos[2]], yaw, inside: true }; }
   /** Whether the panda is what you point at, and no wall is in front of it. */
   private onPanda(): boolean { const { view } = this.player, d = this.on.pointing(), far = this.pet.hit(view, d); return far !== null && far < this.site.wallAhead(view, d); }
 
@@ -62,13 +64,13 @@ export abstract class Indoors<S extends HouseSite = HouseSite> {
   }
 
   /** Everything but drawing it. */
-  protected step(dt: number, controls: Controls, { paused, still = false, calm, canvas }: IndoorsFrame, home: HouseSite | null): void {
+  protected step(dt: number, controls: Controls, { paused, still = false, lying = null, calm, canvas }: IndoorsFrame, home: HouseSite | null): void {
     const { player, decor, site, renderer } = this, scene = this.scene!, now = this.on.now();
-    player.step(dt, still ? controls.still : controls.steps(!!decor.hold), calm);
+    if (lying) Object.assign(player.view, lying); else player.step(dt, still ? controls.still : controls.steps(!!decor.hold), calm);
     const { view } = player;
     this.pet.step(paused ? 0 : dt, this.her, site, home);
     renderer.aim(view);
-    scene.showItems(now, calm, view.pos[1] - CONFIG.eye);
+    scene.showItems(now, calm, lying ? player.standsAt : view.pos[1] - CONFIG.eye);
     const { ghost, lit, over: thing } = decor.look(controls.mouse, controls.down, paused || still), kind = ghost?.kind as FurnitureId | undefined, paper = !!kind && !(kind in FURNITURE_LIFT);
     const friend = !decor.hold && controls.mouse.in && !controls.down && !paused && !still && this.onPanda(), over = thing || friend;
     canvas.classList.toggle('hold', !!decor.hold && !paper);
@@ -78,7 +80,7 @@ export abstract class Indoors<S extends HouseSite = HouseSite> {
     // Wallpaper and floors show on the whole room before you click.
     scene.wear(paper ? site.papersWith(kind, view, this.on.pointing(), ghost?.color) : site.papers);
     const at = ghost && kind && !paper ? M4.of(M4.move(0, FURNITURE_LIFT[kind as FurnitureModelId], 0), site.matrix(ghost as Parameters<HouseSite['matrix']>[0])) : null;
-    scene.things.ghost(at && kind ? { kind, color: ghost?.color, at, now, on: decor.hold?.riders.map((r) => ({ kind: r.kind, color: r.color, at: M4.of(at, M4.move(...('at' in r.spot ? r.spot.at : ([0, 0, 0] as Vec3))), M4.ry(r.rot)) })) } : null);
+    scene.things.ghost(at && kind ? { kind, color: ghost?.color, plate: decor.hold?.from?.plate, at, now, on: decor.hold?.riders.map((r) => ({ kind: r.kind, color: r.color, plate: r.plate, at: M4.of(at, M4.move(...('at' in r.spot ? r.spot.at : ([0, 0, 0] as Vec3))), M4.ry(r.rot)) })) } : null);
   }
 
   protected selectionSpot(): SelectionSpot {

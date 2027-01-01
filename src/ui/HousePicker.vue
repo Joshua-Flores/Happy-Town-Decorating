@@ -9,7 +9,8 @@ const tab = ref(0), color = ref<ColorId | null>(null);
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import { FURNITURE, type FurnitureId } from '../data/furniture';
-import { hers, PICKER, search, STORE_TAB } from '../data/picker';
+import { thingOf } from '../data/books';
+import { BOOK_TAB, hers, PICKER, search, STORE_TAB } from '../data/picker';
 import type { Used } from '../game/api';
 import ColorSwatches from './ColorSwatches.vue';
 import { useGame } from './useGame';
@@ -17,7 +18,9 @@ import { useThingPictures } from './useThingPictures';
 
 const { game, state } = useGame(), { picture, ask } = useThingPictures(game);
 const text = ref(''), dialog = useTemplateRef('dialog'), list = useTemplateRef('list'), tabs = useTemplateRef('tabs');
-const groups = computed(() => hers(text.value.trim() ? search(text.value, (id) => FURNITURE[id].name) : PICKER[tab.value].groups, state.value.owned));
+const groups = computed(() => hers(text.value.trim() ? search(text.value, (id) => FURNITURE[id].name) : PICKER[tab.value].groups, [...state.value.owned, ...state.value.borrowed.map(thingOf)]));
+/** What it says while a tab has nothing in it. */
+const EMPTY: Record<string, string> = { [STORE_TAB]: 'There is nothing here yet. What you buy at the furniture store in town will be here.', [BOOK_TAB]: 'There is nothing here yet. Books you borrow from the library in New York will be here.' };
 const inColor = (id: FurnitureId): Used => (color.value && FURNITURE[id].paint ? { id, color: color.value } : { id });
 watch([groups, color], () => ask(groups.value.flatMap((g) => g.things.map(inColor))), { immediate: true });
 watch(groups, () => { if (list.value) list.value.scrollTop = 0; });
@@ -52,7 +55,7 @@ onUnmounted(() => removeEventListener('keydown', key));
       </header>
       <nav aria-label="Kinds of things"><button v-for="(t, n) in PICKER" :key="t.name" ref="tabs" :aria-pressed="!text.trim() && tab === n" @click="open(n)">{{ t.name }}</button></nav>
       <div ref="list" class="list">
-        <p v-if="!groups.length">{{ text.trim() || PICKER[tab].name !== STORE_TAB ? 'Nothing found. Try another word.' : 'There is nothing here yet. What you buy at the furniture store in town will be here.' }}</p>
+        <p v-if="!groups.length">{{ (!text.trim() && EMPTY[PICKER[tab].name]) || 'Nothing found. Try another word.' }}</p>
         <section v-for="g in groups" :key="g.name + g.things[0]" :aria-label="g.name">
           <h3>{{ g.name }}</h3>
           <div class="things">
@@ -80,7 +83,7 @@ input:focus-visible { outline: 4px solid #7FE3D0; outline-offset: 2px; }
 .close:hover { background: #4C3266; }
 .close svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; }
 nav { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 14px 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7B6091 transparent; }
-nav button { flex: 1 0 34px; max-height: 44px; padding: 4px 12px 0; border-radius: 12px; font-size: 16px; text-align: left; white-space: nowrap; }
+nav button { flex: 1 0 30px; max-height: 44px; padding: 4px 12px 0; border-radius: 12px; font-size: 16px; text-align: left; white-space: nowrap; }
 nav button:hover { background: #4C3266; }
 nav button[aria-pressed=true] { background: #fff; color: var(--ink); }
 nav button:focus-visible { outline-offset: -4px; }

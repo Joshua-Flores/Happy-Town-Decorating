@@ -29,6 +29,7 @@ export const MAPS: Record<WorldId, WorldMap> = {
       { place: 'bus', name: 'Bus home', picture: 'bus', pin: [-5, -5] },
       { place: 'penthouse', name: 'Penthouse', picture: 'penthouse', pin: [22, 2] },
       { place: 'fashion', name: 'Fashion house', picture: 'fashion', pin: [34, 46] },
+      { place: 'library', name: 'Library', picture: 'book', pin: [-27, -42] },
       { place: 'rink', name: 'Ice rink', picture: 'skate', pin: [-6, 112] },
       { place: 'zamboni', name: 'Zamboni', picture: 'zamboni', pin: [29, 101] },
       { name: 'Green square', picture: 'flower', pin: [-34, 0], at: [-15.6, 2], look: [-31, 2] },

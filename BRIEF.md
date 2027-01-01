@@ -75,6 +75,10 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - She can buy a penthouse there for $500 and decorate it like her house. It is glass and marble: white walls, a marble floor and glass from floor to ceiling. It has a roof terrace, high above the city, that she decorates like a room
 - A second thing to do at the ice rink: "Drive the Zamboni". It is parked next to the ice. She drives it through its gate onto the rink, in any direction she wants, until all of the ice is clean. Then she is told to park it back where it was, and only after that she earns $25
 - A map of both worlds. When she gets off the bus in New York she can buy it for $10. It shows where she is, and clicking a place on it takes her straight there, so she doesn't have to walk everywhere
+- The big library with the stone lions in New York is open. She walks in, reads the books there, takes them home and brings them back
+  - The books are new short stories, written for this game: a minute or two each, with a picture on every page. Some star people and animals she knows from the two towns
+  - A book opens large on the screen, with the picture on the left and big, easy words on the right. She clicks to turn the page, and it really turns
+  - Borrowing is free. She can have three books at home for as long as she likes, and brings one back to get another
 - Three things to do in New York that Happy Town doesn't have:
   - Light up the skyscraper: at the top of the tallest tower she picks colors and moving patterns for its lights, any way she likes. No wishes and no pay
   - A fashion show: a designer gives her a theme with a few wishes, she dresses three models, they walk the runway, and she gets paid
@@ -127,7 +131,13 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - Pigeons on the square that fly up when she comes close, and taxis that always stop for people. Nobody can be hit
 - New York makes no sound of its own yet, apart from her steps, the birds in its trees and the Zamboni. The tower, the rink and the fashion house only use tunes the game already had
 - The tower's lights: eleven colors, eight patterns (`src/data/towerLights.ts`), and four parts that each get their own color. It gets dark while she chooses, so she sees what she is doing. After lighting it she stands at the park, where she can see all of it
-- The day and night button is a small sun or moon at the top, in the city and in the penthouse. Before she has lit the tower it isn't there. When it is night in New York it gets dark during the bus ride, and light again on the way back. Happy Town keeps its golden evening
+- The day and night button is a small sun or moon at the top, in the city and in the penthouse. Before she has lit the tower it isn't there. When it is night in New York it gets dark during the bus ride, and light again on the way back. Happy Town has its golden evening, except after she has slept
+- Sleeping: click any bed at home and choose “Sleep”. You see it through her eyes. She lies down, her eyes close, the moon goes by, and about 10 seconds later her eyes open and it is morning (`sleep` in `src/config.ts`). Josh and Antonella chose this, and that it is morning everywhere, that it slowly becomes evening again after about 10 minutes of playing (`day` in `src/config.ts`), and that the panda sleeps in its own bed
+- About sleeping, proposed by Claude: she can wake up early, and it is morning anyway. If a stuffed animal lies on one pillow, she takes the other one. A panda that goes where she goes comes back to her in the morning. Parties are always in the evening. In New York sleeping ends the night. She can't sleep in the office
+- Eating: click food or a drink at home and choose “Eat” or “Drink”. You see it through her eyes: her hand brings it to her mouth, and each bite leaves a bite mark. Josh asked for it to go into her mouth, and said yes to seeing it through her eyes, to eating in the house and the penthouse, and to plates that fill up again after a few minutes (`eat` in `src/config.ts`)
+- About eating, proposed by Claude: she eats one serving at a time, and what is left shows on the plate. Cake is eaten with a fork, ice cream with a spoon, and noodles and sushi with chopsticks. All 21 foods and drinks that stand on a table work; the fridge, the machines and the carts don't. The crunch is a step in the grass from the recordings we have, until there is a real one
+- The library: the ten stories and who wrote them, and that the pictures are made from the game's own models. Ms. Okafor is the librarian, and gives her a library card with her first book. Books come back in the box next to the desk, or by talking to her. She can also read everything right there without borrowing it
+- Library books at home: a borrowed book is a small thing she can put anywhere, in the house or the penthouse, but there is only one of it. Click it and choose “Read”, or use the “My books” button at the top, which also works outdoors. The game remembers her page. When she brings a book back it is gone from her home. Turning a page, closing a book and the librarian's stamp use sounds the game already had
 - On the ice: which eight tricks (spin, jump, spiral, sit spin, camel spin, axel, split jump and spread eagle), and that the pose from before is now a spiral. Every spin and jump ends gliding backward on one foot. She crosses her feet in tight curves and curves along the boards by herself instead of bumping into them. The moves are data in `src/data/skateMoves.ts`, and how fast and slippery it is is `city.skating` in `src/config.ts`. It is free, the skates are white, and the panda waits at the gate. With reduced motion she doesn't whirl around
 - The map: one map for both towns, with Happy Town on the back, sold only at the bus stop in New York. The seller (Pippa) asks once when she gets off the bus with enough money, and otherwise stands there waiting. The map opens with the Map button or the M key, outdoors and on the ice. It is painted from the same data as the streets, and the pins use the pictures from the signposts. She lands right in front of a door, so its button is already there. New York lies on its side on a wide screen, with the tower on the left. Which places are on it is data in `src/data/maps.ts`
 - To travel between the two towns she still takes the bus. The map only takes her to the bus stop
@@ -366,6 +376,12 @@ Add `?start=tower`, `?start=rink` or `?start=zamboni` to the game's address to s
 Done when the designer gives her a theme and wishes, she dresses three models, they walk the runway one after the other, and she gets paid once for each show.
 
 The designer, the models and the themes are data in `src/data/fashion.ts`. A new theme only needs a few lines there. Add `?start=fashion` to the game's address to start there.
+
+### 12. New York: the library
+
+Done when she walks up the steps between the lions, reads a book, takes up to three home, reads them there, and brings them back.
+
+The room and the librarian are data in `src/data/library.ts`. The books are data in `src/data/stories/`, one file each, with the words and what is in every picture. A new book needs a file there, a line in `src/data/books.ts`, a spot on a rack in `src/data/library.ts` and something for its front in `src/models/books.ts`. Add `?start=library` to the game's address to start there.
 
 ## Not yet
 

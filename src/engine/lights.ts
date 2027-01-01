@@ -13,6 +13,13 @@ export interface Daylight { sun: { from: Vec3; color: string; strength: number; 
 /** The colors and the strength of the light. The sun stays where it is, so shadows don't jump when day turns to night. */
 export type Glow = { sun: Pick<Daylight['sun'], 'color' | 'strength'>; fill: Daylight['fill'] };
 
+const between = (a: string, b: string, t: number) => `#${new Color(a).lerp(new Color(b), t).getHexString()}`;
+/** A light somewhere between two others. */
+export const mixGlow = (a: Glow, b: Glow, t: number): Glow => ({
+  sun: { color: between(a.sun.color, b.sun.color, t), strength: a.sun.strength + (b.sun.strength - a.sun.strength) * t },
+  fill: { sky: between(a.fill.sky, b.fill.sky, t), ground: between(a.fill.ground, b.fill.ground, t), strength: a.fill.strength + (b.fill.strength - a.fill.strength) * t },
+});
+
 /** The sun, the purple fill, the fireworks flash, and a fixed pool of lights for lanterns. */
 export class Lights {
   private readonly pool: PointLight[];

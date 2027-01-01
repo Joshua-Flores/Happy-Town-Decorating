@@ -1,5 +1,6 @@
 import type { FurnitureModelId } from '../models/furniture';
 import type { WALLPAPERS, FLOORINGS } from '../models/papers';
+import { BOOKS, thingOf, type BookThingId } from './books';
 import type { Material, Surface } from './sounds';
 import type { LampSpec } from './types';
 
@@ -20,7 +21,13 @@ export interface Furniture {
   light?: LampSpec;
   /** She can pick a color for it. */
   paint?: true;
+  /** She can sleep in it: where her eyes are on each pillow. She looks towards the foot of the bed. */
+  pillows?: [number, number, number][];
+  /** She can eat or drink it. */
+  food?: Food;
 }
+/** How she eats something: with her hand or with what, how many servings there are, and how many mouthfuls each one is. */
+export interface Food { with: 'hand' | 'glass' | 'fork' | 'spoon' | 'chopsticks'; servings: number; mouthfuls: number; /** You hear it. */ crunchy?: true; /** Long noodles, which she sucks in. */ slurp?: true; /** She drinks through a straw, so the glass isn't tipped. */ straw?: true }
 
 const WARM: [number, number, number] = [0.7, 0.5, 0.28];
 const glow = (y: number, reach = 3.4, color = WARM, z = 0): LampSpec => ({ at: [0, y, z], reach, color });
@@ -30,7 +37,7 @@ const paper = <K extends string>(zone: HouseZone, material: Material, names: Rec
 
 export const FURNITURE: Record<FurnitureId, Furniture> = {
   ...make('floor', {
-    bed: { name: 'Bed', material: 'wood', size: [1.35, 1.0, 2.0], top: [0.56, 1.1, 1.7, 0.1], paint: true },
+    bed: { name: 'Bed', material: 'wood', size: [1.35, 1.0, 2.0], top: [0.56, 1.1, 1.7, 0.1], paint: true, pillows: [[-0.31, 0.84, -0.62], [0.31, 0.84, -0.62]] },
     sofa: { name: 'Sofa', material: 'soft', size: [1.9, 0.85, 0.85], top: [0.48, 1.4, 0.5, 0.06], paint: true },
     armchair: { name: 'Armchair', material: 'soft', size: [0.95, 0.9, 0.85], top: [0.48, 0.5, 0.5, 0.06], paint: true },
     coffeeTable: { name: 'Low table', material: 'wood', size: [1.1, 0.4, 0.65], top: [0.4, 1.0, 0.55], paint: true },
@@ -92,11 +99,11 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     hammock: { name: 'Hammock', material: 'soft', size: [2.15, 1.0, 0.68] },
     mossRock: { name: 'Mossy rock', material: 'wood', size: [1.1, 0.6, 0.8] },
     // More to choose from
-    bunkBed: { name: 'Bunk bed', material: 'wood', size: [1.46, 1.75, 1.98], top: [1.47, 1, 1.6], paint: true },
-    canopyBed: { name: 'Princess bed', material: 'soft', size: [1.46, 2.08, 2.06], top: [0.52, 1.05, 1.5, 0.1], paint: true },
-    cloudBed: { name: 'Cloud bed', material: 'soft', size: [1.92, 1.16, 2.42], top: [0.52, 1, 1.4, 0.1], paint: true },
-    carBed: { name: 'Race car bed', material: 'wood', size: [1.48, 0.72, 2.34], top: [0.62, 0.8, 1.2, 0.1], paint: true },
-    moonBed: { name: 'Moon bed', material: 'soft', size: [1.7, 1.39, 2.04], top: [0.5, 1.1, 1.2, 0.1], paint: true },
+    bunkBed: { name: 'Bunk bed', material: 'wood', size: [1.46, 1.75, 1.98], top: [1.47, 1, 1.6], paint: true, pillows: [[0, 1.7, -0.62]] },
+    canopyBed: { name: 'Princess bed', material: 'soft', size: [1.46, 2.08, 2.06], top: [0.52, 1.05, 1.5, 0.1], paint: true, pillows: [[-0.3, 0.8, -0.62], [0.3, 0.8, -0.62]] },
+    cloudBed: { name: 'Cloud bed', material: 'soft', size: [1.92, 1.16, 2.42], top: [0.52, 1, 1.4, 0.1], paint: true, pillows: [[-0.3, 0.8, -0.58], [0.3, 0.8, -0.58]] },
+    carBed: { name: 'Race car bed', material: 'wood', size: [1.48, 0.72, 2.34], top: [0.62, 0.8, 1.2, 0.1], paint: true, pillows: [[0, 0.88, -0.54]] },
+    moonBed: { name: 'Moon bed', material: 'soft', size: [1.7, 1.39, 2.04], top: [0.5, 1.1, 1.2, 0.1], paint: true, pillows: [[-0.28, 0.76, -0.46], [0.28, 0.76, -0.46]] },
     cornerSofa: { name: 'Corner sofa', material: 'soft', size: [2.24, 0.84, 1.62], top: [0.49, 1.5, 0.5, -0.25], paint: true },
     heartSofa: { name: 'Heart sofa', material: 'soft', size: [1.56, 1.11, 0.76], top: [0.5, 0.9, 0.45, 0.08], paint: true },
     cloudSofa: { name: 'Cloud sofa', material: 'soft', size: [2.2, 1.06, 1.14], top: [0.48, 1.1, 0.4, 0.12], paint: true },
@@ -255,7 +262,7 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     scratchPost: { name: 'Scratching post', material: 'soft', size: [0.46, 0.86, 0.46], paint: true },
     duckHouse: { name: 'Duck house', material: 'wood', size: [0.78, 0.89, 1.12], paint: true },
     // From the furniture store. They have a price in specials.ts.
-    leafBed: { name: 'Leaf bed', material: 'wood', size: [1.7, 1.26, 2.1], top: [0.54, 1.0, 1.5, 0.1], paint: true },
+    leafBed: { name: 'Leaf bed', material: 'wood', size: [1.7, 1.26, 2.1], top: [0.54, 1.0, 1.5, 0.1], paint: true, pillows: [[-0.3, 0.84, -0.6], [0.3, 0.84, -0.6]] },
     branchDesk: { name: 'Branch desk', material: 'wood', size: [1.38, 0.98, 0.66], top: [0.775, 1.1, 0.5, 0.02], paint: true },
     acornChair: { name: 'Acorn chair', material: 'wood', size: [0.52, 1.0, 0.58], top: [0.54, 0.28, 0.26, 0.04], paint: true },
     mossRug: { name: 'Moss rug', material: 'soft', size: [1.92, 0.09, 1.42], paint: true },
@@ -265,7 +272,7 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     globeLamp: { name: 'Three-moon lamp', material: 'glass', size: [0.48, 1.66, 0.36], light: glow(1.3, 4.2), paint: true },
     lightMirror: { name: 'Movie star mirror', material: 'glass', size: [0.92, 1.8, 0.4], light: glow(1.2, 3.2, WARM, 0.4), paint: true },
     archShelf: { name: 'Arch shelf', material: 'wood', size: [0.98, 1.86, 0.34], paint: true },
-    treehouseBed: { name: 'Treehouse bed', material: 'wood', size: [2.0, 2.54, 2.04], light: glow(0.8, 3.6, WARM, 0.5), paint: true },
+    treehouseBed: { name: 'Treehouse bed', material: 'wood', size: [2.0, 2.54, 2.04], light: glow(0.8, 3.6, WARM, 0.5), paint: true, pillows: [[0.2, 1.74, -0.58]] },
     giantAquarium: { name: 'Giant aquarium', material: 'glass', size: [2.78, 2.15, 0.7], light: glow(1.3, 4.4, [0.25, 0.55, 0.66], 0.6), paint: true },
   }),
   ...make('small', {
@@ -285,9 +292,9 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     robot: { name: 'Robot', material: 'metal', size: [0.32, 0.46, 0.24], paint: true },
     blocks: { name: 'Blocks', material: 'wood', size: [0.4, 0.36, 0.26] },
     toaster: { name: 'Toaster', material: 'metal', size: [0.36, 0.3, 0.22], paint: true },
-    cake: { name: 'Cake', material: 'glass', size: [0.4, 0.38, 0.4], paint: true },
-    fruit: { name: 'Fruit bowl', material: 'glass', size: [0.4, 0.26, 0.4], paint: true },
-    teapot: { name: 'Tea set', material: 'glass', size: [0.46, 0.26, 0.3], paint: true },
+    cake: { name: 'Cake', material: 'glass', size: [0.4, 0.38, 0.4], paint: true, food: { with: 'fork', servings: 6, mouthfuls: 2 } },
+    fruit: { name: 'Fruit bowl', material: 'glass', size: [0.4, 0.26, 0.4], paint: true, food: { with: 'hand', servings: 5, mouthfuls: 3, crunchy: true } },
+    teapot: { name: 'Tea set', material: 'glass', size: [0.46, 0.26, 0.3], paint: true, food: { with: 'glass', servings: 2, mouthfuls: 3 } },
     petBowls: { name: 'Pet bowls', material: 'metal', size: [0.5, 0.12, 0.24] },
     petBall: { name: 'Ball', material: 'soft', size: [0.22, 0.22, 0.22], paint: true },
     hamster: { name: 'Hamster home', material: 'metal', size: [0.52, 0.42, 0.36], paint: true },
@@ -332,24 +339,24 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
     rubberDucks: { name: 'Rubber ducks', material: 'soft', size: [0.52, 0.26, 0.3], paint: true },
     bathBottles: { name: 'Soap and shampoo', material: 'glass', size: [0.4, 0.27, 0.2], paint: true },
     toiletPaper: { name: 'Toilet paper', material: 'paper', size: [0.34, 0.26, 0.18], paint: true },
-    bigCake: { name: 'Three-layer cake', material: 'glass', size: [0.54, 0.57, 0.54], paint: true },
-    cupcakes: { name: 'Cupcakes', material: 'glass', size: [0.4, 0.21, 0.4], paint: true },
-    donuts: { name: 'Donuts', material: 'glass', size: [0.4, 0.13, 0.4], paint: true },
-    cookieJar: { name: 'Cookie jar', material: 'glass', size: [0.42, 0.32, 0.28], paint: true },
-    sundae: { name: 'Ice cream sundae', material: 'glass', size: [0.22, 0.38, 0.16], paint: true },
-    macarons: { name: 'Macarons', material: 'glass', size: [0.3, 0.2, 0.3] },
-    berryPie: { name: 'Berry pie', material: 'metal', size: [0.38, 0.08, 0.38], paint: true },
-    pizza: { name: 'Pizza', material: 'wood', size: [0.66, 0.05, 0.46] },
-    burger: { name: 'Burger and fries', material: 'glass', size: [0.42, 0.18, 0.42] },
-    sushi: { name: 'Sushi', material: 'wood', size: [0.42, 0.1, 0.22] },
-    pancakes: { name: 'Pancakes', material: 'glass', size: [0.36, 0.16, 0.36] },
-    noodles: { name: 'Noodle soup', material: 'glass', size: [0.3, 0.16, 0.36], paint: true },
-    tacos: { name: 'Tacos', material: 'glass', size: [0.38, 0.13, 0.2] },
-    lemonade: { name: 'Lemonade', material: 'glass', size: [0.36, 0.26, 0.18], paint: true },
-    bubbleTea: { name: 'Bubble tea', material: 'glass', size: [0.14, 0.34, 0.14], paint: true },
-    cocoa: { name: 'Hot cocoa', material: 'glass', size: [0.22, 0.13, 0.14], paint: true },
-    milkshake: { name: 'Milkshake', material: 'glass', size: [0.12, 0.4, 0.12], paint: true },
-    watermelon: { name: 'Watermelon', material: 'wood', size: [0.46, 0.26, 0.32] },
+    bigCake: { name: 'Three-layer cake', material: 'glass', size: [0.54, 0.57, 0.54], paint: true, food: { with: 'fork', servings: 6, mouthfuls: 2 } },
+    cupcakes: { name: 'Cupcakes', material: 'glass', size: [0.4, 0.21, 0.4], paint: true, food: { with: 'hand', servings: 4, mouthfuls: 3 } },
+    donuts: { name: 'Donuts', material: 'glass', size: [0.4, 0.13, 0.4], paint: true, food: { with: 'hand', servings: 4, mouthfuls: 3 } },
+    cookieJar: { name: 'Cookie jar', material: 'glass', size: [0.42, 0.32, 0.28], paint: true, food: { with: 'hand', servings: 4, mouthfuls: 3, crunchy: true } },
+    sundae: { name: 'Ice cream sundae', material: 'glass', size: [0.22, 0.38, 0.16], paint: true, food: { with: 'spoon', servings: 3, mouthfuls: 2 } },
+    macarons: { name: 'Macarons', material: 'glass', size: [0.3, 0.2, 0.3], food: { with: 'hand', servings: 9, mouthfuls: 2, crunchy: true } },
+    berryPie: { name: 'Berry pie', material: 'metal', size: [0.38, 0.08, 0.38], paint: true, food: { with: 'fork', servings: 6, mouthfuls: 2 } },
+    pizza: { name: 'Pizza', material: 'wood', size: [0.66, 0.05, 0.46], food: { with: 'hand', servings: 6, mouthfuls: 3 } },
+    burger: { name: 'Burger and fries', material: 'glass', size: [0.42, 0.18, 0.42], food: { with: 'hand', servings: 2, mouthfuls: 4 } },
+    sushi: { name: 'Sushi', material: 'wood', size: [0.42, 0.1, 0.22], food: { with: 'chopsticks', servings: 7, mouthfuls: 1 } },
+    pancakes: { name: 'Pancakes', material: 'glass', size: [0.36, 0.16, 0.36], food: { with: 'fork', servings: 5, mouthfuls: 2 } },
+    noodles: { name: 'Noodle soup', material: 'glass', size: [0.3, 0.16, 0.36], paint: true, food: { with: 'chopsticks', servings: 4, mouthfuls: 2, slurp: true } },
+    tacos: { name: 'Tacos', material: 'glass', size: [0.38, 0.13, 0.2], food: { with: 'hand', servings: 3, mouthfuls: 3, crunchy: true } },
+    lemonade: { name: 'Lemonade', material: 'glass', size: [0.36, 0.26, 0.18], paint: true, food: { with: 'glass', servings: 2, mouthfuls: 3, straw: true } },
+    bubbleTea: { name: 'Bubble tea', material: 'glass', size: [0.14, 0.34, 0.14], paint: true, food: { with: 'glass', servings: 1, mouthfuls: 4, straw: true } },
+    cocoa: { name: 'Hot cocoa', material: 'glass', size: [0.22, 0.13, 0.14], paint: true, food: { with: 'glass', servings: 1, mouthfuls: 4 } },
+    milkshake: { name: 'Milkshake', material: 'glass', size: [0.12, 0.4, 0.12], paint: true, food: { with: 'glass', servings: 1, mouthfuls: 4, straw: true } },
+    watermelon: { name: 'Watermelon', material: 'wood', size: [0.46, 0.26, 0.32], food: { with: 'hand', servings: 2, mouthfuls: 3, crunchy: true } },
     gameConsole: { name: 'Video games', material: 'metal', size: [0.44, 0.07, 0.44], paint: true },
     laptop: { name: 'Laptop', material: 'metal', size: [0.4, 0.29, 0.38], paint: true },
     ukulele: { name: 'Ukulele', material: 'wood', size: [0.22, 0.64, 0.28], paint: true },
@@ -490,6 +497,8 @@ export const FURNITURE: Record<FurnitureId, Furniture> = {
   ...paper('flooring', 'wood', { oakFloor: 'Light wood', walnutFloor: 'Dark wood', paintedBoards: '+Painted boards', herringbone: '+Zigzag wood', parquet: '+Wood squares', strawMats: '+Straw mats' }),
   ...paper('flooring', 'glass', { checkFloor: '+Checked tiles', bigChecks: '+Big checks', tileFloor: '+Square tiles', whiteTiles: 'White tiles', marble: '+Marble', hexTiles: '+Honeycomb tiles', starTiles: '+Star tiles', mosaic: '+Mosaic', terrazzo: '+Speckles', stoneFloor: '+Stone', brickFloor: '+Brick floor' }),
   ...paper('flooring', 'soft', { pinkCarpet: '+Plain carpet', mintCarpet: 'Mint carpet', shaggyCarpet: '+Fluffy carpet', stripedCarpet: '+Striped carpet', dottedCarpet: '+Dotted carpet', heartCarpet: '+Heart carpet', galaxyFloor: 'Starry carpet', rainbowFloor: 'Rainbow floor', grassFloor: 'Grass', meadow: 'Flower meadow', sand: 'Beach sand', water: 'Water', lava: 'Lava', cloudFloor: 'Cloud floor', snowFloor: 'Snow' }),
+  // Books from the library. She can only put down the ones she has borrowed.
+  ...make('small', Object.fromEntries(BOOKS.map((b) => [thingOf(b.id), { name: b.title, material: 'paper', size: [0.26, 0.32, 0.14] }])) as Record<BookThingId, Omit<Furniture, 'zone'>>),
 };
 
 /** What each floor sounds like to walk on. */

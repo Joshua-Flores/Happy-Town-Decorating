@@ -114,7 +114,7 @@ const library: TownModel = {
     for (const s of SIDES) g.with(M4.move(s * 6.4, 0, z + 1.1), (q) => { q.box(0, 0, 0, 1.5, 1.1, 2.3, stone); q.box(0, 1.1, 0, 1.6, 0.12, 2.4, shade(stone, 1.1)); lion(q, 1.22); });
   },
 };
-function lion(g: MeshBuilder, y: number): void {
+export function lion(g: MeshBuilder, y: number): void {
   const c = rgb('#E9D3AE'), mane = rgb('#C99A5B');
   g.ball(0, y + 0.28, -0.2, 0.36, 0.3, 0.72, c, 16, 10); g.ball(0, y + 0.66, 0.52, 0.42, 0.44, 0.34, mane, 16, 10); g.ball(0, y + 0.7, 0.74, 0.27, 0.27, 0.24, c, 14, 10); g.ball(0, y + 0.62, 0.95, 0.13, 0.1, 0.1, WHITE, 10, 7); g.ball(0, y + 0.68, 1.03, 0.05, 0.035, 0.03, DARK, 8, 6);
   for (const s of SIDES) { g.ball(s * 0.1, y + 0.78, 0.94, 0.03, 0.035, 0.02, DARK, 8, 6); g.ball(s * 0.24, y + 0.98, 0.62, 0.1, 0.1, 0.06, c, 9, 6); g.ball(s * 0.24, y + 0.1, 0.7, 0.13, 0.11, 0.36, c, 12, 8); g.ball(s * 0.34, y + 0.16, -0.62, 0.16, 0.18, 0.28, c, 12, 8); }

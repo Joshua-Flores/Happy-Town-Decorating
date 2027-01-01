@@ -7,8 +7,8 @@ import { COLOR_OF, type Product } from '../data/clothes';
 import { PARTS, type Look } from '../data/looks';
 import type { Vec3 } from '../engine/math';
 import type { AnimalId } from '../data/zoo';
-import { animalParts, animalPicture } from './animals';
-import { avatar, avatarParts, iceParts, onShow } from './avatar';
+import { animalParts, animalPicture, posedAnimal } from './animals';
+import { avatar, avatarParts, eatingArm, iceParts, onShow } from './avatar';
 import type { Draw } from './bits';
 import type { Mood } from './body';
 import { FURNITURE_MODELS, type FurnitureModelId } from './furniture';
@@ -19,9 +19,13 @@ import { PEOPLE, type Who } from './people';
 import type { Shopkeeper } from '../data/shopkeeper';
 import { priceStand, shopkeeper, stand, WORN } from './shopFittings';
 import { dizzyStars } from './rink';
+import { leftovers, pieceOf, TOOLS, type FoodId, type ToolId } from './servings';
 import { fish, fishAtRest } from './storeThings';
 import { outdoorModel, type OutdoorModelId } from './outdoors';
 import { isZooThing, ZOO_THINGS, type ZooBuild } from './zooThings';
+import { storyThing } from './storyThings';
+import { libraryThing, rackBook, type LibraryThingId } from './libraryThings';
+import type { Actor } from '../data/books';
 
 export type DecorationModelId = keyof typeof DECORATION_MODELS;
 
@@ -35,6 +39,13 @@ export const decorationModel = (id: DecorationModelId): Model => once(id, () => 
 /** Made fresh. Dispose of it when you are done. `alone` is for a picture of it, where nothing else swims around in it. */
 export const freshFurniture = (id: FurnitureModelId, color?: ColorId, alone = false): Model => { const g = new MeshBuilder(), draw: Draw = FURNITURE_MODELS[id]; draw(g, color && rgb(hexOf(color))); if (alone && id === 'giantAquarium') fishAtRest(g); return makeModel(g); };
 export const furnitureModel = (id: FurnitureModelId, color?: ColorId): Model => once(`house/${id}/${color ?? ''}`, () => freshFurniture(id, color));
+/** Food on the table that she has eaten some of: `left` servings are still there. */
+export const leftoversModel = (id: FoodId, left: number, color: ColorId | undefined, away: boolean): Model => once(`left/${id}/${color ?? ''}/${left}/${away}`, () => makeModel(leftovers(id, left, color && rgb(hexOf(color)), away)));
+/** What she holds while she eats. Made fresh, because there are so many of them. Dispose of it when you are done. */
+export const pieceModel = (id: FoodId, n: number, color: ColorId | undefined, eaten: number, drink: boolean): Model => makeModel(pieceOf(id, n, color && rgb(hexOf(color)), eaten, drink), { castShadow: false, line: CONFIG.eat.line });
+export const toolModel = (id: ToolId): Model => once(`tool/${id}`, () => makeModel(build(TOOLS[id]), { castShadow: false, line: CONFIG.eat.line }));
+export const eatingArmModel = (look: Look): Model => makeModel(eatingArm(look), { castShadow: false, line: CONFIG.eat.line });
+export const crumbModel = (color: string): Model => once(`crumb/${color}`, () => makeModel(build((g) => g.ball(0, 0, 0, 0.006, 0.005, 0.006, rgb(color), 6, 4)), { castShadow: false, line: 0 }));
 export const personModel = (who: Who, mood: Mood): Model => once(`${who}/${mood}`, () => makeModel(PEOPLE[who](mood), { line: CONFIG.outline.person }));
 /** Made fresh every time, because looks keep changing. Dispose of it when you are done. */
 export const avatarModel = (look: Look, mood: Mood): Model => makeModel(avatar(look, mood), { line: CONFIG.outline.person });
@@ -75,3 +86,17 @@ export const pandaModels = (look: PandaLook) => {
 export const sittingPandaModel = (look: PandaLook): Model => makeModel(sittingPanda(look), { line: CONFIG.outline.person });
 export const snackModel = (): Model => once('panda/snack', () => makeModel(snack(), { line: CONFIG.outline.person }));
 export const floatModel = (kind: keyof typeof FLOATS): Model => once(`panda/${kind}`, () => { const g = new MeshBuilder(); FLOATS[kind](g); return makeModel(g, { castShadow: false }); });
+export const libraryModel = (id: LibraryThingId): Model => once(`library/${id}`, () => makeModel(libraryThing(id), { castShadow: id !== 'ringLamp' })) /* its shadow would fall on the covers */;
+export const rackBookModel = (color: string): Model => once(`rack-book/${color}`, () => makeModel(rackBook(color), { line: CONFIG.outline.person }));
+/** Somebody or something in a picture in a book. When it is `mine`, dispose of it once the picture is made. */
+export function actorModel(a: Actor, look: Look, panda: PandaLook): { model: Model; mine: boolean } {
+  const person = { line: CONFIG.outline.person };
+  if ('outdoors' in a) return { model: zooModel(a.outdoors as ZooBuild), mine: false };
+  if ('decoration' in a) return { model: decorationModel(a.decoration), mine: false };
+  if ('mei' in a) return { model: personModel('mei', a.mei), mine: false };
+  if ('thing' in a) return { model: freshFurniture(a.thing as FurnitureModelId, a.color, true), mine: true };
+  if ('story' in a) return { model: makeModel(storyThing(a.story), person), mine: true };
+  if ('animal' in a) return { model: makeModel(posedAnimal(a.animal, a.pose, { asleep: a.asleep, look: a.look }), person), mine: true };
+  if ('panda' in a) return { model: makeModel(sittingPanda({ ...panda, ...a.look }, a.face ?? 'calm', a.panda), person), mine: true };
+  return { model: makeModel(avatar({ ...look, ...a.person }, a.mood ?? 'calm', a.grown, a.wears && WORN[a.wears]), person), mine: true };
+}
