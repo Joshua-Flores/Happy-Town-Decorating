@@ -9,3 +9,4 @@ First-person 3D party decorating game for ages 8-12. Read `BRIEF.md` before plan
 - Never put a Three.js object in `ref()` or `reactive()`. Use `shallowRef` or a plain variable.
 - Levels, decorations and clients are data. If a new level needs an engine change, say so before making it.
 - Every number that affects feel lives in one config file.
+- Don't run the Playwright tests (`npm test`) unless Josh asks, not even one file and not before a commit. They are slow, and he is iterating quickly. Check changes with `npm run typecheck` instead. If a change probably breaks a test or needs a new one, say so in one line and leave running it to him.
