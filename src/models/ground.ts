@@ -1,11 +1,10 @@
-import type { Texture } from 'three';
 import { CONFIG } from '../config';
 import type { Town } from '../data/types';
 import { M4 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
 import { makeModel, Prop } from '../engine/toon';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { richGrass, richStones } from './richGround';
 import { build, rgb, shade } from './palette';
 
@@ -19,16 +18,17 @@ export function pave(fn: (g: MeshBuilder) => void, renderer: Renderer): Prop {
   const g = new MeshBuilder();
   fn(g);
   over(g, (x, z) => [(x + 32) / TILE, (z + 32) / TILE]);
-  return new Prop(makeModel(g, { line: 0, ...(LOOK.rich ? richStones(renderer) : { map: stones(renderer) }), castShadow: false }));
+  return new Prop(makeModel(g, { line: 0, ...richStones(renderer), castShadow: false }));
 }
 /** Sets the texture position of every corner from where it is in the world. */
 export function over(g: MeshBuilder, uv: (x: number, z: number) => [number, number]): void {
-  for (let i = 0; i < g.data.length; i += MeshBuilder.STRIDE) [g.data[i + 13], g.data[i + 14]] = uv(g.data[i], g.data[i + 2]);
+  const { data } = g;
+  for (let i = 0; i < data.length; i += MeshBuilder.STRIDE) [data[i + 13], data[i + 14]] = uv(data[i], data[i + 2]);
 }
 
 /** Grass, roads and plazas. */
 export function townGround(town: Pick<Town, 'edge' | 'roads' | 'plazas'>, renderer: Renderer, bare: (x: number, z: number) => boolean = () => false): Prop[] {
-  const grass = new MeshBuilder(), { edge } = town, far = 90, tile = LOOK.rich ? CONFIG.rich.ground.grassTile : CONFIG.town.ground.grassTile;
+  const grass = new MeshBuilder(), { edge } = town, far = 90, tile = CONFIG.rich.ground.grassTile;
   const x = [edge.x[0] - far, 70], z = [edge.z[0] - far, edge.z[1] + far];
   grass.add([[x[0], GRASS_Y, z[0]], [x[1], GRASS_Y, z[0]], [x[1], GRASS_Y, z[1]], [x[0], GRASS_Y, z[1]]], [[0, 2, 1], [0, 3, 2]], [1, 1, 1], true);
   over(grass, (a, b) => [a / tile, b / tile]);
@@ -39,10 +39,10 @@ export function townGround(town: Pick<Town, 'edge' | 'roads' | 'plazas'>, render
   const rim = new MeshBuilder();
   shapes(rim, EDGE_Y, 0.28, of('stone', rgb('#C9B6A4')));
   return [
-    new Prop(makeModel(grass, { line: 0, ...(LOOK.rich ? richGrass(renderer) : { map: renderer.texture(grassPicture()) }), castShadow: false, under: 4 })),
+    new Prop(makeModel(grass, { line: 0, ...richGrass(renderer), castShadow: false, under: 4 })),
     new Prop(makeModel(rim, { line: 0, castShadow: false, under: 2 })),
     pave((g) => shapes(g, 0, 0, [1, 1, 1]), renderer),
-    ...(LOOK.rich ? [new Prop(makeModel(build((g) => curbs(g, town, bare)), { line: 0, castShadow: false }))] : []),
+    new Prop(makeModel(build((g) => curbs(g, town, bare)), { line: 0, castShadow: false })),
   ];
 }
 
@@ -110,32 +110,4 @@ export function disc(g: MeshBuilder, [x, z]: readonly [number, number], r: numbe
 function flat(g: MeshBuilder, pts: number[][], tris: number[][], color: number[]): void {
   const up = tris.map(([a, b, c]) => { const A = pts[a], B = pts[b], D = pts[c]; return (B[2] - A[2]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[2] - A[2]) > 0 ? [a, b, c] : [a, c, b]; });
   g.add(pts, up, color, true, pts.map(() => [0, 0]));
-}
-
-// ---------- pictures ----------
-let stonePicture: Texture | null = null;
-function stones(renderer: Renderer): Texture {
-  if (stonePicture) return stonePicture;
-  const size = 512, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const x = canvas.getContext('2d')!;
-  x.fillStyle = '#6A5148'; x.fillRect(0, 0, size, size);
-  for (let r = 0; r < 4; r++) for (let i = -1; i < 3; i++) {
-    const sx = i * 256 + (r % 2) * 128 + 5, sy = r * 128 + 5, q = r * 7 + ((i + 2) % 2) * 3 + (r % 2), t = rnd(q);
-    x.fillStyle = `hsl(${18 + t * 12} ${20 + t * 9}% ${60 + t * 7}%)`; x.beginPath(); x.roundRect(sx, sy, 246, 118, 14); x.fill();
-    x.fillStyle = 'rgba(255,226,190,.16)'; x.beginPath(); x.roundRect(sx + 8, sy + 6, 226, 30, 12); x.fill();
-    x.fillStyle = 'rgba(84,48,52,.10)'; x.beginPath(); x.roundRect(sx + 6, sy + 88, 232, 24, 10); x.fill();
-    for (let n = 0; n < 5; n++) { x.fillStyle = 'rgba(96,62,56,.18)'; x.beginPath(); x.ellipse(sx + 25 + rnd(q * 9 + n) * 195, sy + 22 + rnd(q * 5 + n * 3) * 72, 9, 4, rnd(n) * 3, 0, 7); x.fill(); }
-  }
-  return (stonePicture = renderer.texture(canvas));
-}
-
-export function grassPicture(): HTMLCanvasElement {
-  const size = 512, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const x = canvas.getContext('2d')!;
-  x.fillStyle = CONFIG.town.ground.grass; x.fillRect(0, 0, size, size);
-  // Drawn nine times over, so the edges of the picture meet.
-  const wrap = (cx: number, cy: number, draw: () => void) => { for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) { x.save(); x.translate(cx + dx, cy + dy); draw(); x.restore(); } };
-  for (let i = 0; i < 26; i++) wrap(rnd(i) * size, rnd(i + 40) * size, () => { x.fillStyle = i % 2 ? 'rgba(170,205,110,.26)' : 'rgba(74,140,84,.2)'; x.beginPath(); x.ellipse(0, 0, 40 + rnd(i + 80) * 60, 24 + rnd(i + 90) * 34, rnd(i) * 3, 0, 7); x.fill(); });
-  for (let i = 0; i < 90; i++) wrap(rnd(i + 200) * size, rnd(i + 300) * size, () => { x.strokeStyle = i % 3 ? 'rgba(66,128,72,.5)' : 'rgba(206,226,140,.6)'; x.lineWidth = 3; x.lineCap = 'round'; for (const k of [-5, 0, 5]) { x.beginPath(); x.moveTo(k * 0.6, 0); x.lineTo(k * 1.4, -9 - (k ? 0 : 4)); x.stroke(); } });
-  return canvas;
 }

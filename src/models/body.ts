@@ -1,6 +1,5 @@
 import { M4, V, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
-import { LOOK } from '../engine/surfaces';
 import { C, lit, PI, rgb } from './palette';
 
 // What everyone in Happy Town has in common. Measured in meters, feet at y = 0, facing +z.
@@ -31,7 +30,6 @@ export function limb(g: MeshBuilder, path: (t: number) => readonly number[], rad
 export function hand(g: MeshBuilder, p: readonly number[], skin: Rgb): void {
   const [x, y, z] = p;
   g.ball(x, y, z, 0.052, 0.058, 0.052, skin, 12, 8);
-  if (!LOOK.rich) return;
   // Fingers that are closed a little, and a thumb at the front.
   for (let i = 0; i < 4; i++) g.ball(x, y - 0.034 - Math.abs(i - 1.3) * -0.006, z + 0.033 - i * 0.022, 0.034, 0.026, 0.0135, skin, 8, 6);
   const s = Math.sign(x) || 1; g.with(M4.of(M4.move(x - s * 0.018, y - 0.004, z + 0.045), M4.rx(0.35)), (q) => q.ball(0, 0, 0, 0.0165, 0.032, 0.017, skin, 9, 7));

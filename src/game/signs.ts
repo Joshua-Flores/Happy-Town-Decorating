@@ -2,7 +2,6 @@ import type { Outdoors } from '../data/types';
 import { M4, type Mat4 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
-import { LOOK } from '../engine/surfaces';
 import { makeModel, Prop } from '../engine/toon';
 import { paintLabel, type SignPicture } from '../models/labels';
 import { board, BOARD, signPost } from '../models/town';
@@ -13,7 +12,7 @@ const made = (fn: (g: MeshBuilder) => void) => { const g = new MeshBuilder(); fn
 export function paintedWords(renderer: Renderer, text: string, picture: SignPicture, wide: number, high: number, arrow = false, wood = false): Prop {
   const map = renderer.texture(paintLabel(text, picture, Math.round((192 * wide) / high), 192, () => { map.needsUpdate = true; }, arrow, wood)), g = new MeshBuilder();
   g.panel(wide, high, 0);
-  return new Prop(makeModel(g, { line: 0, map, mapGlow: wood && LOOK.rich ? 0.12 : 0.3, castShadow: false }));
+  return new Prop(makeModel(g, { line: 0, map, mapGlow: wood ? 0.12 : 0.3, castShadow: false }));
 }
 
 /** Signposts, with a board for each place that points the right way. */

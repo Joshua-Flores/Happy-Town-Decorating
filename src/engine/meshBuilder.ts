@@ -1,6 +1,6 @@
 import { CONFIG } from '../config';
 import { M4, V, type Mat4, type Vec3, type VecLike } from './math';
-import { like, LOOK, materialOf, numberOf, type Material, of } from './surfaces';
+import { like, materialOf, numberOf, type Material, of } from './surfaces';
 
 // Collects the triangles for one model. Moved from the prototype with the shapes unchanged.
 export type Rgb = readonly number[]; // red, green, blue and an optional glow, all in sRGB
@@ -26,11 +26,31 @@ const whole = (long: number, size: number) => Math.max(1, Math.round(long / size
 /** What people and animals are made of. */
 const SOFT = new Set<Material>(['cloth', 'fur', 'skin', 'gloss']);
 
+/** A list of numbers that can grow. Models have millions of them, and this takes half the memory of a normal list. */
+class Numbers {
+  private room = new Float32Array(1024);
+  private used = 0;
+  /** Everything in it so far. Ask again after adding more. */
+  get all(): Float32Array { return this.room.subarray(0, this.used); }
+  set all(list: ArrayLike<number>) { this.room = Float32Array.from(list); this.used = list.length; }
+  /** One corner of a triangle. */
+  corner(x: number, y: number, z: number, nx: number, ny: number, nz: number, sx: number, sy: number, sz: number, r: number, g: number, b: number, glow: number, u: number, v: number, material: number): void {
+    let i = this.used; this.used += MeshBuilder.STRIDE;
+    if (this.used > this.room.length) { const old = this.room; this.room = new Float32Array(Math.max(1024, old.length * 2)); this.room.set(old); }
+    const a = this.room;
+    a[i++] = x; a[i++] = y; a[i++] = z; a[i++] = nx; a[i++] = ny; a[i++] = nz; a[i++] = sx; a[i++] = sy; a[i++] = sz; a[i++] = r; a[i++] = g; a[i++] = b; a[i++] = glow; a[i++] = u; a[i++] = v; a[i] = material;
+  }
+}
+
 export class MeshBuilder {
   static readonly STRIDE = 16; // position 3, normal 3, outline normal 3, color 3, glow 1, uv 2, material 1
-  data: number[] = [];
+  private readonly full = new Numbers();
+  private readonly simple = new Numbers();
+  get data(): Float32Array { return this.full.all; }
+  set data(list: ArrayLike<number>) { this.full.all = list; }
   /** The same triangles again, but round shapes have fewer of them. Shown when the model is small on the screen. Whatever changes `data` afterwards has to change this too. */
-  far: number[] = [];
+  get far(): Float32Array { return this.simple.all; }
+  set far(list: ArrayLike<number>) { this.simple.all = list; }
   private into: 'both' | 'data' | 'far' = 'both';
   count = 0;
   /** It has single leaves or hairs: when it is smaller than this on the screen, in pixels, `far` is enough. 0 is for everything else. */
@@ -44,7 +64,7 @@ export class MeshBuilder {
   /** Draws a round shape twice: as it is, and with about half as many steps around and along it, but never fewer than `least`. */
   private twice(draw: (steps: (n: number, least: number) => number) => void): this {
     const was = this.into;
-    const more = LOOK.rich && this.base && SOFT.has(this.base) ? CONFIG.rich.finer : 1;
+    const more = this.base && SOFT.has(this.base) ? CONFIG.rich.finer : 1;
     if (was !== 'far') { this.into = 'data'; draw((n) => Math.round(n * more)); }
     if (was !== 'data') { this.into = 'far'; draw((n, least) => Math.min(n, Math.max(least, Math.round(n / 2)))); }
     this.into = was;
@@ -81,14 +101,14 @@ export class MeshBuilder {
       faces[o] *= sign / l; faces[o + 1] *= sign / l; faces[o + 2] *= sign / l;
     }
     for (let i = 0; i < count; i++) if (same[i] === i) { const o = i * 3, l = Math.hypot(N[o], N[o + 1], N[o + 2]) || 1; N[o] /= l; N[o + 1] /= l; N[o + 2] /= l; }
-    const laid = new Map<Material, ReturnType<Wrap>>(), { data, far } = this;
+    const laid = new Map<Material, ReturnType<Wrap>>(), { full, simple } = this;
     for (let f = 0; f < T.length; f++) for (let corner = 0; corner < 3; corner++) {
       const t = T[f], i = t[corner], o = i * 3, k = same[i] * 3, sx = N[k], sy = N[k + 1], sz = N[k + 2], nx = flat ? faces[f * 3] : sx, ny = flat ? faces[f * 3 + 1] : sy, nz = flat ? faces[f * 3 + 2] : sz, c = typeof color === 'function' ? color(i) : color, e = c[3] ?? this.glow;
-      const made = materialOf(c) ?? (LOOK.rich && !uv ? this.base : undefined);
+      const made = materialOf(c) ?? (!uv ? this.base : undefined);
       if (made && !laid.has(made)) { const { size } = CONFIG.rich.materials[made]; laid.set(made, wrap && made !== 'leaf' ? wrap(size) : lay(made, pts, size)); }
       const [u, v] = made ? laid.get(made)!(t, corner) : uv ? uv[i] : [0, 0], m = numberOf(made);
-      if (into !== 'far') { data.push(P[o], P[o + 1], P[o + 2], nx, ny, nz, sx, sy, sz, c[0], c[1], c[2], e, u, v, m); this.count++; }
-      if (into !== 'data') far.push(P[o], P[o + 1], P[o + 2], nx, ny, nz, sx, sy, sz, c[0], c[1], c[2], e, u, v, m);
+      if (into !== 'far') { full.corner(P[o], P[o + 1], P[o + 2], nx, ny, nz, sx, sy, sz, c[0], c[1], c[2], e, u, v, m); this.count++; }
+      if (into !== 'data') simple.corner(P[o], P[o + 1], P[o + 2], nx, ny, nz, sx, sy, sz, c[0], c[1], c[2], e, u, v, m);
     }
     return this;
   }
@@ -96,7 +116,7 @@ export class MeshBuilder {
     const pts: VecLike[] = [], uvs: [number, number][] = [], tris: number[][] = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { pts.push(fn(i / nu, j / nv)); uvs.push([i / nu, j / nv]); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; tris.push([a, b, d], [a, d, c]); }
-    if (LOOK.rich && !flat && this.into !== 'far' && nu * nv >= 24) this.fur(fn, nu, nv, color);
+    if (!flat && this.into !== 'far' && nu * nv >= 24) this.fur(fn, nu, nv, color);
     return this.add(pts, tris, typeof color === 'function' ? (i) => color(...uvs[i]) : color, flat, null, ([wide, high]) => {
       const n = 12, far = (at: (t: number) => VecLike) => { let long = 0; for (let i = 0; i < n; i++) long += Math.hypot(...V.sub(at((i + 1) / n), at(i / n))); return long; };
       const around = far((t) => fn(t, 0.5)), closed = Math.hypot(...V.sub(fn(0, 0.5), fn(1, 0.5))) < 1e-4, U = closed ? whole(around, wide) : around / wide, L = far((t) => fn(0.25, t)) / high;
@@ -107,7 +127,7 @@ export class MeshBuilder {
   private fur(fn: (u: number, v: number) => VecLike, nu: number, nv: number, color: Rgb | ((u: number, v: number) => Rgb)): void {
     const at = (u: number, v: number) => (typeof color === 'function' ? color(u, v) : color), furry = (c: Rgb) => (materialOf(c) ?? this.base) === 'fur';
     if (!furry(at(0.5, 0.5))) return;
-    const { long: part, most, least, gap, wide, lift, vary, near } = CONFIG.rich.fur, P = new Float64Array((nu + 1) * (nv + 1) * 3), row = (nu + 1) * 3, m = numberOf('fur'), { data, glow } = this, sizes = new Float64Array(nu * nv);
+    const { long: part, most, least, gap, wide, lift, vary, near } = CONFIG.rich.fur, P = new Float64Array((nu + 1) * (nv + 1) * 3), row = (nu + 1) * 3, m = numberOf('fur'), { full, glow } = this, sizes = new Float64Array(nu * nv);
     let mx = 0, my = 0, mz = 0, area = 0, due = 0, k = 0;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [x, y, z] = M4.pt(this.m, fn(i / nu, j / nv)); P[k++] = x; P[k++] = y; P[k++] = z; mx += x; my += y; mz += z; }
     mx /= k / 3; my /= k / 3; mz /= k / 3;
@@ -126,7 +146,7 @@ export class MeshBuilder {
       let dx = P[o + row] - P[o] + P[o + row + 3] - P[o + 3], dy = P[o + row + 1] - P[o + 1] + P[o + row + 4] - P[o + 4], dz = P[o + row + 2] - P[o + 2] + P[o + row + 5] - P[o + 5]; l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; // along
       let ox = cy * dz - cz * dy, oy = cz * dx - cx * dz, oz = cx * dy - cy * dx; l = (Math.hypot(ox, oy, oz) || 1) * (ox * (x - mx) + oy * (y - my) + oz * (z - mz) < 0 ? -1 : 1); ox /= l; oy /= l; oz /= l; // out
       const turn = (rnd() - 0.5) * 0.9, p = Math.cos(turn), q = Math.sin(turn), wx = dx * p + cx * q, wy = dy * p + cy * q, wz = dz * p + cz * q, L = long * (0.7 + rnd() * 0.6), own = 1 - vary + rnd() * vary * 2, w = (L * wide) / 2, sx = (wy * oz - wz * oy) * w, sy = (wz * ox - wx * oz) * w, sz = (wx * oy - wy * ox) * w, low = -L * 0.06, up = L * lift, e = c[3] ?? glow;
-      const put = (px: number, py: number, pz: number, light: number) => { data.push(px, py, pz, ox, oy, oz, ox, oy, oz, Math.min(1, c[0] * light), Math.min(1, c[1] * light), Math.min(1, c[2] * light), e, own * 3 + a, b, m); };
+      const put = (px: number, py: number, pz: number, light: number) => { full.corner(px, py, pz, ox, oy, oz, ox, oy, oz, Math.min(1, c[0] * light), Math.min(1, c[1] * light), Math.min(1, c[2] * light), e, own * 3 + a, b, m); };
       put(x + ox * low - sx, y + oy * low - sy, z + oz * low - sz, own * 0.97); put(x + ox * low + sx, y + oy * low + sy, z + oz * low + sz, own * 0.97); put(x + wx * L + ox * up, y + wy * L + oy * up, z + wz * L + oz * up, own * 1.08);
       this.count += 3;
     }
@@ -139,14 +159,14 @@ export class MeshBuilder {
   leaf(at: VecLike, up: VecLike, way: VecLike, long: number, wide: number, color: Rgb, own = 1, both = false, far = false, grass = false): this {
     const pt = (p: VecLike) => M4.pt(this.m, p), a0 = pt(at), turn = (d: VecLike) => V.norm(V.sub(pt(V.add(at, d)), a0)), d = turn(way), n0 = turn(up), side = V.norm(V.cross(d, n0)), n = V.cross(side, d), size = Math.hypot(...V.sub(pt(V.add(at, V.norm(way))), a0));
     const made = materialOf(color), m = numberOf(made === 'leaf' ? 'foliage' : made), L = long * size, W = (wide * size) / 2, spot = (t: number, w: number, low: number): Vec3 => V.add(a0, V.add(V.mul(d, t * L), V.add(V.mul(side, w * W), V.mul(n, -low * W))));
-    const tip = spot(1, 0, 0.5), put = (into: number[], s: number, pts: readonly [Vec3, number][]) => {
+    const tip = spot(1, 0, 0.5), put = (into: Numbers, s: number, pts: readonly [Vec3, number][]) => {
       const normal = grass ? n0 : V.norm(V.add(V.mul(n0, 0.75), V.add(V.mul(n, 0.4), V.mul(side, s * 0.3))));
-      for (const [p, t] of s < 0 ? [...pts].reverse() : pts) { const k = own * (0.72 + t * 0.38); into.push(...p, ...normal, ...normal, Math.min(1, color[0] * k), Math.min(1, color[1] * k), Math.min(1, color[2] * k), this.glow, t * 0.4 + own, (s + 1) * 0.2, m); }
+      for (const [p, t] of s < 0 ? [...pts].reverse() : pts) { const k = own * (0.72 + t * 0.38); into.corner(p[0], p[1], p[2], normal[0], normal[1], normal[2], normal[0], normal[1], normal[2], Math.min(1, color[0] * k), Math.min(1, color[1] * k), Math.min(1, color[2] * k), this.glow, t * 0.4 + own, (s + 1) * 0.2, m); }
     };
     for (const s of [-1, 1]) {
       const middle: [Vec3, number] = [spot(0.36, s, 0.4), 0.5], end: [Vec3, number] = [tip, 1], start: [Vec3, number] = [a0, 0];
-      if (!far) { const outer: [Vec3, number] = [spot(0.72, s * 0.68, 0.45), 0.8]; put(this.data, s, [start, middle, outer]); put(this.data, s, [start, outer, end]); this.count += 6; }
-      if (far || both) put(this.far, s, [start, middle, end]);
+      if (!far) { const outer: [Vec3, number] = [spot(0.72, s * 0.68, 0.45), 0.8]; put(this.full, s, [start, middle, outer]); put(this.full, s, [start, outer, end]); this.count += 6; }
+      if (far || both) put(this.simple, s, [start, middle, end]);
     }
     this.near = Math.max(this.near, CONFIG.rich.foliage.near);
     return this;
@@ -180,7 +200,6 @@ export class MeshBuilder {
   }
   /** The branches of a pine tree around one of its cones, which is this wide at the bottom and this high. */
   needles(wide: number, high: number, color: Rgb, seed: number, long = 0.3): this {
-    if (!LOOK.rich) return this;
     this.cover((i, n) => { const t = (i + 0.5) / n, v = 1 - Math.sqrt(1 - t), a = i * 2.399963 + seed, r = wide * (1 - v) * 0.97; return { at: [Math.cos(a) * r, v * high * 0.85 + 0.08, Math.sin(a) * r], out: V.norm([Math.cos(a), wide / high, Math.sin(a)]) }; }, Math.PI * wide * Math.hypot(wide, high) * 0.9, long, color, seed);
     return this;
   }

@@ -22,7 +22,6 @@ import type { Surface, Touch } from '../data/sounds';
 import type { DecorationId, Door, DoorTo, Level, Town } from '../data/types';
 import { zoo, type AnimalId } from '../data/zoo';
 import type { EffectName } from '../engine/effects';
-import { LOOK } from '../engine/surfaces';
 import { clamp, M4, type Vec3 } from '../engine/math';
 import { Beat } from '../engine/pace';
 import { Renderer, type View } from '../engine/renderer';
@@ -652,7 +651,6 @@ export class Game implements GameApi {
   /** On the ice no button makes a sound. */
   tap(): void { if (!this.state.skating) this.sound.play('tap'); }
 
-  readonly rich = LOOK.rich;
   setEffect(name: EffectName, on: boolean): void { this.renderer.effects.on[name] = on; this.tell({ effects: { ...this.renderer.effects.on } }); }
 
   /** Decorating it again from nothing is a new party. */

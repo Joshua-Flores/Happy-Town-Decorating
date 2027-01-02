@@ -29,7 +29,7 @@ const puff = (x: X, a: number, b: number, k: number, c = '#FFFFFF') => { for (co
 const crescent = (x: X, c: string, a: number, b: number, r: number) => { const u = r * 0.4, v = r * 0.917, d = r * 0.5, t = Math.atan2(v, u - d); x.fillStyle = c; x.beginPath(); x.arc(a, b, r, Math.atan2(v, u), -Math.atan2(v, u)); x.arc(a + d, b, Math.hypot(u - d, v), -t, t, true); x.fill(); };
 const eyes = (x: X, a: number, b: number, k: number) => { for (const d of [-1, 1]) dot(x, '#2B1B3D', a + d * k, b, k * 0.3, k * 0.4); };
 const flowerAt = (x: X, a: number, b: number, r: number, c: string, middle = '#F0A23C') => { for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2; dot(x, c, a + Math.cos(t) * r * 0.62, b + Math.sin(t) * r * 0.62, r * 0.48, r * 0.34, t); } dot(x, middle, a, b, r * 0.32); };
-/** Fine lines along wooden boards, in the richer look. It is turned on while one of its papers is painted. */
+/** Fine lines along wooden boards. It is turned on while one of its papers is painted. */
 export const GRAIN = { on: false };
 const streaks = (x: X, a: number, b: number, w: number, h: number, n: number): void => {
   if (!GRAIN.on) return;

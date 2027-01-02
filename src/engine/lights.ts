@@ -2,7 +2,6 @@ import { Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'thr
 import { CONFIG } from '../config';
 import { touch } from '../device';
 import { V, type Vec3 } from './math';
-import { LOOK } from './surfaces';
 import { srgb } from './toon';
 
 /** A light something in the level gives off. `reach` is in meters. */
@@ -14,8 +13,8 @@ export interface Daylight { sun: { from: Vec3; color: string; strength: number; 
 /** The colors and the strength of the light. The sun stays where it is, so shadows don't jump when day turns to night. */
 export type Glow = { sun: Pick<Daylight['sun'], 'color' | 'strength'>; fill: Daylight['fill'] };
 
-/** How much stronger or weaker light is in the richer look. */
-const times = LOOK.rich ? CONFIG.rich.light : { sun: 1, fill: 1, softness: 1, pale: 0 }, WHITE = new Color('#FFFFFF');
+/** How much stronger or weaker light is than each place says. */
+const times = CONFIG.rich.light, WHITE = new Color('#FFFFFF');
 /** The color a light really gets. */
 const paler = (c: Color): Color => c.lerp(WHITE, times.pale);
 const between = (a: string, b: string, t: number) => `#${new Color(a).lerp(new Color(b), t).getHexString()}`;

@@ -1,10 +1,10 @@
 import { CONFIG } from '../config';
 import type { Rgb } from './meshBuilder';
 
-// What things are made of. ?new=0 in the address shows the flat look from before, to compare. It goes away when milestone 13 is done.
+// What things are made of.
 
-/** `rich` can't change while you play, because every model is made for one look. Slow phones give up the `grass` and then the `bumps`. */
-export const LOOK = { rich: typeof location !== 'undefined' && new URLSearchParams(location.search).get('new') !== '0', grass: true, bumps: { value: true } };
+/** Slow phones give up the `grass` and then the `bumps`. */
+export const LOOK = { grass: true, bumps: { value: true } };
 
 export type Material = keyof typeof CONFIG.rich.materials;
 export type Pattern = keyof typeof CONFIG.rich.pictures.steep;
@@ -17,7 +17,7 @@ const made = new WeakMap<Rgb, Material>();
 export const of = <T extends Rgb>(material: Material, color: T): T => { const c = [...color] as unknown as T; made.set(c, material); return c; };
 /** For colors that were worked out from another one, such as a darker shade of it. */
 export const like = <T extends Rgb>(from: Rgb, color: T): T => { const m = made.get(from); if (m) made.set(color, m); return color; };
-export const materialOf = (color: Rgb): Material | undefined => (LOOK.rich ? made.get(color) : undefined);
+export const materialOf = (color: Rgb): Material | undefined => made.get(color);
 /** What the shader knows it by. 0 is for everything that has no material. */
 export const numberOf = (m: Material | undefined): number => (m ? NUMBER[m] : 0);
 const NUMBER = Object.fromEntries(MATERIALS.map((m, i) => [m, i + 1])) as Record<Material, number>;

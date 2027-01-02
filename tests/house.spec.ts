@@ -42,7 +42,7 @@ test('searching finds things by their name, their row, or another word for them'
 });
 
 /** Leaves, a tap and what holds up a shelf stick out further, and that is fine. */
-const LOOSE: Partial<Record<FurnitureId, number>> = { bathtub: 0.25, shelf: 0.12, bambooGrove: 0.15, climbTree: 0.15, rockCave: 0.25, mossRock: 0.15 };
+const LOOSE: Partial<Record<FurnitureId, number>> = { bathtub: 0.25, shelf: 0.12, bambooGrove: 0.15, climbTree: 0.15, rockCave: 0.25, mossRock: 0.15, plant: 0.14, pineTree: 0.13, christmasTree: 0.12 };
 test('every model fits the size it says, and takes a color only if it says so', () => {
   const bad: string[] = [], built = (id: FurnitureModelId, c?: Rgb) => { const g = new MeshBuilder(), draw: Draw = FURNITURE_MODELS[id]; draw(g, c); return g.data; };
   for (const id of Object.keys(FURNITURE_MODELS) as FurnitureModelId[]) {

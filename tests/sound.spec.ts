@@ -143,6 +143,12 @@ test('every burst of a firework is heard, and the first one is the loudest', asy
   expect(await bursts()).toEqual([]);
 });
 
+/** How far west she is in town. */
+const west = (page: Page) => page.evaluate(() => {
+  const { provides } = (document.querySelector('#hud') as unknown as { __vue_app__: { _context: { provides: Record<string | symbol, unknown> } } }).__vue_app__._context;
+  type Inside = { stroll: { walker: { at: [number, number] } } };
+  return -(Object.getOwnPropertySymbols(provides).map((k) => provides[k]).find((v) => (v as Inside)?.stroll) as Inside).stroll.walker.at[0];
+});
 test('a firework gets quieter as you walk away from it', async ({ page }) => {
   const { later } = CONFIG.sound.fireworks, button = (name: string) => page.getByRole('button', { name, exact: true });
   const bursts = () => page.evaluate(() => (window as unknown as Ears).bursts), forget = () => page.evaluate(() => { (window as unknown as Ears).bursts = []; });
@@ -155,10 +161,10 @@ test('a firework gets quieter as you walk away from it', async ({ page }) => {
   await next();
   await button('Back to town').click();
   await expect(button('Back to town')).toBeHidden();
-  const gate = await next();
+  const gate = await next(), from = await west(page);
   await page.keyboard.down('Shift');
   await page.keyboard.down('w'); // west, into town
-  await page.waitForTimeout(4000);
+  await expect.poll(() => west(page), { timeout: 20_000 }).toBeGreaterThan(from + 25); // by how far, not by how long: a busy computer walks slower
   await page.keyboard.up('w');
   await page.keyboard.up('Shift');
   const further = await next();

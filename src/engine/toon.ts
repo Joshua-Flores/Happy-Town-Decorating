@@ -1,35 +1,19 @@
 import {
-  BackSide, BufferGeometry, Color, DataTexture, DoubleSide, Group, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, Mesh,
-  MeshStandardMaterial, MeshToonMaterial, RedFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector3, type Texture,
+  BackSide, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshStandardMaterial, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector3, type Texture,
 } from 'three';
 import { CONFIG } from '../config';
 import type { VecLike } from './math';
 import { MeshBuilder } from './meshBuilder';
 import { DEPTH, richMaterial } from './rich';
-import { LOOK } from './surfaces';
 
-/** Soft and flat, or in the richer look with what things are made of. */
-export type Skin = MeshToonMaterial | MeshStandardMaterial;
+/** What things are made of. See rich.ts. */
+export type Skin = MeshStandardMaterial;
 
 /** Things on this layer are drawn, but ambient occlusion ignores them: outlines, sky, fireworks and whatever is being placed. */
 export const NO_AO_LAYER = 1;
 
 export const srgb = (c: VecLike): Color => new Color().setRGB(c[0], c[1], c[2], SRGBColorSpace);
 const toLinear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-
-// One wide, soft step from shadow to light. It reaches zero before the surface turns away, which also hides shadow speckle.
-function makeRamp(): DataTexture {
-  const size = 256, data = new Uint8Array(size), { from, to } = CONFIG.light.ramp;
-  for (let i = 0; i < size; i++) {
-    const facing = (i / (size - 1)) * 2 - 1, t = Math.max(0, Math.min(1, (facing - from) / (to - from)));
-    data[i] = Math.round(t * t * (3 - 2 * t) * 255);
-  }
-  const ramp = new DataTexture(data, size, 1, RedFormat);
-  ramp.minFilter = ramp.magFilter = LinearFilter;
-  ramp.needsUpdate = true;
-  return ramp;
-}
-const ramp = makeRamp();
 
 /**
  * Paper lanterns and lit signs. The built-in material can only glow in one flat color, so this adds two lines to it:
@@ -92,7 +76,7 @@ export interface ModelOptions {
   /** Outline thickness. 0 means no outline. */
   line?: number;
   map?: Texture;
-  /** Slopes, tone and roughness for that picture, in the richer look. See surfacePictures.ts. */
+  /** Slopes, tone and roughness for that picture. See surfacePictures.ts. */
   relief?: Texture;
   /** How much the texture lights itself. */
   mapGlow?: number;
@@ -116,7 +100,7 @@ export interface Model {
 }
 
 /** Uploads triangles. The ones that glow by the same amount share a material, so they are sorted into runs in the order of `glows`. */
-function upload(src: readonly number[], glows: readonly number[]): BufferGeometry {
+function upload(src: Float32Array, glows: readonly number[]): BufferGeometry {
   const S = MeshBuilder.STRIDE, tri = S * 3, data = new Float32Array(src.length), geometry = new BufferGeometry();
   let at = 0;
   glows.forEach((glow, material) => {
@@ -140,7 +124,7 @@ export function makeModel({ data, far, near }: MeshBuilder, { line = CONFIG.outl
   const S = MeshBuilder.STRIDE, seen = new Set<number>(), { triangles, left } = CONFIG.detail.worth;
   for (let o = 12; o < data.length; o += S * 3) seen.add(data[o]);
   const glows = [...seen].sort((a, b) => a - b), materials = glows.map((glow) => {
-    const m: Skin = LOOK.rich ? richMaterial(map, relief) : new MeshToonMaterial({ vertexColors: true, gradientMap: ramp, side: DoubleSide, map: map ?? null });
+    const m: Skin = richMaterial(map, relief);
     if (under) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = under; }
     if (glow > 0) glowFromWithin(m, glow);
     if (map && mapGlow) { m.emissive.setScalar(mapGlow); m.emissiveMap = map; }
@@ -157,15 +141,13 @@ export function makeModel({ data, far, near }: MeshBuilder, { line = CONFIG.outl
 export function disposeModel(m: Model): void { m.geometry.dispose(); m.far?.dispose(); m.materials.forEach((x) => x.dispose()); }
 
 const outlines = new Map<string, ShaderMaterial>();
-/** There are no outlines, except in the look from before. The bright one around what you point at is always there. */
-const drawn = (lit: boolean): boolean => !LOOK.rich || lit;
 const outlineFor = (thickness: number, opacity = 1, color: string = CONFIG.outline.color): ShaderMaterial => {
   const key = `${thickness}/${opacity}/${color}`;
   if (!outlines.has(key)) outlines.set(key, outlineMaterial(thickness, opacity, color));
   return outlines.get(key)!;
 };
 
-/** One model standing in the scene, with its outline. */
+/** One model standing in the scene. Its outline only shows while you point at it. */
 export class Prop extends Group {
   private readonly body: Mesh<BufferGeometry, Skin[]>;
   private readonly plain: Skin[];
@@ -189,7 +171,7 @@ export class Prop extends Group {
       const line = new Mesh(model.geometry, outlineFor(model.line, opacity));
       line.layers.set(NO_AO_LAYER);
       line.renderOrder = ghost ? 2 : 0;
-      line.visible = drawn(false);
+      line.visible = false;
       this.add(line);
       this.line = line;
     }
@@ -208,7 +190,7 @@ export class Prop extends Group {
     if (line) {
       const { near, perMeter: more, maxMeters } = CONFIG.outline, wide = line.material.uniforms.thickness.value * (near + more * Math.min(away, maxMeters));
       line.geometry = body.geometry;
-      line.visible = drawn(this.lit) && (full || (wide * perMeter) / Math.max(0.05, away - reach) >= thin * (line.visible ? 1 : back));
+      line.visible = this.lit && (full || (wide * perMeter) / Math.max(0.05, away - reach) >= thin * (line.visible ? 1 : back));
     }
     return body.castShadow && away - reach < fast.within && middle.distanceTo(this.shadowed) > fast.moved;
   }

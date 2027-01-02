@@ -1,4 +1,4 @@
-// The garden behind her windows in the richer look, with leaves on the trees and blades in the grass. It repeats sideways.
+// The garden behind her windows, with leaves on the trees and blades in the grass. It repeats sideways.
 const rnd = (n: number) => { const v = Math.sin(n * 63.71 + 1.9) * 43758.5; return v - Math.floor(v); };
 export function richView(canvas: HTMLCanvasElement, morning: boolean): HTMLCanvasElement {
   const x = canvas.getContext('2d')!, W = canvas.width, H = canvas.height, again = (fn: (dx: number) => void) => { for (const dx of [-W, 0, W]) fn(dx); };

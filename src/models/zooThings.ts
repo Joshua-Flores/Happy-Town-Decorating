@@ -2,7 +2,7 @@ import { CONFIG } from '../config';
 import type { Solid } from '../data/types';
 import { M4, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { C as COLORS, GREENS, lit, PI, rgb, shade } from './palette';
 import type { TownModelId } from './town';
 
@@ -96,7 +96,7 @@ const filled = (g: MeshBuilder, edge: Vec3[], y: number, c: Rgb) => { const n = 
 export function homeFloor(g: MeshBuilder, half: readonly [number, number], color: string, pool?: { at: [number, number]; half: [number, number] }): void {
   const plain = rgb(color), green = plain[1] > plain[0] * 1.02 && plain[1] > plain[2] * 1.2, c = of(green ? 'turf' : Math.min(...plain) > 0.85 ? 'velvet' : 'stone', plain); // snow is soft
   filled(g, oval(half, 0.012), 0.012, c);
-  if (green && LOOK.rich) { // blades of grass, in little clumps
+  if (green) { // blades of grass, in little clumps
     const { perMeter, blades, long } = CONFIG.rich.turf, many = Math.round(Math.PI * half[0] * half[1] * perMeter), blade = of('foliage', shade(plain, 1.12));
     for (let i = 0; i < many; i++) {
       const r = Math.sqrt((i + 0.5) / many) * 0.97, a = i * 2.399963, x = Math.cos(a) * half[0] * r, z = Math.sin(a) * half[1] * r;
@@ -128,7 +128,7 @@ export function homeSign(g: MeshBuilder, color: string): void {
 export const GATE = { half: 1.7, sign: 3.12 };
 /** An arch with two round ears. `shut` is what you see from town: a wall and closed doors. */
 export function zooGate(g: MeshBuilder, shut: boolean): void {
-  const green = of('paint', rgb('#3F9B7A')), wood = of('wood', LOOK.rich ? rgb('#AE6A42') : rgb('#C08552')), { half } = GATE;
+  const green = of('paint', rgb('#3F9B7A')), wood = of('wood', rgb('#AE6A42')), { half } = GATE;
   for (const s of SIDES) {
     g.box(s * (half + 0.35), 0, 0, 0.8, 0.45, 0.8, STONE); g.box(s * (half + 0.35), 0.4, 0, 0.6, 2.7, 0.6, WHITE); g.box(s * (half + 0.35), 3.05, 0, 0.78, 0.16, 0.78, green);
     g.ball(s * (half + 0.35), 3.42, 0, 0.24, 0.24, 0.24, lit(rgb('#FFE7A0'), 0.5), 14, 10);

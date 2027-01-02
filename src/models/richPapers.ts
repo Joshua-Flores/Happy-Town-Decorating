@@ -4,7 +4,7 @@ import { hills } from '../engine/surfacePictures';
 import { FLOORINGS, GRAIN, paintPaper, WALLPAPERS, type Paper } from './papers';
 import { slopes } from './richGround';
 
-// Wallpapers and floors in the richer look. They are painted just like before, and what was painted says where the boards and the tiles end.
+// Wallpapers and floors with depth. papers.ts paints them, and what was painted says where the boards and the tiles end.
 type Kind = keyof typeof CONFIG.rich.papers.kinds;
 const KINDS: Partial<Record<keyof typeof WALLPAPERS | keyof typeof FLOORINGS, Kind>> = {
   woodWall: 'wood', bricks: 'brick', wallTiles: 'tile', halfPanels: 'panel', mermaid: 'tile', forestWall: 'picture', cityWall: 'picture', seaWall: 'picture', deepSea: 'picture', mountainWall: 'picture', castleWall: 'picture', spaceWall: 'picture',

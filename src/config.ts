@@ -75,7 +75,7 @@ export const CONFIG = {
     },
     shadow: { half: 30, ahead: 13 }, // shadows are drawn this far around a spot in front of you
     birds: { inTree: 4, size: 1.35, up: [-0.12, 0.5], out: 0.2, turn: [1.6, 4.5], hop: { seconds: 0.26, high: 0.07 }, sing: { speed: 9, big: 0.05 } }, // birds in the trees: how many, how steeply up from the middle of the leaves, how far out on their twig, seconds between hops, and how they puff up when they sing
-    ground: { grass: '#86B863', grassTile: 9 },
+    ground: { grassTile: 9 },
   },
 
   // ---------- your house ----------
@@ -444,7 +444,6 @@ export const CONFIG = {
   // ---------- light ----------
   // Colors are sRGB, like the ones in models/palette.ts.
   light: {
-    ramp: { from: -0.12, to: 0.62 }, // where the soft toon shading starts and ends; wider is softer
     sun: { from: [-0.62, 0.5, 0.45] as Vec3, color: '#FFC46C', strength: 3.5, softness: 2, mapSize: 4096 },
     fill: { sky: '#BFB0E0', ground: '#C89A94', strength: 2.2 },
     haze: { color: '#F2A97E', near: 18, far: 130 },
@@ -510,7 +509,7 @@ export const CONFIG = {
     },
     fur: { near: 170, long: 0.17, most: 0.03, least: 0.006, gap: 0.62, wide: 0.42, lift: 0.24, vary: 0.1 }, // tufts, for what is larger than `near` on the screen, in pixels: how long for how big the shape is, in meters at most and at least, then for how long they are: how far apart, how wide and how far they stand up. `vary` is how different they are
     turf: { perMeter: 16, blades: 4, long: 0.11 }, // the grass where zoo animals live: clumps on a square meter, and meters
-    finer: 1.5, // people and animals are this much rounder close by than in the look from before
+    finer: 1.5, // people and animals are this much rounder close by than other things
     walls: { size: 1024, steep: 3.2, stains: 0.16 }, // the tall buildings of New York: pixels for 4 windows, how deep they are, and how much the rain has darkened them
     papers: { // wallpapers and floors
       sharp: 1024, // pixels at least
@@ -528,7 +527,7 @@ export const CONFIG = {
     wild: { reach: 30, each: 14 }, // daisies and clover: how far, and how many spots in each square
     clouds: { evening: '#FFDDB4', day: '#FFFFFF', much: 0.9, count: 11, rough: 1.1 }, // `rough` is how ragged the edges are
     ground: { size: 1024, grassTile: 4.5, patches: { size: 0.17, much: 0.3 } }, // pixels, meters of grass in one picture, and how large and strong the lighter and darker patches are that hide that it repeats
-    light: { sun: 1.5, fill: 0.68, softness: 1.5, pale: 0.42 }, // times what each place has in the look from before. `pale` is how far the colors of the light go towards white, because tone and shine need more than one color to show
+    light: { sun: 1.5, fill: 0.68, softness: 1.5, pale: 0.42 }, // times what each place says. `pale` is how far the colors of the light go towards white, because tone and shine need more than one color to show
     around: { strength: 0.42, sky: '#A9B2E6', horizon: '#FFD9AE', ground: '#8E7B5E' }, // what shiny things reflect
     exposure: 1.12,
   },

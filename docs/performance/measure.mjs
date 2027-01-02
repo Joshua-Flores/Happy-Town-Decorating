@@ -1,7 +1,7 @@
 // Measures how much drawing costs from fixed views, and takes screenshots of them that can be compared before and after a change.
 // First serve a production build: npm run build && npx vite preview --port 4400
-// Then, from the project folder: node docs/performance/measure.mjs 4400 <folder for the results> [shots] [perf] [why] [old] [only=town,zoo]
-// `shots` are screenshots and exact counts on a fixed clock, `perf` is the cost with effects on and off, and `why` is where the GPU time goes. `old` is the look from before milestone 13.
+// Then, from the project folder: node docs/performance/measure.mjs 4400 <folder for the results> [shots] [perf] [why] [only=town,zoo]
+// `shots` are screenshots and exact counts on a fixed clock, `perf` is the cost with effects on and off, and `why` is where the GPU time goes.
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
 const [port, out, ...flags] = process.argv.slice(2);
@@ -43,7 +43,7 @@ const open = async (view, clock, extra = '') => {
       const p = app._context.provides; window.g = Object.getOwnPropertySymbols(p).map((k) => p[k]).find((v) => v?.endDrive); clearInterval(seek);
     }, 10);
   });
-  await page.goto(`http://127.0.0.1:${port}/?${[view.q, extra, flags.includes('old') && 'new=0'].filter(Boolean).join('&')}`);
+  await page.goto(`http://127.0.0.1:${port}/?${[view.q, extra].filter(Boolean).join('&')}`);
   if (clock) await page.clock.pauseAt(1_060_000);
   await page.evaluate(() => { const p = document.querySelector('#hud').__vue_app__._context.provides; window.g ??= Object.getOwnPropertySymbols(p).map((k) => p[k]).find((v) => v?.endDrive); });
   await page.evaluate((set) => { const g = window.g; g.closeMenu(); new Function('g', set ? `return (${set})` : '')(g); }, view.set);

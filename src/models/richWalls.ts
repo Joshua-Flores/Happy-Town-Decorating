@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import type { FacadeId } from '../data/types';
 import { hills, relief } from '../engine/surfacePictures';
 
-// The walls of New York's tall buildings in the richer look. Windows are in the same places as in buildings.ts, so the same ones are lit at night.
+// The walls of New York's tall buildings. Windows are in the same places as in buildings.ts, so the same ones are lit at night.
 type X = CanvasRenderingContext2D;
 const ACROSS = 4, CELL = 128; // windows in a picture, and the size one is drawn at
 const rnd = (n: number) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5; return v - Math.floor(v); };

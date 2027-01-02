@@ -1,10 +1,10 @@
 import type { MeshBuilder } from '../engine/meshBuilder';
 import { M4 } from '../engine/math';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { C, rgb, shade } from './palette';
 
 // The big bridge into New York: two stone towers with pointed arches, and the road hanging from long cables.
-const STONE = of('brick', rgb(LOOK.rich ? '#CDAE8E' : '#E0C3A4')), STEEL = of('metal', rgb('#6F8FA8')), SIDES = [-1, 1];
+const STONE = of('brick', rgb('#CDAE8E')), STEEL = of('metal', rgb('#6F8FA8')), SIDES = [-1, 1];
 /** Half the width of the bridge, and how high its towers are. */
 export const BRIDGE = { half: 9, high: 36 };
 

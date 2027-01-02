@@ -1,7 +1,7 @@
 import type { FloorPiece, House, Inset, Room } from '../data/house';
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { richView } from './richView';
 import { build, C, PI, rgb, shade } from './palette';
 
@@ -60,10 +60,10 @@ export const woodwork = (h: Inside): MeshBuilder => build((g) => {
     const board = (a: number, b: number, low: number, high: number, deep: number) => { if (b - a < 0.01) return; const [px, , pz] = point(f, (a + b) / 2, 0, deep / 2); g.box(px, low, pz, f.axis === 0 ? deep : b - a, high, f.axis === 0 ? b - a : deep, TRIM); };
     /** A strip with a slope on it, from one corner of its shape to the next: how far out of the wall, and how high. */
     const strip = (a: number, b: number, shape: [number, number][]) => { if (b - a > 0.01) for (let i = 0; i + 1 < shape.length; i++) { const [[o, l], [q, h]] = [shape[i], shape[i + 1]], tris = [[0, 1, 2], [0, 2, 3]]; g.add([point(f, a, l, o), point(f, b, l, o), point(f, b, h, q), point(f, a, h, q)], tris, TRIM, true); } };
-    const foot = (a: number, b: number, low: number) => { if (LOOK.rich) strip(a, b, [[0.025, low + 0.13], [0, low + 0.165]]); };
+    const foot = (a: number, b: number, low: number) => strip(a, b, [[0.025, low + 0.13], [0, low + 0.165]]);
     for (const gap of gapsIn(h, f).filter((k) => k.y[0] === y).sort((a, b) => a.span[0] - b.span[0])) { board(from, gap.span[0] - DEEP, y, 0.13, 0.025); foot(from, gap.span[0] - DEEP, y); from = gap.span[1] + DEEP; }
     board(from, along[1], y, 0.13, 0.025); foot(from, along[1], y);
-    if (LOOK.rich) { const top = r.y[1]; strip(along[0], along[1], [[0, top - 0.13], [0.022, top - 0.12], [0.03, top - 0.085], [0.085, top - 0.02], [0.085, top]]); } else board(along[0], along[1], r.y[1] - 0.07, 0.07, 0.035);
+    const top = r.y[1]; strip(along[0], along[1], [[0, top - 0.13], [0.022, top - 0.12], [0.03, top - 0.085], [0.085, top - 0.02], [0.085, top]]);
   }
   // Frames around the doorways.
   for (const { x, z, y, rail } of h.doorways) {
@@ -182,16 +182,5 @@ export function paintView(morning = false): HTMLCanvasElement {
   const sky = x.createLinearGradient(0, 0, 0, H);
   for (const [t, c] of morning ? ([[0, '#6DB6F2'], [0.5, '#A9D8F8'], [0.8, '#E3F3FC'], [1, '#FFF3DC']] as const) : ([[0, '#A9B4EC'], [0.4, '#F6C3C4'], [0.75, '#FFDCA4'], [1, '#FFE6B8']] as const)) sky.addColorStop(t, c);
   x.fillStyle = sky; x.fillRect(0, 0, W, H);
-  if (LOOK.rich) return richView(canvas, morning);
-  const again = (fn: (dx: number) => void) => { for (const dx of [-W, 0, W]) fn(dx); };
-  const ball = (c: string, a: number, b: number, rx: number, ry = rx) => again((dx) => { x.fillStyle = c; x.beginPath(); x.ellipse(a + dx, b, rx, ry, 0, 0, 7); x.fill(); });
-  for (const [a, b, s] of [[170, 110, 1], [560, 70, 0.8], [860, 150, 1.2]]) for (const [dx, dy, r] of [[-38, 8, 24], [0, -8, 36], [40, 6, 26]]) ball('rgba(255,250,240,.85)', a + dx * s, b + dy * s, r * s, r * s * 0.72);
-  for (const [a, r] of [[120, 260], [480, 300], [860, 270]]) ball('#A9C98C', a, 470, r, 130);
-  for (const [a, b, r, c] of [[70, 340, 62, '#5FA269'], [240, 370, 46, '#77B56E'], [400, 330, 70, '#4F955F'], [610, 366, 50, '#77B56E'], [760, 336, 66, '#5FA269'], [940, 372, 44, '#4F955F']] as const) {
-    again((dx) => { x.fillStyle = '#8C5936'; x.fillRect(a + dx - 7, b, 14, 100); });
-    ball(c, a, b, r); ball('rgba(255,240,170,.28)', a - r * 0.28, b - r * 0.3, r * 0.55);
-  }
-  x.fillStyle = '#86B863'; x.fillRect(0, 430, W, H);
-  for (let i = 0; i < 40; i++) ball(['#F59DB6', '#FFD45C', '#FFFFFF'][i % 3], (i * 167) % W, 448 + ((i * 53) % 50), 5);
-  return canvas;
+  return richView(canvas, morning);
 }

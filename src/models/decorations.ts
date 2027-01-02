@@ -1,6 +1,6 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { build, C, lit, mixc, PI, rgb, rope, shade } from './palette';
 
 const SILK = of('velvet', C.red);
@@ -74,9 +74,7 @@ export const DECORATION_MODELS = {
     g.lathe([[0.001, 0], [0.3, 0], [0.4, 0.34], [0.46, 0.35], [0.47, 0.44], [0.4, 0.45], [0.38, 0.39], [0.001, 0.39]], (_u, v) => of('gloss', v < 0.4 ? C.red : v < 0.82 ? C.deep : C.dark), 26);
     g.tube((t) => [Math.sin(t * 3) * 0.04, 0.35 + t * 0.55, 0], (t) => 0.07 - t * 0.02, C.dark, 8, 8);
     const blobs = [[0, 1.75, 0, 0.36], [0.3, 1.42, 0.12, 0.4], [-0.32, 1.4, 0.06, 0.4], [0.02, 1.36, -0.3, 0.4], [0.04, 1.33, 0.32, 0.38], [0.24, 1.12, -0.2, 0.36], [-0.26, 1.1, -0.18, 0.36], [0.2, 1.08, 0.24, 0.34], [-0.2, 1.06, 0.26, 0.34]];
-    const bump = (a: number, b: number) => 1 + 0.07 * Math.sin(a * 5) * Math.sin(b * 5);
-    if (LOOK.rich) blobs.forEach(([x, y, z, r], i) => g.ball(x, y, z, r, r * 0.92, r, i % 3 ? C.leaf : C.lime));
-    else blobs.forEach(([x, y, z, r], i) => g.grid((u, v) => { const a = u * 6.2832, b = v * PI, s = Math.sin(b), k = r * bump(a + i, b); return [x + k * s * Math.cos(a), y + k * Math.cos(b) * 0.92, z + k * s * Math.sin(a)]; }, 18, 12, (_u, v) => mixc(C.lime, C.moss, Math.min(1, v * 1.25))));
+    blobs.forEach(([x, y, z, r], i) => g.ball(x, y, z, r, r * 0.92, r, i % 3 ? C.leaf : C.lime));
     for (let i = 0; i < 24; i++) { const y = 1 - (i + 0.5) / 24 * 1.75, r = Math.sqrt(1 - Math.min(1, y * y)), a = i * 2.4, q = [Math.cos(a) * r * 0.67, 1.36 + y * 0.62, Math.sin(a) * r * 0.67]; g.ball(q[0], q[1], q[2], 0.085, 0.082, 0.085, lit(of('gloss', C.orange), 0.12), 12, 8); g.ball(q[0], q[1] + 0.08, q[2], 0.045, 0.012, 0.025, C.lime, 8, 5); }
     g.with(M4.move(0, 0.6, 0.07), (q) => { for (const s of [-1, 1]) { q.ball(s * 0.13, 0.02, 0.03, 0.13, 0.075, 0.05, C.gold); q.with(M4.rz(s * 0.5), (w) => w.box(s * 0.04, -0.2, 0.03, 0.06, 0.2, 0.02, shade(C.gold, 0.9))); } q.ball(0, 0.02, 0.05, 0.045, 0.045, 0.04, C.pale, 10, 7); });
   }),

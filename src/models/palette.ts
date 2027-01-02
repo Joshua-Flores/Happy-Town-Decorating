@@ -1,6 +1,6 @@
 import type { Vec3 } from '../engine/math';
 import { MeshBuilder, type Rgb } from '../engine/meshBuilder';
-import { like, LOOK, of, type Material } from '../engine/surfaces';
+import { like, of, type Material } from '../engine/surfaces';
 
 export const rgb = (h: string): Vec3 => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
@@ -14,8 +14,8 @@ const HEX = {
 export const C = Object.fromEntries(Object.entries(HEX).map(([k, v]) => [k, rgb(v)])) as Record<keyof typeof HEX, Vec3>;
 for (const k of ['wood', 'dark', 'plank'] as const) C[k] = of('wood', C[k]);
 C.gold = of('metal', C.gold);
-/** Leaves, a warmer green than in the look from before. */
-export const GREENS = { leaf: of('leaf', LOOK.rich ? rgb('#659C43') : C.leaf), moss: of('leaf', LOOK.rich ? rgb('#4B8440') : C.moss), lime: of('leaf', LOOK.rich ? rgb('#86B552') : C.lime) };
+/** Leaves: whatever is drawn in these greens gets real ones. */
+export const GREENS = { leaf: of('leaf', rgb('#659C43')), moss: of('leaf', rgb('#4B8440')), lime: of('leaf', rgb('#86B552')) };
 Object.assign(C, GREENS);
 export const lit = (c: Rgb, glow: number): Rgb => like(c, [...c, glow]);
 export const shade = (c: Rgb, k: number): Vec3 => like(c, [c[0] * k, c[1] * k, c[2] * k]);

@@ -25,7 +25,7 @@ export class Renderer {
   /** The most pixels drawn for each point on the screen. */
   private sharpest = Infinity;
   /** Phones that are too slow for everything get a simpler picture. */
-  private readonly pace = touch ? new Pace([...(LOOK.rich ? [() => { LOOK.grass = false; }, () => { LOOK.bumps.value = false; }] : []), () => { this.effects.on.ao = false; }, () => { this.sharpest = 1; }, () => { this.effects.on.bloom = false; }]) : null;
+  private readonly pace = touch ? new Pace([() => { LOOK.grass = false; }, () => { LOOK.bumps.value = false; }, () => { this.effects.on.ao = false; }, () => { this.sharpest = 1; }, () => { this.effects.on.bloom = false; }]) : null;
   /** A menu is open, so frames come slowly on purpose. */
   resting = false;
   private readonly shadows = new Beat(8);
@@ -52,15 +52,14 @@ export class Renderer {
     this.camera.rotation.order = 'YXZ';
     this.camera.layers.enable(NO_AO_LAYER);
     this.effects = new Effects(this.gl, this.scene, this.camera);
-    if (!LOOK.rich) return;
     this.gl.toneMapping = NeutralToneMapping;
     this.gl.toneMappingExposure = CONFIG.rich.exposure;
     this.surround(this.scene);
   }
 
-  /** Gives shiny things a soft sky and ground to reflect, in the richer look. */
+  /** Gives shiny things a soft sky and ground to reflect. */
   private surround(scene: Scene): void {
-    if (!LOOK.rich || scene.environment) return;
+    if (scene.environment) return;
     this.around ??= (() => {
       const canvas = document.createElement('canvas'), x = canvas.getContext('2d')!, { sky, horizon, ground } = CONFIG.rich.around;
       canvas.width = 8; canvas.height = 128;

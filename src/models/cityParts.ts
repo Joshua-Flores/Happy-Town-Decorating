@@ -94,8 +94,8 @@ export function richBus(g: MeshBuilder, { long, wide, deck }: { long: number; wi
   const red = of('gloss', rgb('#CF2A26')), seam = of('paint', rgb('#8E1A1C')), blue = of('leather', rgb('#3F78B8')), brown = of('leather', rgb('#B4685A')), z = long / 2, x = wide / 2, r = 0.22;
   for (const s of SIDES) for (const k of [-2.7, 2.6]) { wheel(g, s * (x - 0.09), k, 0.5, 0.3); arch(g, s * (x + 0.008), 0.5, k, 0.62, s); }
   rounded(g, 0, 0.3, 0, wide, 0.86, long, r, red, 0.05); rounded(g, 0, 1.1, 0, wide + 0.03, 0.1, long + 0.03, r, CREAM, 0.03);
-  // Inside: a dark floor, seats, yellow poles and a ceiling.
-  g.box(0, 1.17, 0, wide - 0.12, 0.03, long - 0.12, of('leather', rgb('#5B5058'))); g.box(0, 2.02, 0, wide - 0.12, 0.03, long - 0.12, CREAM);
+  // Inside: a dark floor, seats, yellow poles and a ceiling. The floor is higher than the cream band, or the two flicker.
+  g.box(0, 1.17, 0, wide - 0.12, 0.05, long - 0.12, of('leather', rgb('#5B5058'))); g.box(0, 2.02, 0, wide - 0.12, 0.03, long - 0.12, CREAM);
   for (let i = 0; i < 7; i++) for (const s of SIDES) { if (s < 0 && i === 6) continue; const k = -3.7 + i * 1.02; rounded(g, s * 0.68, 1.2, k, 0.86, 0.26, 0.4, 0.07, brown, 0.04); rounded(g, s * 0.68, 1.3, k - 0.22, 0.86, 0.48, 0.1, 0.045, shade(brown, 1.15), 0.04); g.tube((t) => [s * 0.68 + Math.cos(t * PI) * 0.34, 1.76 + Math.sin(t * PI) * 0.08, k - 0.22], 0.016, CHROME, 8, 6); }
   for (const k of [-2.2, 0.4, 2.7]) g.cyl(0, 1.18, k, 0.02, 0.86, of('gloss', C.yolk), 0.02, 8);
   // Posts between the windows. Each window has a black rubber frame and a bar near its top.

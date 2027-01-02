@@ -3,7 +3,6 @@ import { CONFIG } from '../config';
 import type { Vec3 } from '../engine/math';
 import type { Renderer } from '../engine/renderer';
 import { Clouds, Sky } from '../engine/sky';
-import { LOOK } from '../engine/surfaces';
 import { daySky } from '../models/cityGround';
 import { paintClouds } from '../models/clouds';
 
@@ -19,7 +18,6 @@ export class TownAir {
     this.evening = new Sky(renderer.texture(painting, true));
     this.evening.setFlash([0, 0, 0]);
     scene.add(this.evening);
-    if (!LOOK.rich) return;
     this.clouds = new Clouds((heaps ??= renderer.texture(paintClouds(Clouds.HIGH))));
     this.clouds.material.opacity = CONFIG.rich.clouds.much;
     scene.add(this.clouds);
@@ -29,7 +27,7 @@ export class TownAir {
   /** `morning` goes from 0 in the evening to 1. The blue sky is only painted once she has slept. */
   around(eye: Vec3, morning: number): void {
     const { light, day } = CONFIG;
-    if (morning && !this.morning) { this.morning = new Sky(this.renderer.texture(daySky(!LOOK.rich), true), day.sky, 88); this.morning.setFlash([0, 0, 0]); this.scene.add(this.morning); }
+    if (morning && !this.morning) { this.morning = new Sky(this.renderer.texture(daySky(false), true), day.sky, 88); this.morning.setFlash([0, 0, 0]); this.scene.add(this.morning); }
     this.morning?.veil(morning);
     for (const s of [this.evening, this.morning, this.clouds]) s?.position.set(...eye);
     this.clouds?.material.color.set(CONFIG.rich.clouds.evening).lerp(new Color(CONFIG.rich.clouds.day), morning);

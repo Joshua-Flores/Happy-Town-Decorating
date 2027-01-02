@@ -226,7 +226,7 @@ function bite(g: MeshBuilder, eaten: number, inside?: Rgb): void {
     if (gone && (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 0) return; // the back of something, which would shine through
     for (const v of [a, b, c]) out.push(...(gone ? press(v) : over(v) > 0 ? [v[0], v[1], cut(v[0]), ...v.slice(3)] : v));
   };
-  const at = (o: number) => data.slice(o, o + S);
+  const at = (o: number) => Array.from(data.subarray(o, o + S));
   for (let o = 0; o < data.length; o += S * 3) put(at(o), at(o + S), at(o + 2 * S), 0);
   g.data = g.far = out;
 }

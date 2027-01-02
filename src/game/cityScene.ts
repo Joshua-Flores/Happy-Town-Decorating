@@ -12,8 +12,7 @@ import { makeModel, Prop, type Model, type ModelOptions } from '../engine/toon';
 import { personModel, townModel, skatingModels, walkingModels } from '../models';
 import { KID } from '../models/avatar';
 import type { Who } from '../models/people';
-import { LOOK } from '../engine/surfaces';
-import { buildingPlace, buildingTrim, buildingWalls, paintFacade, skyline } from '../models/buildings';
+import { buildingPlace, buildingTrim, buildingWalls, paintNight, skyline } from '../models/buildings';
 import { fallenLeaves } from '../models/cityParts';
 import { richWall } from '../models/richWalls';
 import { pigeon, pigeonWing } from '../models/city';
@@ -42,7 +41,7 @@ import { solidsOf } from './solids';
 import { heightAt } from './walker';
 
 /** The sun over New York. */
-export const DAY = ((): Daylight => { const { sun, fill } = CONFIG.city.light, { city } = CONFIG.rich; return LOOK.rich ? { sun: { ...sun, strength: sun.strength * city.sun }, fill: { ...fill, strength: fill.strength * city.fill } } : { sun, fill }; })();
+export const DAY = ((): Daylight => { const { sun, fill } = CONFIG.city.light, { city } = CONFIG.rich; return { sun: { ...sun, strength: sun.strength * city.sun }, fill: { ...fill, strength: fill.strength * city.fill } }; })();
 const made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}): Model => { const g = new MeshBuilder(); g.base = 'paint'; fn(g); return makeModel(g, o); };
 
 /** Where the boards would be, in the middle of the gate for the Zamboni. */
@@ -57,10 +56,10 @@ export interface Piece { model: Model; at: Mat4; small?: true; hers?: true }
 const rich = new Map<FacadeId, ReturnType<typeof richWall> & { map: ReturnType<Renderer['texture']> }>();
 /** The wall with depth in it, and glass that the sky is mirrored in. */
 const deep = (id: FacadeId, renderer: Renderer) => { let w = rich.get(id); if (!w) { const made = richWall(id); rich.set(id, (w = { ...made, map: renderer.texture(made.canvas) })); } return { map: w.map, relief: w.relief }; };
-const facades = new Map<string, ReturnType<Renderer['texture']>>();
-const facade = (id: FacadeId, renderer: Renderer, dark = false) => { const key = `${id}/${dark}`; let t = facades.get(key); if (!t) facades.set(key, (t = renderer.texture(paintFacade(id, dark)))); return t; };
+const nights = new Map<FacadeId, ReturnType<Renderer['texture']>>();
+const lightsOf = (id: FacadeId, renderer: Renderer) => { let t = nights.get(id); if (!t) nights.set(id, (t = renderer.texture(paintNight(id)))); return t; };
 /** The painted walls of many buildings at once: one model for each kind of wall, so the whole city takes only a few steps to draw. The tallest tower is apart, because at night only her own lights are on there. */
-export const wallsOf = (buildings: readonly Building[], renderer: Renderer, o: ModelOptions = {}): Model[] => [false, true].flatMap((spire) => { const some = buildings.filter((b) => (b.top === 'spire') === spire); return [...new Set(some.map((b) => b.facade))].map((id) => made((g) => some.filter((b) => b.facade === id).forEach((b) => buildingWalls(g, b)), { line: 0, ...(LOOK.rich ? deep(id, renderer) : { map: facade(id, renderer) }), ...(!spire && { nightMap: facade(id, renderer, true) }), ...o })); });
+export const wallsOf = (buildings: readonly Building[], renderer: Renderer, o: ModelOptions = {}): Model[] => [false, true].flatMap((spire) => { const some = buildings.filter((b) => (b.top === 'spire') === spire); return [...new Set(some.map((b) => b.facade))].map((id) => made((g) => some.filter((b) => b.facade === id).forEach((b) => buildingWalls(g, b)), { line: 0, ...deep(id, renderer), ...(!spire && { nightMap: lightsOf(id, renderer) }), ...o })); });
 
 const inside = ({ x, z }: { x: [number, number]; z: [number, number] }, a: number, b: number) => a > x[0] && a < x[1] && b > z[0] && b < z[1];
 /** Under every tree, and here and there on the sidewalks. */
@@ -87,7 +86,7 @@ export function cityPieces(city: City, renderer: Renderer): Piece[] {
     ...city.buildings.filter((b) => b.top === 'penthouse').map((b) => ({ model: made((g) => buildingTrim(g, b, false, true)), at: here, hers: true as const })),
     ...wallsOf(far, renderer, { castShadow: false }).map((model) => ({ model, at: here })),
     { model: made((g) => far.forEach((b) => buildingTrim(g, b, true)), { line: 0, castShadow: false }), at: here },
-    ...(LOOK.rich ? [{ model: made((g) => fallenLeaves(g, leafSpots(city), (x, z) => leafGround(city, x, z), CONFIG.rich.fallen.long), { line: 0, castShadow: false }), at: here, small: true as const }] : []),
+    { model: made((g) => fallenLeaves(g, leafSpots(city), (x, z) => leafGround(city, x, z), CONFIG.rich.fallen.long), { line: 0, castShadow: false }), at: here, small: true as const },
     ...city.things.map((t): Piece => { const model = townModel(t.build), { boundingSphere: ball } = model.geometry; return { model, at: M4.of(M4.move(0, heightAt(city, t.at), 0), placed(t)), ...(ball && ball.radius < 1.5 && { small: true as const }) }; }),
   ]);
 }

@@ -34,7 +34,6 @@ export class Meadow {
   constructor(private readonly scene: Scene, private readonly land: Land) { this.roads = land.roads.map((r) => ({ line: smooth(r.through), half: r.width / 2 })); }
 
   around([x, , z]: readonly number[]): void {
-    if (!LOOK.rich) return;
     const { grass: { reach, chunk }, wild: { reach: far } } = CONFIG.rich, first = !this.patches.size, n = Math.ceil(far / chunk), i0 = Math.floor(x / chunk), j0 = Math.floor(z / chunk);
     const missing: { key: string; i: number; j: number; away: number }[] = [];
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) {

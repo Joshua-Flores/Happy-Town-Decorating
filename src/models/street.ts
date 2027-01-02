@@ -3,7 +3,7 @@ import { M4, type Mat4, type Vec3 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
 import { makeModel, Prop } from '../engine/toon';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { pave } from './ground';
 import { C, PI, rgb, shade } from './palette';
 import { SHOPS, type ShopId } from './shops';
@@ -26,7 +26,7 @@ export function buildScenery(pieces: SceneryPiece[], renderer: Renderer): Prop[]
       case 'shopRow': return shopRow(p, renderer);
       case 'curbs': return [one((g) => { for (const z of [-p.z, p.z]) for (let i = 0; i < p.count; i++) g.box(p.from + i * 1.57, 0, z, 1.53, 0.09, 0.76, shade(CURB, 0.94 + (i % 3) * 0.06)); })];
       case 'poles': return [one((g) => {
-        for (const x of p.xs) for (const z of [-p.z, p.z]) { g.cyl(x, 0, z, 0.065, 4.0, C.dark, 0.05, 10); g.cyl(x, 0, z, 0.12, 0.16, shade(C.dark, 0.8), 0.09, 10); if (LOOK.rich) for (const y of [0.3, 2.2, 3.86]) g.lathe([[0.058, y - 0.05], [0.086, y - 0.02], [0.086, y + 0.02], [0.056, y + 0.05]], C.gold, 14); g.ball(x, 4.08, z, 0.12, 0.12, 0.12, C.gold, 14, 10); }
+        for (const x of p.xs) for (const z of [-p.z, p.z]) { g.cyl(x, 0, z, 0.065, 4.0, C.dark, 0.05, 10); g.cyl(x, 0, z, 0.12, 0.16, shade(C.dark, 0.8), 0.09, 10); for (const y of [0.3, 2.2, 3.86]) g.lathe([[0.058, y - 0.05], [0.086, y - 0.02], [0.086, y + 0.02], [0.056, y + 0.05]], C.gold, 14); g.ball(x, 4.08, z, 0.12, 0.12, 0.12, C.gold, 14, 10); }
       })];
       case 'gardenEnds': return gardenEnds();
     }

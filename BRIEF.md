@@ -161,7 +161,7 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 
 Plain Three.js, not TresJS: the scene changes every frame and is driven by game state, so a declarative layer adds indirection without removing work.
 
-`WebGLRenderer`, not `WebGPURenderer`: the look comes from Three.js's built-in toon materials, lights and shadows, which work in both, and WebGL runs on more family computers.
+`WebGLRenderer`, not `WebGPURenderer`: the look comes from Three.js's built-in materials, lights and shadows, which work in both, and WebGL runs on more family computers.
 
 Three.js is held at r187. r188 removed every ambient occlusion pass for `WebGLRenderer`, including the `GTAOPass` this game uses. Moving past r187 means finding another ambient occlusion, or moving to `WebGPURenderer`.
 
@@ -191,16 +191,14 @@ Run the prototype with any static server, for example `npx serve prototype`. Ope
 - Things are made of something: wood, siding, tile, stone, leaf, petal, cloth, denim, hair and so on. A color carries its material (`of('wood', …)` in `src/engine/surfaces.ts`), and one shader knows them all (`src/engine/rich.ts`). Every pattern is painted in code, and every number is under `rich` in `src/config.ts`
 - No outlines, except the bright one around what you point at. Ambient occlusion stays on
 - From the pictures: a cream cottage with an orange roof, brown wood instead of plum, dark windows with curtains on the houses, gray-blue glass on the office tower, and wooden signs with rounder letters (Fredoka). Shop windows stay lit, so you can see what is for sale
-- `?new=0` in the address, or the switch in `?look`, shows the look from before. It goes away when milestone 13 is done
 
 **The look.** Anime-film lighting with real shadows. `art/lighting-target.webp` is the target for light and color, not for the street's layout. This replaces the prototype's shader, so shading is allowed to look different from the prototype. Shapes, layout and gameplay are not.
 
-- Materials are `MeshToonMaterial` with a wide, soft `gradientMap` ramp, so shadows, lights and GLB textures work without custom plumbing.
 - One low, warm sun casts shadows (`PCFShadowMap`). A purple hemisphere light fills them.
 - Outlines are still an inverted hull: a second mesh with `side: BackSide`, pushed out along the outline normal. They are thinner than the prototype's, and dark plum instead of black.
 - Ambient occlusion and bloom are separate effects, each with its own on/off switch. Add `?look` to the game's address to get the switches and a frame counter, or `?ao=0` and `?bloom=0` to start with one off.
 - While an effect is on, the picture is drawn at 1.5 times screen size at most, to keep a full window smooth.
-- Lanterns and signs need one small addition to the toon material, because the built-in one can only glow in a single flat color.
+- Lanterns and signs need one small addition to the material, because the built-in one can only glow in a single flat color.
 
 **Color.** Three.js's default color management. The numbers in `models.js` are sRGB, so vertex colors are converted to linear on load. Color textures are marked `SRGBColorSpace`. Tone mapping stays off.
 
@@ -392,9 +390,9 @@ The room and the librarian are data in `src/data/library.ts`. The books are data
 
 ### 13. A richer look
 
-All steps are built: the trial, ground and plants, Happy Town's buildings, people and animals, New York, and indoors. What is left is removing the look from before (`?new=0`), which waits for Josh.
+Done: the trial, ground and plants, Happy Town's buildings, people and animals, New York, and indoors. Josh tried it on a phone, and the look from before is gone.
 
-Done when every place has the new look and `?new=0` is gone. A full frame with all effects takes 24 ms at most on Josh's M3, measured with `docs/performance/measure.mjs` after every step, with nothing else using the graphics chip.
+A full frame with all effects takes 24 ms at most on Josh's M3, measured with `docs/performance/measure.mjs` after every step, with nothing else using the graphics chip.
 
 Roof tiles, lanterns, benches, pots, the mailbox and the fountain are in `src/models/townParts.ts`. `MeshBuilder.either` draws something in a simpler way when it is far away.
 

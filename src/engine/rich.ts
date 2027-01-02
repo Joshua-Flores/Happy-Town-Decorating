@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { surfacePictures } from './surfacePictures';
 import { LOOK, MATERIALS, numberOf, PATTERNS, type Pattern } from './surfaces';
 
-// The material of the richer look. One shader knows everything a thing can be made of, and each corner of a model says which one it is.
+// The material of everything. One shader knows everything a thing can be made of, and each corner of a model says which one it is.
 const f = (n: number) => n.toFixed(4);
 const { materials, plain } = CONFIG.rich, all = [{ bump: 0, tone: 0, ...plain }, ...MATERIALS.map((m) => materials[m])], fuzz = all.map((m) => ('fuzz' in m ? (m.fuzz as number) : 0));
 const TABLE = `

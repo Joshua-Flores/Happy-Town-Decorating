@@ -2,7 +2,7 @@ import { CONFIG } from '../config';
 import type { Solid } from '../data/types';
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
-import { LOOK, of } from '../engine/surfaces';
+import { of } from '../engine/surfaces';
 import { richBus, richCar, richLamp, richMapStand } from './cityParts';
 import { C as COLORS, GREENS, lit, PI, rgb, shade } from './palette';
 import { rink, standLong, standShort } from './rink';
@@ -14,7 +14,7 @@ import type { TownModel } from './town';
 /** Leaves are real leaves, and what shines is metal. */
 const C = { ...COLORS, ...GREENS, silver: of('steel', COLORS.silver), red: of('gloss', COLORS.red), yolk: of('gloss', COLORS.yolk) };
 const SIDES = [-1, 1], ORIGIN: [number, number] = [0, 0];
-const WHITE = of('paint', rgb('#FFF8EE')), GOLD = of('metal', rgb(LOOK.rich ? '#EFC673' : '#E2B04A')), DARK = of('metal', rgb('#3B3650')), SHINE = of('glass', rgb(LOOK.rich ? '#7C9DAE' : '#A9DCF2')), LIME = of('stone', rgb(LOOK.rich ? '#E3D2B6' : '#F1E3CC')), GREEN = of('metal', rgb('#2F6B57')), TIRE = of('leather', rgb('#352D42')), BULB = lit(of('glass', rgb('#FFE9A8')), 0.55), WARM = lit(of('glass', rgb('#FFEFC4')), 0.3), CONCRETE = of('stone', rgb('#D6CFD4'));
+const WHITE = of('paint', rgb('#FFF8EE')), GOLD = of('metal', rgb('#EFC673')), DARK = of('metal', rgb('#3B3650')), SHINE = of('glass', rgb('#7C9DAE')), LIME = of('stone', rgb('#E3D2B6')), TIRE = of('leather', rgb('#352D42')), BULB = lit(of('glass', rgb('#FFE9A8')), 0.55), WARM = lit(of('glass', rgb('#FFEFC4')), 0.3), CONCRETE = of('stone', rgb('#D6CFD4'));
 const box = (w: number, d: number, high: number): Solid[] => [{ at: ORIGIN, half: [w / 2, d / 2], high }];
 const post = (r: number, high = 1): Solid[] => [{ at: ORIGIN, r, high }];
 
@@ -25,20 +25,7 @@ export const CAR = { long: 4.3, wide: 1.9 };
 const car = (color: string, taxi = false): TownModel => ({
   solid: [{ at: ORIGIN, half: [CAR.wide / 2, CAR.long / 2], high: 0.9 }],
   build: (g) => {
-    if (LOOK.rich) { richCar(g, color, taxi); return; }
-    const paint = rgb(color), low = shade(paint, 0.88), roof = (y: number, z0: number, z1: number, w: number) => [[-w, y, z0], [w, y, z0], [w, y, z1], [-w, y, z1]];
-    for (const s of SIDES) for (const z of [-1.32, 1.36]) wheel(g, s * 0.84, z, 0.34);
-    g.box(0, 0.26, 0, 1.84, 0.3, 4.2, low); g.box(0, 0.54, 0, 1.86, 0.3, 4.24, paint);
-    g.ball(0, 0.82, 1.42, 0.9, 0.13, 0.72, paint, 18, 8); g.ball(0, 0.82, -1.62, 0.9, 0.12, 0.52, paint, 18, 8);
-    // The cabin: glass all around, with the roof on thin posts.
-    g.add([...roof(0.84, -1.42, 0.96, 0.86), ...roof(1.38, -1.02, 0.36, 0.7)], [[0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]], SHINE, true);
-    g.box(0, 1.36, -0.33, 1.46, 0.09, 1.46, paint);
-    for (const s of SIDES) { for (const [a, b] of [[-1.42, -1.02], [0.96, 0.36]]) g.tube((t) => [s * (0.86 - t * 0.16), 0.84 + t * 0.54, a + (b - a) * t], 0.045, paint, 3, 6); g.tube((t) => [s * (0.865 - t * 0.16), 0.84 + t * 0.54, -0.3], 0.035, paint, 3, 6); g.box(s * 0.94, 0.86, 0.78, 0.16, 0.12, 0.09, paint); }
-    for (const s of SIDES) { g.ball(s * 0.66, 0.66, 2.1, 0.15, 0.12, 0.06, BULB, 12, 8); g.box(s * 0.68, 0.62, -2.13, 0.26, 0.13, 0.04, lit(C.red, 0.2)); g.box(s * 0.935, 0.68, -0.1, 0.02, 0.045, 0.2, C.silver); }
-    g.box(0, 0.5, 2.13, 0.8, 0.16, 0.05, DARK); for (const z of [2.16, -2.16]) g.box(0, 0.32, z, 1.78, 0.14, 0.1, C.silver);
-    if (!taxi) return;
-    g.box(0, 1.44, -0.25, 0.62, 0.2, 0.24, lit(rgb('#FFF3C8'), 0.35)); g.box(0, 1.42, -0.25, 0.7, 0.05, 0.3, DARK);
-    for (const s of SIDES) for (let i = 0; i < 20; i++) for (const r of [0, 1]) g.box(s * 0.934, 0.5 + r * 0.075, -1.5 + (i + 0.5) * 0.15, 0.014, 0.075, 0.15, (i + r) % 2 ? DARK : C.white);
+    richCar(g, color, taxi);
   },
 });
 
@@ -46,26 +33,7 @@ const car = (color: string, taxi = false): TownModel => ({
 /** How long and wide the bus is, how high its upper floor is, and where she sits up there. Its nose is at +z. */
 export const BUS = { long: 9.2, wide: 2.5, deck: 2.45, seat: [0.62, 2.45, 3.35] as [number, number, number], beside: [-0.62, 2.45, 3.35] as [number, number, number] };
 export const doubleDecker = (g: MeshBuilder): void => {
-  if (LOOK.rich) { g.near = Math.max(g.near, CONFIG.detail.crowded.bus); richBus(g, BUS); return; }
-  const red = rgb('#DE3B3A'), cream = rgb('#FFF1D6'), { long, wide, deck } = BUS, z = long / 2, x = wide / 2;
-  for (const s of SIDES) for (const k of [-2.7, 2.6]) { wheel(g, s * (x - 0.05), k, 0.5); g.tube((t) => [s * (x + 0.005), 0.5 + Math.sin(t * PI) * 0.6, k - Math.cos(t * PI) * 0.6], 0.045, DARK, 16, 6); }
-  g.box(0, 0.34, 0, wide, 0.86, long, red); g.box(0, 1.2, 0, wide - 0.05, 0.9, long - 0.05, SHINE); g.box(0, 2.05, 0, wide, 0.36, long, red); g.box(0, 1.08, 0, wide + 0.02, 0.1, long + 0.02, cream);
-  for (const s of SIDES) for (let i = 0; i <= 6; i++) g.box(s * (x - 0.02), 1.18, -z + 0.1 + (i * (long - 0.2)) / 6, 0.08, 0.9, 0.14, red);
-  for (const s of SIDES) for (const k of SIDES) g.box(s * (x - 0.06), 1.18, k * (z - 0.06), 0.14, 0.9, 0.14, red);
-  // The door is on the side of the sidewalk, near the front.
-  g.box(-x - 0.02, 0.42, z - 1.35, 0.06, 1.66, 1.0, DARK); for (const k of [-0.24, 0.24]) g.box(-x - 0.05, 0.5, z - 1.35 + k, 0.04, 1.5, 0.42, SHINE); g.box(-x - 0.12, 0.3, z - 1.35, 0.3, 0.08, 1.0, C.silver);
-  // The front and the back.
-  g.box(0, 1.25, z + 0.01, wide - 0.35, 0.82, 0.04, SHINE); g.box(0, 2.08, z + 0.03, 1.7, 0.3, 0.05, DARK); for (const s of SIDES) { g.ball(s * 0.88, 0.66, z + 0.02, 0.19, 0.17, 0.07, BULB, 14, 9); g.box(s * 0.92, 0.6, -z - 0.01, 0.24, 0.32, 0.04, lit(C.red, 0.2)); g.box(s * (x + 0.12), 1.5, z - 0.05, 0.12, 0.34, 0.08, DARK); }
-  g.box(0, 0.42, z + 0.05, wide - 0.2, 0.2, 0.12, cream); g.box(0, 0.8, z + 0.03, 0.9, 0.2, 0.04, DARK);
-  // The upper deck is open: a floor, low walls, a rail and rows of seats.
-  g.box(0, deck - 0.05, 0, wide, 0.07, long, rgb('#C9BFD0'));
-  for (const s of SIDES) { g.box(s * (x - 0.03), deck, 0, 0.07, 0.56, long, red); g.box(s * (x - 0.03), deck + 0.5, 0, 0.1, 0.07, long, cream); }
-  for (const k of SIDES) { g.box(0, deck, k * (z - 0.03), wide, 0.56, 0.07, red); g.box(0, deck + 0.5, k * (z - 0.03), wide, 0.07, 0.1, cream); }
-  for (const s of SIDES) g.tube((t) => [s * (x - 0.03), deck + 0.82, -z + 0.05 + t * (long - 0.1)], 0.022, C.silver, 6, 7); for (const s of SIDES) for (let i = 0; i <= 5; i++) g.cyl(s * (x - 0.03), deck + 0.55, -z + 0.05 + (i * (long - 0.1)) / 5, 0.018, 0.28, C.silver, 0.018, 6);
-  g.box(0, deck + 0.56, z - 0.03, wide - 0.1, 0.16, 0.03, shade(SHINE, 1.05)); g.box(0, deck + 0.72, z - 0.03, wide - 0.06, 0.05, 0.06, C.silver);
-  for (let row = 0; row < 6; row++) for (const s of SIDES) { const k = 3.35 - row * 1.15; if (s < 0 && row > 3) continue; g.box(s * 0.62, deck + 0.26, k, 0.92, 0.12, 0.44, rgb('#3F7FC0')); g.box(s * 0.62, deck + 0.34, k - 0.22, 0.92, 0.5, 0.09, rgb('#4F92D6')); g.box(s * 0.62, deck + 0.8, k - 0.22, 0.94, 0.07, 0.11, C.yolk); g.box(s * 0.62, deck, k, 0.5, 0.28, 0.1, DARK); }
-  // The stairs come up at the back.
-  g.box(-0.62, deck + 0.01, -3.3, 0.95, 0.03, 1.7, DARK); for (const k of [-4.1, -2.5]) g.box(-0.62, deck, k, 0.98, 0.6, 0.05, cream);
+  g.near = Math.max(g.near, CONFIG.detail.crowded.bus); richBus(g, BUS);
 };
 
 // ---------- special buildings ----------
@@ -91,7 +59,7 @@ const brownstone = (wall: string, door: string): TownModel => ({
 const theatre: TownModel = {
   solid: [{ at: ORIGIN, half: [5.5, 7.5], high: 14 }],
   build: (g) => {
-    const wall = of('brick', rgb(LOOK.rich ? '#A83F4C' : '#B8425A')), z = 7.5;
+    const wall = of('brick', rgb('#A83F4C')), z = 7.5;
     g.box(0, 0, 0, 11, 13, 15, wall); g.box(0, 13, 0, 11.5, 0.5, 15.5, GOLD); g.box(0, 13.5, 0, 11.1, 0.5, 15.1, shade(wall, 0.8)); g.box(0, 0, 0, 11.1, 0.5, 15.1, shade(wall, 0.6));
     for (const x of [-3.4, 0, 3.4]) { g.box(x, 6.9, z, 2.1, 4.6, 0.16, GOLD); g.box(x, 7.05, z + 0.06, 1.8, 3.4, 0.08, SHINE); g.with(M4.of(M4.move(x, 10.4, z + 0.06), M4.rx(PI / 2)), (q) => q.cyl(0, 0, 0, 0.9, 0.08, SHINE, 0.9, 24)); g.box(x, 7.05, z + 0.12, 0.07, 4, 0.04, GOLD); }
     for (const x of [-5.1, -1.7, 1.7, 5.1]) { g.box(x, 5.6, z + 0.05, 0.5, 7.4, 0.3, shade(wall, 1.2)); g.box(x, 12.4, z + 0.1, 0.8, 0.5, 0.45, GOLD); }
@@ -113,8 +81,8 @@ const library: TownModel = {
     const z = 7, stone = LIME, wall = of('ashlar', LIME);
     g.box(0, 0, -1, 26, 10.4, 12, wall); g.box(0, 0, 0, 26.2, 1.0, 14.1, shade(stone, 0.86)); g.box(0, 9.6, 0, 26.4, 1.2, 14.4, shade(stone, 1.06)); g.box(0, 10.8, 0, 25.6, 0.5, 13.6, shade(stone, 0.9));
     g.add([[-7, 11.3, z], [7, 11.3, z], [0, 13.8, z], [-7, 11.3, z - 8], [7, 11.3, z - 8], [0, 13.8, z - 8]], [[0, 1, 2], [3, 5, 4], [0, 2, 5], [0, 5, 3], [1, 4, 5], [1, 5, 2]], shade(stone, 1.02), true);
-    g.box(0, 1, 5.02, 25, 8.6, 0.1, shade(wall, LOOK.rich ? 0.9 : 0.72));
-    for (const x of [-11.4, -8.6, -5.7, -2.9, 2.9, 5.7, 8.6, 11.4]) { if (LOOK.rich) g.with(M4.move(x, 0, z - 0.75), (q) => { q.lathe([[0.62, 1.4], [0.62, 1.52], [0.5, 1.62], [0.5, 1.7], [0.47, 5], [0.43, 8.5]], shade(stone, 1.06), 64, (a, v) => (v > 0.55 ? 1 - Math.abs(Math.sin(a * 8)) ** 0.6 * 0.05 : 1)); q.lathe([[0.43, 8.5], [0.5, 8.56], [0.5, 8.66], [0.46, 8.72], [0.58, 8.95], [0.64, 9.05]], shade(stone, 1.1), 24); for (const e of SIDES) for (const k of [0.28, -0.28]) q.with(M4.of(M4.move(e * 0.46, 8.86, k), M4.rx(PI / 2)), (p) => p.cyl(0, -0.06, 0, 0.17, 0.12, shade(stone, 1.1), 0.17, 16)); }); else g.cyl(x, 1.4, z - 0.75, 0.5, 7.7, shade(stone, 1.1), 0.42, 16); for (const [y, h] of [[1.0, 0.45], [9.05, 0.55]]) g.box(x, y, z - 0.75, 1.24, h, 1.24, stone); }
+    g.box(0, 1, 5.02, 25, 8.6, 0.1, shade(wall, 0.9));
+    for (const x of [-11.4, -8.6, -5.7, -2.9, 2.9, 5.7, 8.6, 11.4]) { g.with(M4.move(x, 0, z - 0.75), (q) => { q.lathe([[0.62, 1.4], [0.62, 1.52], [0.5, 1.62], [0.5, 1.7], [0.47, 5], [0.43, 8.5]], shade(stone, 1.06), 64, (a, v) => (v > 0.55 ? 1 - Math.abs(Math.sin(a * 8)) ** 0.6 * 0.05 : 1)); q.lathe([[0.43, 8.5], [0.5, 8.56], [0.5, 8.66], [0.46, 8.72], [0.58, 8.95], [0.64, 9.05]], shade(stone, 1.1), 24); for (const e of SIDES) for (const k of [0.28, -0.28]) q.with(M4.of(M4.move(e * 0.46, 8.86, k), M4.rx(PI / 2)), (p) => p.cyl(0, -0.06, 0, 0.17, 0.12, shade(stone, 1.1), 0.17, 16)); }); for (const [y, h] of [[1.0, 0.45], [9.05, 0.55]]) g.box(x, y, z - 0.75, 1.24, h, 1.24, stone); }
     for (const x of [-7.15, 7.15, -10, 10]) windowAt(g, x, 3, 5.06, 1.4, 4.4, WHITE);
     for (const x of [-3.6, 0, 3.6]) { if (x) { windowAt(g, x * 1.18, 3, 5.06, 1.2, 4.4, WHITE); continue; } g.box(0, 1, 5.08, 2.6, 5.4, 0.14, GOLD); for (const s of SIDES) g.box(s * 0.58, 1.05, 5.16, 1.05, 4.4, 0.08, of('wood', rgb('#8C5936'))); g.box(0, 5.6, 5.16, 2.2, 0.6, 0.06, WARM); }
     for (let i = 0; i < 5; i++) g.box(0, 0, z + 0.05, 11, 0.2 * (5 - i), 0.3 + i * 0.42, shade(stone, i % 2 ? 0.98 : 1.06));
@@ -132,7 +100,7 @@ export function lion(g: MeshBuilder, y: number): void {
 const fashionHouse: TownModel = {
   solid: [{ at: ORIGIN, half: [9, 8], high: 18 }, ...SIDES.map((s): Solid => ({ at: [s * 2.35, 9.2], r: 0.12, high: 3 }))],
   build: (g) => {
-    const z = 8, wall = of('ashlar', rgb(LOOK.rich ? '#F0D3D6' : '#FBE4EA')), pink = of('cloth', rgb('#E4639A')), n = 5;
+    const z = 8, wall = of('ashlar', rgb('#F0D3D6')), pink = of('cloth', rgb('#E4639A')), n = 5;
     g.box(0, 0, 0, 18, 17, 16, wall); g.box(0, 0, 0, 18.2, 0.5, 16.2, shade(wall, 0.72)); g.box(0, 17, 0, 18.7, 0.5, 16.7, GOLD); g.box(0, 17.5, 0, 18.1, 0.6, 16.1, wall);
     g.box(0, 5.0, 0, 18.5, 0.4, 16.5, GOLD);
     for (const y of [6.2, 9.8, 13.4]) for (let i = 0; i < n; i++) { const x = (i - 2) * 3.4; g.box(x, y - 0.1, z, 2.3, 2.9, 0.14, GOLD); g.box(x, y, z + 0.06, 2.1, 2.7, 0.06, SHINE); g.box(x, y, z + 0.1, 0.06, 2.7, 0.04, GOLD); g.box(x, y - 0.3, z + 0.2, 2.5, 0.16, 0.5, WHITE); g.with(M4.move(x, y + 2.75, z), (q) => awning(q, 0, 0.12, 2.4, 0.6, () => pink, 4)); }
@@ -149,7 +117,7 @@ const GOWNS = ['#E4639A', '#4F92D6', '#F2B53C', '#6E4AA8'].map((c) => of('velvet
 /** A dress on a stand. */
 function gown(g: MeshBuilder, c: Rgb): void {
   g.cyl(0, 0, 0, 0.26, 0.04, GOLD, 0.24, 16); g.cyl(0, 0, 0, 0.03, 0.8, GOLD, 0.03, 8);
-  g.lathe([[0.42, 0.3], [0.36, 0.55], [0.2, 1.0], [0.15, 1.2], [0.2, 1.42], [0.19, 1.6], [0.08, 1.7], [0.055, 1.82], [0.001, 1.84]], (_u, v) => (v < 0.7 ? c : v < 0.85 ? shade(c, 1.12) : rgb('#F3DFC8')), LOOK.rich ? 40 : 20, LOOK.rich ? (a, v) => 1 + Math.sin(a * 9) * 0.06 * Math.max(0, 1 - v * 2.2) : undefined);
+  g.lathe([[0.42, 0.3], [0.36, 0.55], [0.2, 1.0], [0.15, 1.2], [0.2, 1.42], [0.19, 1.6], [0.08, 1.7], [0.055, 1.82], [0.001, 1.84]], (_u, v) => (v < 0.7 ? c : v < 0.85 ? shade(c, 1.12) : rgb('#F3DFC8')), 40, (a, v) => 1 + Math.sin(a * 9) * 0.06 * Math.max(0, 1 - v * 2.2));
   g.lathe([[0.165, 1.17], [0.18, 1.2], [0.165, 1.24]], GOLD, 18);
 }
 
@@ -196,7 +164,7 @@ const bigApple: TownModel = {
 const parkArch: TownModel = {
   solid: SIDES.map((s): Solid => ({ at: [s * 3.4, 0], half: [1.4, 1.3], high: 8.6 })),
   build: (g) => {
-    const c = of('ashlar', rgb(LOOK.rich ? '#E8DAC2' : '#F6EBDA'));
+    const c = of('ashlar', rgb('#E8DAC2'));
     for (const s of SIDES) { g.box(s * 3.4, 0, 0, 2.8, 5.4, 2.6, c); g.box(s * 3.4, 0, 0, 3.1, 0.7, 2.9, shade(c, 0.88)); g.box(s * 3.4, 5.0, 0, 3.0, 0.3, 2.8, shade(c, 1.05)); for (const z of SIDES) { g.box(s * 3.4, 1.2, z * 1.32, 1.5, 3.2, 0.06, shade(c, 0.9)); g.with(M4.of(M4.move(s * 3.4, 2.7, z * 1.34), M4.ry(z > 0 ? 0 : PI)), (q) => star(q, 0.5, GOLD)); } }
     const n = 16, r = 2.0, arc = Array.from({ length: n + 1 }, (_, i) => { const a = PI - (i / n) * PI; return [Math.cos(a) * r, 5.0 + Math.sin(a) * r]; });
     for (const z of SIDES) g.add([...arc.map(([x, y]) => [x, y, z * 1.3]), ...arc.map(([x]) => [x, 7.6, z * 1.3])], arc.slice(1).flatMap((_, i) => [[i, i + 1, n + 2 + i], [i, n + 2 + i, n + 1 + i]]), c, true);
@@ -216,7 +184,7 @@ const lobbyCanopy: TownModel = {
 };
 const cityLamp: TownModel = {
   solid: post(0.13, 4),
-  build: (g) => { if (LOOK.rich) { richLamp(g); return; } g.cyl(0, 0, 0, 0.2, 0.3, GREEN, 0.12, 12); g.cyl(0, 0.25, 0, 0.06, 3.3, GREEN, 0.05, 10); for (const s of SIDES) { g.tube((t) => [s * Math.sin(t * PI * 0.5) * 0.42, 3.45 + Math.sin(t * PI) * 0.12, 0], 0.028, GREEN, 8, 6); g.ball(s * 0.42, 3.66, 0, 0.17, 0.2, 0.17, lit(rgb('#FFF6DC'), 0.3), 14, 10); g.cyl(s * 0.42, 3.84, 0, 0.12, 0.09, GREEN, 0.02, 10); } g.ball(0, 3.62, 0, 0.08, 0.1, 0.08, GOLD, 10, 7); },
+  build: richLamp,
 };
 const trafficLight: TownModel = {
   solid: post(0.12, 4),
@@ -238,13 +206,7 @@ const MAGAZINES = ['#E8536A', '#FFC83D', '#6CB9EC', '#9A66D0', '#8CCB5E', '#F487
 const mapStand: TownModel = {
   solid: box(1.6, 0.9, 1.5),
   build: (g) => {
-    if (LOOK.rich) { richMapStand(g); return; }
-    const wood = rgb('#C98B52'), low = shade(wood, 0.8), red = rgb('#E03A2E'), papers = ['#8CCB5E', '#6CB9EC', '#F6D58A', '#F487B0'].map(rgb);
-    g.box(0, 0, 0, 1.4, 0.86, 0.7, wood); g.box(0, 0, 0, 1.46, 0.1, 0.76, low); g.box(0, 0.86, 0, 1.6, 0.07, 0.9, low);
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) g.with(M4.of(M4.move(-0.6 + i * 0.24, 0.94 + r * 0.14, 0.24 - r * 0.24), M4.rx(-0.4)), (q) => { q.box(0, 0, 0, 0.18, 0.27, 0.03, papers[(i + r) % 4]); q.box(0, 0.15, 0.017, 0.13, 0.06, 0.008, WHITE); });
-    for (const s of SIDES) g.cyl(s * 0.68, 0.9, -0.32, 0.035, 1.25, low, 0.035, 8);
-    g.box(0, 2.0, -0.32, 1.5, 0.12, 0.1, low); g.with(M4.move(0, 0, -0.3), (q) => awning(q, 0, 2.12, 1.6, 0.8, (i) => (i % 2 ? WHITE : red), 7));
-    g.cyl(0, 2.12, -0.32, 0.005, 0.34, red, 0.16, 16); g.ball(0, 2.58, -0.32, 0.22, 0.22, 0.22, red, 18, 12); for (const s of SIDES) g.ball(0, 2.58, -0.32 + s * 0.19, 0.09, 0.09, 0.05, WHITE, 12, 8);
+    richMapStand(g);
   },
 };
 /** Pretzels and hot dogs under a striped umbrella. */

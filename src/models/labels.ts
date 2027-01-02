@@ -1,13 +1,12 @@
-import { LOOK } from '../engine/surfaces';
 
 // Painted words and little pictures for signs. The lettering font may still be loading, so each sign is painted again once it has.
 export type SignPicture = 'home' | 'lantern' | 'park' | 'shop' | 'furniture' | 'office' | 'zoo' | 'water' | 'jungle' | 'city' | 'bus' | 'tower' | 'penthouse' | 'skate' | 'fashion' | 'pizza' | 'book' | 'flower' | 'sweet' | 'star' | 'map' | 'zamboni' | null;
 /** The big letters on book covers and drawings. */
 export const FONT = '"Bagel Fat One"';
 /** The letters on signs, this many pixels high. */
-export const lettering = (size: number): string => (LOOK.rich ? `600 ${size}px Fredoka, sans-serif` : `${size}px "Bagel Fat One", sans-serif`);
+export const lettering = (size: number): string => `600 ${size}px Fredoka, sans-serif`;
 
-const INK = LOOK.rich ? '#5A2E1B' : '#35204A';
+const INK = '#5A2E1B';
 
 /** A light board with the grain of wood. */
 function plank(x: CanvasRenderingContext2D, width: number, height: number): void {
@@ -25,7 +24,7 @@ export function paintLabel(text: string, picture: SignPicture, width: number, he
   canvas.width = width; canvas.height = height;
   const paint = () => {
     const x = canvas.getContext('2d')!, pad = height * 0.14, side = picture ? height - pad * 2 : 0, tip = arrow ? height * 0.62 : 0, room = width - side - tip - pad * (picture ? 3.4 : 2.6);
-    if (wood && LOOK.rich) plank(x, width, height); else { x.fillStyle = '#FFF3DE'; x.fillRect(0, 0, width, height); }
+    if (wood) plank(x, width, height); else { x.fillStyle = '#FFF3DE'; x.fillRect(0, 0, width, height); }
     if (picture) { x.save(); x.translate(pad * 1.2, pad); x.scale(side / 100, side / 100); PICTURES[picture](x); x.restore(); }
     let size = height * 0.6;
     x.font = lettering(size);

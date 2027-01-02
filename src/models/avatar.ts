@@ -1,7 +1,7 @@
 import { pick, type Look, type Skin } from '../data/looks';
 import { M4, V, type Vec3 } from '../engine/math';
 import { MeshBuilder, type Rgb } from '../engine/meshBuilder';
-import { like, LOOK, of, type Material } from '../engine/surfaces';
+import { like, of, type Material } from '../engine/surfaces';
 import { armPath, bend, face, hairCap, hand, head, HEAD, HEAD_SIZE, limb, MOUTH, SIDES, tuft, type Mood } from './body';
 import { build, C, mixc, PI, rgb, shade } from './palette';
 
@@ -81,10 +81,7 @@ const HAIR: Draw<'hair'> = {
   },
   braids: (g, c) => {
     for (const s of SIDES) {
-      if (LOOK.rich) { braid(g, c, s); continue; }
-      for (let i = 0; i < 6; i++) g.ball(s * (0.235 - i * 0.012), hy - 0.07 - i * 0.068, 0.04 + Math.min(i, 3) * 0.032, 0.056 - i * 0.003, 0.05, 0.054 - i * 0.003, i % 2 ? shade(c, 0.93) : c, 12, 8);
-      g.ball(s * 0.168, hy - 0.47, 0.136, 0.032, 0.022, 0.032, TIE, 10, 7);
-      g.ball(s * 0.166, hy - 0.52, 0.136, 0.032, 0.045, 0.032, c, 10, 7);
+      braid(g, c, s);
     }
   },
   ponytail: (g, c) => {
@@ -160,12 +157,11 @@ const LEG: Partial<Record<Look['bottom'], (g: MeshBuilder, s: number, color: Rgb
 const BOTTOM: Draw<'bottom'> = {
   overalls: (g, c) => {
     g.lathe([[0.2, 0.33], [0.195, 0.45], [0.18, 0.6], [0.175, 0.72], [0.14, 0.73]], (_u, v) => (v < 0.24 ? light(c, 1.35) : c), 28);
-    if (!LOOK.rich) g.box(0, 0.54, 0.178, 0.13, 0.1, 0.02, shade(c, 0.88));
-    else { for (const s of SIDES) pocket(g, PI + s * 0.42, 0.45, 0.197, 0.06, c); stitches(g, 0.395, () => 0.199, c); pocket(g, 0, 0.585, 0.184, 0.08, c, 1.35); }
+    for (const s of SIDES) pocket(g, PI + s * 0.42, 0.45, 0.197, 0.06, c); stitches(g, 0.395, () => 0.199, c); pocket(g, 0, 0.585, 0.184, 0.08, c, 1.35);
   },
   pinafore: (g, c) => {
-    g.lathe([[0.275, 0.33], [0.27, 0.36], [0.235, 0.46], [0.182, 0.59], [0.175, 0.72], [0.14, 0.73]], (_u, v) => (v < 0.25 ? light(c, 1.3) : c), 48, LOOK.rich ? undefined : pleats(10, 0.05));
-    if (LOOK.rich) { for (const s of SIDES) { pocket(g, PI + s * 0.46, 0.475, 0.23, 0.36, c); pocket(g, s * 0.5, 0.475, 0.23, 0.36, c); } stitches(g, 0.372, () => 0.268, c); g.lathe([[0.183, 0.575], [0.189, 0.583], [0.189, 0.607], [0.183, 0.615]], light(c, 1.06), 28); }
+    g.lathe([[0.275, 0.33], [0.27, 0.36], [0.235, 0.46], [0.182, 0.59], [0.175, 0.72], [0.14, 0.73]], (_u, v) => (v < 0.25 ? light(c, 1.3) : c), 48);
+    for (const s of SIDES) { pocket(g, PI + s * 0.46, 0.475, 0.23, 0.36, c); pocket(g, s * 0.5, 0.475, 0.23, 0.36, c); } stitches(g, 0.372, () => 0.268, c); g.lathe([[0.183, 0.575], [0.189, 0.583], [0.189, 0.607], [0.183, 0.615]], light(c, 1.06), 28);
   },
   dress: (g, c) => {
     g.lathe([[0.295, 0.31], [0.28, 0.36], [0.235, 0.46], [0.178, 0.58], [0.18, 0.68], [0.179, 0.78], [0.157, 0.835]], c, 48, (a, v) => 1 + Math.sin(a * 8) * 0.07 * Math.max(0, 1 - v * 2));
@@ -215,7 +211,7 @@ const TOP: Record<Look['top'], Top> = {
 };
 
 /** A sole, and the seam where the top of the shoe is sewn on. */
-const soled = (g: MeshBuilder, s: number, c: Rgb): void => { if (!LOOK.rich) return; sole(g, s * 0.095); g.with(M4.of(M4.move(s * 0.095, 0.042, 0.034), M4.scale(0.088, 1, 0.136)), (q) => q.tube((t) => [Math.cos(t * TAU) * 0.96, 0, Math.sin(t * TAU) * 0.96], 0.006, shade(c, 0.72), 24, 5)); };
+const soled = (g: MeshBuilder, s: number, c: Rgb): void => { sole(g, s * 0.095); g.with(M4.of(M4.move(s * 0.095, 0.042, 0.034), M4.scale(0.088, 1, 0.136)), (q) => q.tube((t) => [Math.cos(t * TAU) * 0.96, 0, Math.sin(t * TAU) * 0.96], 0.006, shade(c, 0.72), 24, 5)); };
 /** One shoe. */
 const SHOES: Record<Look['shoes'], (g: MeshBuilder, s: number, color: Rgb) => void> = {
   boots: (g, s, c) => { soled(g, s, c); g.cyl(s * 0.095, 0.14, 0, 0.062, 0.1, C.white, 0.062, 12); g.ball(s * 0.095, 0.06, 0.035, 0.085, 0.07, 0.13, c, 14, 9); g.cyl(s * 0.095, 0.07, -0.01, 0.075, 0.1, c, 0.075, 12); },
@@ -438,15 +434,15 @@ function arm(g: MeshBuilder, look: Look, mood: Mood, s: number): void {
   const p = armPath(s, mood, [[s * SHOULDER[0], SHOULDER[1], 0], [s * 0.25, 0.63, 0.02], [s * 0.26, 0.46, 0.05]], bend);
   if (look.jacket !== 'none') {
     const { sleeve: color, cuff: end } = JACKET[look.jacket], c = paintOf(look, 'jacketColor');
-    sleeves(g, p, color(c), end(c)); if (LOOK.rich) { const [x, y, z] = p(0.03); g.ball(x - s * 0.01, y - 0.004, z, 0.077, 0.077, 0.077, color(c), 14, 10); } limb(g, (t) => p(0.8 + t * 0.2), () => 0.04, Z, skin, 4); hand(g, p(1), skin);
+    sleeves(g, p, color(c), end(c)); const [x, y, z] = p(0.03); g.ball(x - s * 0.01, y - 0.004, z, 0.077, 0.077, 0.077, color(c), 14, 10); limb(g, (t) => p(0.8 + t * 0.2), () => 0.04, Z, skin, 4); hand(g, p(1), skin);
     return;
   }
   // The sleeve closes in at its end, around the arm coming out of it.
-  if (LOOK.rich && sleeve.to) { const [x, y, z] = p(0.03); g.ball(x - s * 0.008, y - 0.004, z, sleeve.thick * 0.98, sleeve.thick * 0.98, sleeve.thick * 0.98, top, 14, 10); }
+  if (sleeve.to) { const [x, y, z] = p(0.03); g.ball(x - s * 0.008, y - 0.004, z, sleeve.thick * 0.98, sleeve.thick * 0.98, sleeve.thick * 0.98, top, 14, 10); }
   if (sleeve.to) limb(g, (t) => p(t * sleeve.to), (t) => sleeve.thick * (t > 0.99 ? 0.62 : t < 0.01 ? 0.7 : 1), Z, top, 12);
   if (sleeve.to < 0.8) limb(g, (t) => p(bare + t * (1 - bare)), () => 0.04, Z, skin, 12);
   hand(g, p(1), skin);
-  if (LOOK.rich && sleeve.to && sleeve.to < 0.6 && !cuff) limb(g, (t) => p(sleeve.to - 0.06 + t * 0.05), () => sleeve.thick + 0.0035, Z, shade(top, 0.93), 2, 14);
+  if (sleeve.to && sleeve.to < 0.6 && !cuff) limb(g, (t) => p(sleeve.to - 0.06 + t * 0.05), () => sleeve.thick + 0.0035, Z, shade(top, 0.93), 2, 14);
   cuff?.(g, top, p);
 }
 
@@ -462,7 +458,7 @@ function trunk(g: MeshBuilder, look: Look, mood: Mood): void {
   const { more, badge } = TOP[look.top], bib = BIB.includes(look.bottom);
   if (bib) g.lathe([[0.15, 0.6], [0.17, 0.78], [0.12, 0.88], [0.001, 0.9]], top, 24);
   else g.lathe([[0.186, 0.5], [0.184, 0.53], [0.171, 0.62], [0.17, 0.78], [0.12, 0.88], [0.001, 0.9]], top, 28);
-  if (LOOK.rich && look.jacket === 'none' && ['tee', 'stripes', 'heart', 'star'].includes(look.top)) g.tube((t) => [Math.cos(t * TAU) * 0.082, 0.884, Math.sin(t * TAU) * 0.078], 0.012, shade(top, 0.93), 24, 7);
+  if (look.jacket === 'none' && ['tee', 'stripes', 'heart', 'star'].includes(look.top)) g.tube((t) => [Math.cos(t * TAU) * 0.082, 0.884, Math.sin(t * TAU) * 0.078], 0.012, shade(top, 0.93), 24, 7);
   more?.(g, top);
   if (badge) g.with(M4.move(0, look.bottom === 'dress' ? 0.7 : bib ? 0.63 : 0.7, look.bottom === 'overalls' ? 0.186 : bib ? 0.18 : 0.168), (q) => plate(q, badge, 0.062, 0.014, contrast(bib ? bottom : top)));
   BOTTOM[look.bottom](g, bottom);

@@ -24,20 +24,22 @@ test('no screen draws more often than 30 times a second, and none draws less', (
 });
 
 test('things that are far away have fewer triangles, and are the same size', () => {
-  const made = (draw: (g: MeshBuilder) => void) => { const g = new MeshBuilder(); draw(g); return g; }, all: [string, MeshBuilder][] = [];
+  // Made one at a time, because all of them together don't fit in memory.
+  const made = (draw: (g: MeshBuilder) => void) => (): MeshBuilder => { const g = new MeshBuilder(); draw(g); return g; }, all: [string, () => MeshBuilder][] = [];
   for (const [id, { build }] of [...Object.entries(TOWN_MODELS), ...Object.entries(CITY_MODELS)]) all.push([id, made(build)]);
   for (const [id, draw] of Object.entries(ZOO_THINGS)) all.push([id, made(draw)]);
   for (const [id, draw] of Object.entries(FURNITURE_MODELS)) all.push([id, made((g) => draw(g, undefined))]);
-  for (const [id, make] of Object.entries(DECORATION_MODELS)) all.push([id, make()]);
-  for (const [id, make] of Object.entries(PEOPLE)) all.push([id, make('happy')]);
-  for (const { id, look, grown } of [...townsfolk, ...cityfolk, { id: 'you', look: FIRST_LOOK, grown: false }]) { const { trunk, legs, arms } = avatarParts(look, grown); [trunk, ...legs, ...arms].forEach((g, i) => all.push([`${id} ${i}`, g])); }
-  const box = (data: number[]) => [0, 1, 2].map((k) => { let low = Infinity, high = -Infinity; for (let i = k; i < data.length; i += MeshBuilder.STRIDE) { low = Math.min(low, data[i]); high = Math.max(high, data[i]); } return [low, high]; });
-  let near = 0, far = 0;
-  for (const [id, g] of all) {
-    const a = box(g.data), b = box(g.far), size = Math.max(...a.map(([low, high]) => high - low));
-    a.forEach(([low, high], k) => { expect(Math.abs(low - b[k][0]) / size, id).toBeLessThan(0.08); expect(Math.abs(high - b[k][1]) / size, id).toBeLessThan(0.08); });
+  for (const [id, make] of Object.entries(DECORATION_MODELS)) all.push([id, make]);
+  for (const [id, make] of Object.entries(PEOPLE)) all.push([id, () => make('happy')]);
+  for (const { id, look, grown } of [...townsfolk, ...cityfolk, { id: 'you', look: FIRST_LOOK, grown: false }]) for (let i = 0; i < 5; i++) all.push([`${id} ${i}`, () => { const { trunk, legs, arms } = avatarParts(look, grown); return [trunk, ...legs, ...arms][i]; }]);
+  const box = (data: Float32Array) => { const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < data.length; i += MeshBuilder.STRIDE) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], data[i + k]); high[k] = Math.max(high[k], data[i + k]); } return [0, 1, 2].map((k) => [low[k], high[k]]); };
+  const bad: string[] = []; let near = 0, far = 0;
+  for (const [id, make] of all) {
+    const g = make(), a = box(g.data), b = box(g.far), size = Math.max(...a.map(([low, high]) => high - low)), off = Math.max(...a.flatMap(([low, high], k) => [Math.abs(low - b[k][0]), Math.abs(high - b[k][1])])) / size;
+    if (!(off < 0.08)) bad.push(`${id} is off by ${off.toFixed(3)}`);
     near += g.data.length; far += g.far.length;
   }
+  expect(bad).toEqual([]);
   expect(far / near).toBeLessThan(0.7);
 });
 

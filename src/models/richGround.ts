@@ -4,7 +4,7 @@ import type { Renderer } from '../engine/renderer';
 import { hills, relief } from '../engine/surfacePictures';
 import { rgb } from './palette';
 
-// The ground of Happy Town in the richer look: the same stones in the same places, but worn, with rounded edges, and grass with blades in it.
+// The ground: worn stones with rounded edges, grass with blades in it, and the streets of New York.
 interface Ground { map: Texture; relief: Texture }
 const made = new Map<string, Ground>();
 const chance = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
