@@ -1,10 +1,11 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { around, badge, candle, disc, face, FLOWER, HEART, LILAC, leaf, METAL, MINT, PALE, PINK, PLUM, ring, rnd, SIDES, SKY, soft, STAR, WHITE, WOOD, type Draw } from './bits';
 import { C, lit, PI, rgb, shade } from './palette';
 
 // Things to eat and drink, and the machines and carts they come from. Same rules as in furniture.ts.
-export const BREAD = rgb('#E3A75C'), CHOCO = rgb('#7A4A30'), CREAM = rgb('#FFF3DE'), PLATE = C.white, SPRINKLES = [C.red, SKY, C.yolk, MINT, LILAC];
+export const BREAD = rgb('#E3A75C'), CHOCO = of('gloss', rgb('#7A4A30')), CREAM = rgb('#FFF3DE'), PLATE = C.white, SPRINKLES = [C.red, SKY, C.yolk, MINT, LILAC];
 export const plateOf = (g: MeshBuilder, r: number, c: Rgb = PLATE) => { g.lathe([[0.001, 0], [r * 0.6, 0], [r, 0.022], [r * 0.98, 0.028], [r * 0.6, 0.012], [0.001, 0.012]], c, 30); };
 export const cherry = (g: MeshBuilder, x: number, y: number, z: number, r = 0.022) => { g.ball(x, y, z, r, r, r, C.red, 10, 7); g.tube((t) => [x + t * r * 0.8, y + r * 0.8 + t * r * 1.8, z], r * 0.14, C.moss, 4, 5); };
 export const swirl = (g: MeshBuilder, r: number, y: number, c: Rgb, n = 3) => { for (let i = 0; i < n; i++) { const k = 1 - i / (n + 0.4); g.ball(0, y + i * r * 0.55, 0, r * k, r * 0.42, r * k, i % 2 ? shade(c, 1.05) : c, 18, 8); } g.ball(0, y + n * r * 0.55, 0, r * 0.2, r * 0.32, r * 0.2, c, 10, 7); };

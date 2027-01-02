@@ -37,6 +37,16 @@ export class Sky extends Group {
   }
 }
 
+/** Soft clouds low in the sky, in front of everything else in it. `picture` goes around once. */
+export class Clouds extends Mesh<BufferGeometry, MeshBasicMaterial> {
+  /** How high the picture reaches, in radians. */
+  static readonly HIGH = 0.9;
+  constructor(picture: Texture, far = 85) {
+    super(dome(far, 0, (turn, up) => ({ uv: [turn + 0.5, 1 - Math.min(0.995, up / Clouds.HIGH)], rgba: [1, 1, 1, up < Clouds.HIGH ? 1 : 0] })), new MeshBasicMaterial({ map: picture, vertexColors: true, transparent: true, fog: false, depthWrite: false }));
+    this.renderOrder = -0.4; this.layers.set(NO_AO_LAYER); this.frustumCulled = false;
+  }
+}
+
 function dome(radius: number, lowest: number, at: (turn: number, up: number) => { uv: number[]; rgba: number[] }): BufferGeometry {
   const around = 64, rows = 48, position: number[] = [], uv: number[] = [], color: number[] = [], index: number[] = [];
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {

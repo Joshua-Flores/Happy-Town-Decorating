@@ -2,12 +2,13 @@ import { CONFIG } from '../config';
 import type { Solid } from '../data/types';
 import { M4, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { C, lit, mixc, PI, rgb, shade } from './palette';
 import { around, lengthOf, outOf } from './rinkShape';
 import type { TownModel } from './town';
 
 // The big rink in the park, its stands, and the people in them. The long side runs along x, and the gate is in the middle of the north side.
-const TAU = PI * 2, SIDES = [-1, 1], WHITE = rgb('#FFF8EE'), BLUE = rgb('#3F78C9'), RED = rgb('#D8434F'), DARK = rgb('#3B3650'), GOLD = rgb('#E2B04A'), BULB = lit(rgb('#FFF3CF'), 0.35), BULBS = ['#FFC83D', '#E8536A', '#6CB9EC', '#8CCB5E'].map(rgb);
+const TAU = PI * 2, SIDES = [-1, 1], WHITE = rgb('#FFF8EE'), BLUE = rgb('#3F78C9'), RED = rgb('#D8434F'), DARK = of('metal', rgb('#3B3650')), GOLD = of('metal', rgb('#E2B04A')), BULB = lit(of('glass', rgb('#FFF3CF')), 0.35), BULBS = ['#FFC83D', '#E8536A', '#6CB9EC', '#8CCB5E'].map(rgb);
 
 /** As big as a real ice hockey rink: 61 meters long and 26 meters wide. All of these are in meters, from the middle. */
 export const RINK = { half: [30.5, 13] as [number, number], corner: 13, gate: 2.2, blue: 7.6, goal: 27.1, circle: 4.57, spots: [21, 6.7] as const, near: 6.1 };
@@ -24,7 +25,7 @@ const filled = (off: number, high: number): Solid[] => {
 export const rink: TownModel = {
   solid: filled(0.3, 0.95),
   build: (g) => {
-    const steps = 132, ice = rgb('#DDF3FC'), blue = rgb('#4F92D6');
+    const steps = 132, ice = of('ice', rgb('#DDF3FC')), blue = rgb('#4F92D6');
     const slab = (off: number, y: number, c: Rgb) => g.grid((u, v) => { const [x, z] = EDGE(u, off), k = v === 0 ? 0 : 1; return [x * k, v === 1 ? 0 : y, z * k]; }, steps, 2, c, true);
     /** Something that goes all around, except for the two gates: from `a` to `b` outside the ice, and from `y` up to `to`. */
     const ring = (a: number, b: number, y: number, to: number, c: Rgb) => { const side = [[a, y], [b, y], [b, to], [a, to], [a, y]]; for (const [p, q] of [[GATE, DOOR.at - DOOR.half], [DOOR.at + DOOR.half, 1 - GATE]]) g.grid((u, v) => { const [off, high] = side[Math.round(v * 4)], [x, z] = EDGE(p + u * (q - p), off); return [x, high, z]; }, Math.ceil(steps * (q - p)), 4, c, true); };
@@ -73,7 +74,7 @@ const stand = (long: number): TownModel => ({
     for (let r = 0; r < TIER.rows; r++) {
       const high = TIER.first + r * TIER.up, z = deep / 2 - (r + 0.5) * TIER.deep;
       g.box(0, 0, z, long, high - 0.07, TIER.deep, r % 2 ? rgb('#3E6FB5') : rgb('#4F86CB'));
-      g.box(0, high - 0.07, z - 0.12, long + 0.06, 0.07, 0.5, rgb('#E7B274')); g.box(0, high - 0.09, z + 0.27, long + 0.02, 0.03, 0.28, rgb('#C7D6EA'));
+      g.box(0, high - 0.07, z - 0.12, long + 0.06, 0.07, 0.5, of('wood', rgb('#E7B274'))); g.box(0, high - 0.09, z + 0.27, long + 0.02, 0.03, 0.28, rgb('#C7D6EA'));
     }
     for (const s of SIDES) { g.box((s * long) / 2, 0, -deep / 2, 0.12, 2.6, 0.12, DARK); g.ball((s * long) / 2, 2.68, -deep / 2, 0.11, 0.11, 0.11, GOLD, 10, 7); }
     g.box(0, 2.42, -deep / 2, long, 0.09, 0.07, DARK); g.box(0, 2.0, -deep / 2, long, 0.05, 0.05, DARK);
@@ -86,7 +87,7 @@ export const standLong = stand(STANDS.standLong), standShort = stand(STANDS.stan
 /** Every seat in a stand: across, up and back. */
 export const seatsOf = (long: number): Vec3[] => Array.from({ length: TIER.rows }, (_, r) => { const n = Math.floor((long - 0.6) / TIER.seat); return Array.from({ length: n }, (_, i): Vec3 => [(i - (n - 1) / 2) * TIER.seat, TIER.first + r * TIER.up, (TIER.rows * TIER.deep) / 2 - (r + 0.5) * TIER.deep - 0.1]); }).flat();
 
-const SKINS = ['#FBD9C2', '#F0BE98', '#D69B6D', '#A86F48', '#7A4B32', '#57352A'].map(rgb), HAIRS = ['#3A2A26', '#5B3A28', '#8A5A34', '#D9A45B', '#C4623A', '#C9C6CE'].map(rgb), COATS = ['#E8536A', '#F2994A', '#F2C84B', '#63B36C', '#3F9FA3', '#5B8FDB', '#8A63C7', '#EE86AE', '#FFF3E3', '#3E4668'].map(rgb);
+const SKINS = ['#FBD9C2', '#F0BE98', '#D69B6D', '#A86F48', '#7A4B32', '#57352A'].map((c) => of('skin', rgb(c))), HAIRS = ['#3A2A26', '#5B3A28', '#8A5A34', '#D9A45B', '#C4623A', '#C9C6CE'].map(rgb), COATS = ['#E8536A', '#F2994A', '#F2C84B', '#63B36C', '#3F9FA3', '#5B8FDB', '#8A63C7', '#EE86AE', '#FFF3E3', '#3E4668'].map((c) => of('knit', rgb(c)));
 /** Somebody in winter clothes who sits and watches, made of few triangles because there are so many. `n` says who. With `joy` their arms are up. */
 export function fan(g: MeshBuilder, n: number, joy: boolean): void {
   const pick = <T>(list: readonly T[], k: number): T => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5; return list[Math.floor((v - Math.floor(v)) * list.length)]; };

@@ -1,15 +1,18 @@
 import type { Building, FacadeId, Solid } from '../data/types';
 import { M4 } from '../engine/math';
 import { MeshBuilder, type Rgb } from '../engine/meshBuilder';
-import { C, lit, PI, rgb, shade } from './palette';
+import { LOOK, of } from '../engine/surfaces';
+import { C as COLORS, GREENS, lit, PI, rgb, shade } from './palette';
 import { awning } from './shops';
+import { shine } from './townParts';
 
 // The tall buildings of New York. Their walls are painted pictures of windows that repeat, and everything that sticks out is built.
 export const FLOOR = 3.4, CELL = 3;
 const ACROSS = 4; // meters for one floor and one window, and how many of each are in a picture
 /** How high the shops and lobbies at street level are. */
 export const STREET = 4.4;
-const SIDES = [-1, 1], WHITE = rgb('#FFF8EE'), GOLD = rgb('#E2B04A'), DARK = rgb('#3B3650'), SHINE = rgb('#A9DCF2'), WARM = lit(rgb('#FFEFC4'), 0.28), LEAD = rgb('#8E8A9C');
+const C = { ...COLORS, ...GREENS, silver: of('steel', COLORS.silver), red: of('gloss', COLORS.red) };
+const SIDES = [-1, 1], WHITE = of('paint', rgb('#FFF8EE')), GOLD = of('metal', rgb(LOOK.rich ? '#EFC673' : '#E2B04A')), DARK = of('metal', rgb('#3B3650')), SHINE = of('glass', rgb(LOOK.rich ? '#7C9DAE' : '#A9DCF2')), WARM = lit(of('glass', rgb(LOOK.rich ? '#F3DFB4' : '#FFEFC4')), LOOK.rich ? 0.16 : 0.28), LEAD = of('metal', rgb('#8E8A9C'));
 const rnd = (n: number) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5; return v - Math.floor(v); };
 
 interface Block { from: number; to: number; wide: number; deep: number }
@@ -35,7 +38,7 @@ export function buildingWalls(g: MeshBuilder, b: Building): void {
 
 /** Around the penthouse the roof is planted, so there is something green to see right outside the glass. It stays below the windows. */
 function roofGarden(g: MeshBuilder, y: number, wide: number, deep: number): void {
-  const from = 5.25, to = wide / 2 - 0.1, mid = (from + to) / 2, greens = ['#6FB65A', '#58A050', '#86C566'].map((c) => rgb(c)), flowers = ['#F487B0', '#FFD04A', '#FFFFFF', '#B58AE0'].map((c) => rgb(c)), some = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const from = 5.25, to = wide / 2 - 0.1, mid = (from + to) / 2, greens = LOOK.rich ? [GREENS.lime, GREENS.leaf, GREENS.moss] : ['#6FB65A', '#58A050', '#86C566'].map((c) => rgb(c)), flowers = ['#F487B0', '#FFD04A', '#FFFFFF', '#B58AE0'].map((c) => rgb(c)), some = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
   for (const s of [-1, 1]) {
     g.box(s * mid, y, 0, to - from, 0.05, deep - 0.3, greens[0]);
     for (let i = 0; i < 26; i++) { const n = i + (s > 0 ? 50 : 0), x = s * (from + 0.45 + some(n) * (to - from - 0.9)), z = -deep / 2 + 0.6 + ((i + some(n + 9) * 0.7) / 26) * (deep - 1.2), r = 0.24 + some(n + 21) * 0.16; g.ball(x, y + r * 0.45, z, r * 1.25, r * 0.8, r * 1.25, greens[i % 3], 12, 8); if (i % 2) for (let k = 0; k < 3; k++) g.ball(x + Math.sin(k * 2.1 + n) * r * 0.7, y + r * 1.12, z + Math.cos(k * 2.1 + n) * r * 0.7, 0.06, 0.05, 0.06, flowers[(i + k) % 4], 8, 6); }
@@ -44,13 +47,14 @@ function roofGarden(g: MeshBuilder, y: number, wide: number, deep: number): void
 
 /** Everything on a building that isn't a painted wall: corners, edges, the roof, and what is at street level. `plain` is for buildings far away. A penthouse on top is left out, and `only` draws nothing else. */
 export function buildingTrim(g: MeshBuilder, b: Building, plain = false, only = false): void {
-  const trim = rgb(b.trim ?? '#F4E9D8'), roof = rgb('#A7A0B0'), blocks = blocksOf(b), seed = b.at[0] * 3.1 + b.at[1];
+  const trim = of('stone', shade(rgb(b.trim ?? '#F4E9D8'), LOOK.rich ? 0.92 : 1)), roof = of('stone', rgb('#A7A0B0')), blocks = blocksOf(b), seed = b.at[0] * 3.1 + b.at[1];
   g.with(buildingPlace(b), (q) => {
     if (!only) blocks.forEach(({ from, to, wide, deep }, i) => {
       if (plain) { q.box(0, to, 0, wide + 0.3, 0.7, deep + 0.3, trim); return; }
       const low = i || b.street === 'wall' ? from : STREET;
       for (const s of SIDES) for (const t of SIDES) q.box((s * wide) / 2, low, (t * deep) / 2, 0.5, to - low, 0.5, trim);
       q.box(0, to - 0.35, 0, wide + 0.7, 0.35, deep + 0.7, trim); q.box(0, to, 0, wide + 0.4, 0.5, deep + 0.4, shade(trim, 0.92));
+      if (LOOK.rich) for (let k = 0; k < 4; k++) q.with(M4.ry((k * PI) / 2), (f) => { const [w, d] = k % 2 ? [deep, wide] : [wide, deep], n = Math.round(w / 0.8); f.box(0, to - 0.62, d / 2 + 0.12, w + 0.3, 0.14, 0.24, trim); for (let m = 0; m < n; m++) f.box(-w / 2 + ((m + 0.5) * w) / n, to - 0.5, d / 2 + 0.16, 0.3, 0.2, 0.3, shade(trim, 0.97)); });
       if (b.top !== 'penthouse') q.box(0, to + 0.48, 0, wide - 0.4, 0.06, deep - 0.4, roof); else roofGarden(q, to + 0.5, wide, deep);
     });
     const { to, wide, deep } = blocks[blocks.length - 1];
@@ -74,13 +78,15 @@ function doors(g: MeshBuilder, z: number, frame: Rgb, wide = 1.9, high = 2.6): v
 }
 /** Big windows with things in them, a door in the middle, a board for the name, and an awning. */
 function shopFront(g: MeshBuilder, b: Building, trim: Rgb): void {
-  const { wide, deep, front = '#4C7C9A' } = b, color = rgb(front), z = deep / 2, side = (wide - 3) / 2, n = Math.max(1, Math.round(side / 3.4)), w = side / n;
+  const { wide, deep, front = '#4C7C9A' } = b, color = of('paint', rgb(front)), z = deep / 2, side = (wide - 3) / 2, n = Math.max(1, Math.round(side / 3.4)), w = side / n;
   streetLevel(g, b, color, trim);
   for (const s of SIDES) for (let i = 0; i < n; i++) {
     const x = s * (1.5 + (i + 0.5) * w), ww = w - 0.5;
     g.box(x, 0.55, z + 0.03, ww + 0.2, 2.2, 0.12, trim); g.box(x, 0.65, z + 0.08, ww, 2.0, 0.05, WARM); g.box(x, 0.45, z + 0.16, ww + 0.3, 0.14, 0.34, trim);
     for (let k = 0; k < 4; k++) { const h = 0.22 + rnd(k + x * 7) * 0.5; g.box(x - ww / 2 + ((k + 0.5) * ww) / 4, 0.65, z + 0.12, ww / 6, h, 0.08, WARES[Math.floor(rnd(k * 3 + x + wide) * WARES.length)]); }
+    if (LOOK.rich) { for (const e of SIDES) g.box(x + e * ww * 0.25, 0.65, z + 0.11, 0.05, 2.0, 0.04, trim); g.box(x, 2.1, z + 0.11, ww, 0.05, 0.04, trim); shine(g, x, 0.68, z + 0.115, ww * 0.9, 1.94, lit(WHITE, 0.1)); for (let k = 0; k < 2; k++) g.box(x + (k - 0.5) * ww * 0.5, 0.1, z + 0.09, ww * 0.42, 0.3, 0.05, shade(color, 0.86)); }
   }
+  if (LOOK.rich) for (const e of SIDES) for (const x of [1.5, wide / 2 - 0.1]) { g.box(e * x, 0.4, z + 0.1, 0.24, 2.9, 0.18, shade(color, 1.12)); g.box(e * x, 3.15, z + 0.14, 0.34, 0.18, 0.28, trim); }
   doors(g, z, trim, 1.7, 2.5);
   g.box(0, 3.3, z + 0.08, wide - 0.8, 0.85, 0.16, shade(color, 0.72));
   g.with(M4.move(0, 0, z), (q) => awning(q, 0, 3.24, wide - 0.6, 1.2, (i) => (i % 2 ? WHITE : color), Math.round(wide)));
@@ -106,7 +112,7 @@ const TOPS: Record<NonNullable<Building['top']>, (g: MeshBuilder, wide: number, 
     g.box(-wide * 0.22, 0, deep * 0.05, Math.min(3, wide * 0.3), 2, Math.min(2.6, deep * 0.3), shade(trim, 0.88));
   },
   garden: (g, wide, deep) => {
-    g.box(0, 0, 0, wide - 1.6, 0.3, deep - 1.6, rgb('#8CC56C'));
+    g.box(0, 0, 0, wide - 1.6, 0.3, deep - 1.6, of('turf', rgb('#8CC56C')));
     for (let i = 0; i < 7; i++) { const x = (rnd(i + wide) - 0.5) * (wide - 4), z = (rnd(i + deep + 20) - 0.5) * (deep - 4), r = 0.8 + rnd(i + 5) * 0.6; g.cyl(x, 0.2, z, 0.12, 1, C.dark, 0.1, 7); g.ball(x, 1.2 + r * 0.6, z, r, r * 0.9, r, i % 2 ? C.leaf : C.lime, 10, 7); }
   },
   /** The top of the tallest tower: smaller and smaller, and then a needle. */
@@ -116,7 +122,7 @@ const TOPS: Record<NonNullable<Building['top']>, (g: MeshBuilder, wide: number, 
     g.cyl(0, 10.6, 0, w * 0.17, 3.4, trim, w * 0.12, 16); g.cyl(0, 14, 0, w * 0.13, 0.4, GOLD, w * 0.13, 16); g.cyl(0, 14.4, 0, w * 0.1, 4, gold, 0.34, 12); g.cyl(0, 18.4, 0, 0.24, 8, C.silver, 0.08, 8); g.ball(0, 26.6, 0, 0.5, 0.5, 0.5, lit(GOLD, 0.5), 14, 10);
   },
   dome: (g, wide, deep) => {
-    const r = Math.min(wide, deep) * 0.34, green = rgb('#7FC2A8');
+    const r = Math.min(wide, deep) * 0.34, green = of('metal', rgb('#7FC2A8'));
     g.cyl(0, 0, 0, r * 1.08, 1.8, WHITE, r * 1.08, 24); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; g.box(Math.cos(a) * r * 1.08, 0.2, Math.sin(a) * r * 1.08, 0.3, 1.5, 0.3, GOLD); }
     g.lathe([[r * 1.14, 1.8], [r * 1.1, 2.1], [r, 2.1 + r * 0.35], [r * 0.72, 2.1 + r * 0.72], [r * 0.3, 2.1 + r * 0.94], [0.02, 2.1 + r]], green, 24); g.cyl(0, 2 + r, 0, 0.4, 1.4, GOLD, 0.3, 10); g.cyl(0, 3.4 + r, 0, 0.34, 1.6, GOLD, 0.02, 10);
   },

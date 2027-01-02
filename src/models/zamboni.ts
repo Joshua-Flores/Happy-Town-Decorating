@@ -1,11 +1,12 @@
 import { M4, V, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { C, lit, mixc, PI, rgb } from './palette';
 import type { TownModel } from './town';
 
 // The machine that makes the ice smooth, built like a real one: a big white tank with a round nose in front, a blue body, and the seat all the way in the back. Its nose is at +z, and y = 0 is what its wheels stand on.
-const TAU = PI * 2, SIDES = [-1, 1], WHITE = rgb('#FFF8EE'), RED = rgb('#D8434F'), DARK = rgb('#3B3650'), GREY = rgb('#8F8BA3');
-const SHELL = rgb('#FBFAF8'), SHELL_LOW = rgb('#D9E6F2'), SEAM = rgb('#A9AEC4'), BLUE = rgb('#2C49B8'), BLUE_LOW = rgb('#1F3389'), NAVY = rgb('#1B2A6B'), STEEL = rgb('#C9CEDB'), RUBBER = rgb('#2A2838'), LEATHER = rgb('#3A3748'), CLOTH = rgb('#8C8578'), ORANGE = lit(rgb('#FF9A3C'), 0.5);
+const TAU = PI * 2, SIDES = [-1, 1], WHITE = rgb('#FFF8EE'), RED = of('gloss', rgb('#D8434F')), DARK = rgb('#3B3650'), GREY = of('metal', rgb('#8F8BA3'));
+const SHELL = of('gloss', rgb('#FBFAF8')), SHELL_LOW = of('gloss', rgb('#D9E6F2')), SEAM = rgb('#A9AEC4'), BLUE = of('gloss', rgb('#2C49B8')), BLUE_LOW = of('gloss', rgb('#1F3389')), NAVY = of('gloss', rgb('#1B2A6B')), STEEL = of('steel', rgb('#C9CEDB')), RUBBER = of('leather', rgb('#2A2838')), LEATHER = of('leather', rgb('#3A3748')), CLOTH = of('cloth', rgb('#8C8578')), ORANGE = lit(rgb('#FF9A3C'), 0.5);
 
 /** In meters: how far its nose is from the middle, its wheels, where she sits, and where the panda sits. */
 export const ZAMBONI = { nose: 2.42, wheel: { r: 0.4, front: { x: 0.8, z: 1.28 }, back: { x: 0.9, z: -0.82 } }, seat: [0, 1.36, -1.2] as Vec3, panda: [0.42, 1.9, 0.5] as Vec3 };

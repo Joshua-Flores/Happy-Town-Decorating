@@ -1,10 +1,13 @@
 import type { Texture } from 'three';
 import { CONFIG } from '../config';
 import type { Town } from '../data/types';
+import { M4 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
 import { makeModel, Prop } from '../engine/toon';
-import { rgb } from './palette';
+import { LOOK, of } from '../engine/surfaces';
+import { richGrass, richStones } from './richGround';
+import { build, rgb, shade } from './palette';
 
 const rnd = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
 const TILE = 2.56; // meters of paving in one picture
@@ -16,7 +19,7 @@ export function pave(fn: (g: MeshBuilder) => void, renderer: Renderer): Prop {
   const g = new MeshBuilder();
   fn(g);
   over(g, (x, z) => [(x + 32) / TILE, (z + 32) / TILE]);
-  return new Prop(makeModel(g, { line: 0, map: stones(renderer), castShadow: false }));
+  return new Prop(makeModel(g, { line: 0, ...(LOOK.rich ? richStones(renderer) : { map: stones(renderer) }), castShadow: false }));
 }
 /** Sets the texture position of every corner from where it is in the world. */
 export function over(g: MeshBuilder, uv: (x: number, z: number) => [number, number]): void {
@@ -24,8 +27,8 @@ export function over(g: MeshBuilder, uv: (x: number, z: number) => [number, numb
 }
 
 /** Grass, roads and plazas. */
-export function townGround(town: Pick<Town, 'edge' | 'roads' | 'plazas'>, renderer: Renderer): Prop[] {
-  const grass = new MeshBuilder(), { edge } = town, far = 90, tile = CONFIG.town.ground.grassTile;
+export function townGround(town: Pick<Town, 'edge' | 'roads' | 'plazas'>, renderer: Renderer, bare: (x: number, z: number) => boolean = () => false): Prop[] {
+  const grass = new MeshBuilder(), { edge } = town, far = 90, tile = LOOK.rich ? CONFIG.rich.ground.grassTile : CONFIG.town.ground.grassTile;
   const x = [edge.x[0] - far, 70], z = [edge.z[0] - far, edge.z[1] + far];
   grass.add([[x[0], GRASS_Y, z[0]], [x[1], GRASS_Y, z[0]], [x[1], GRASS_Y, z[1]], [x[0], GRASS_Y, z[1]]], [[0, 2, 1], [0, 3, 2]], [1, 1, 1], true);
   over(grass, (a, b) => [a / tile, b / tile]);
@@ -34,12 +37,48 @@ export function townGround(town: Pick<Town, 'edge' | 'roads' | 'plazas'>, render
     for (const p of town.plazas) disc(g, p.at, p.r + extra, y, color);
   };
   const rim = new MeshBuilder();
-  shapes(rim, EDGE_Y, 0.28, rgb('#C9B6A4'));
+  shapes(rim, EDGE_Y, 0.28, of('stone', rgb('#C9B6A4')));
   return [
-    new Prop(makeModel(grass, { line: 0, map: renderer.texture(grassPicture()), castShadow: false, under: 4 })),
+    new Prop(makeModel(grass, { line: 0, ...(LOOK.rich ? richGrass(renderer) : { map: renderer.texture(grassPicture()) }), castShadow: false, under: 4 })),
     new Prop(makeModel(rim, { line: 0, castShadow: false, under: 2 })),
     pave((g) => shapes(g, 0, 0, [1, 1, 1]), renderer),
+    ...(LOOK.rich ? [new Prop(makeModel(build((g) => curbs(g, town, bare)), { line: 0, castShadow: false }))] : []),
   ];
+}
+
+/** A row of stones along every road and plaza, but not where one leads into another or up to a door. */
+function curbs(g: MeshBuilder, { roads, plazas }: Pick<Town, 'roads' | 'plazas'>, bare: (x: number, z: number) => boolean): void {
+  const { long, gap, wide, high } = CONFIG.rich.curb, pitch = long + gap, off = wide / 2 + 0.01, stone = of('stone', rgb('#CDBFAE')), lines = roads.map((r) => ({ line: smooth(r.through), half: r.width / 2 }));
+  const open = (x: number, z: number) => !bare(x, z) && !plazas.some((p) => Math.hypot(x - p.at[0], z - p.at[1]) < p.r + off - 0.06) && !lines.some(({ line, half }) => toLine(x, z, line) < half + off - 0.06);
+  let n = 0;
+  const lay = (x: number, z: number, turn: number, size = long) => {
+    // Only as long as there is room, so none of them sticks out into another road.
+    const c = Math.cos(turn), s = Math.sin(turn), parts = 9, free = Array.from({ length: parts }, (_, i) => { const t = (i / (parts - 1) - 0.5) * size; return open(x + c * t, z - s * t); }), from = free.indexOf(true), to = free.lastIndexOf(true);
+    if (to - from < 2) return;
+    const a = (from / (parts - 1) - 0.5) * size, b = (to / (parts - 1) - 0.5) * size, m = (a + b) / 2;
+    g.with(M4.of(M4.move(x + c * m, -0.03, z - s * m), M4.ry(turn)), (q) => q.box(0, 0, 0, b - a, 0.03 + high + rnd(n) * 0.008, wide, shade(stone, 0.92 + rnd(++n) * 0.14)));
+  };
+  const circle = ([cx, cz]: readonly number[], r: number) => { const many = Math.round((Math.PI * 2 * r) / pitch), size = (Math.PI * 2 * r) / many - gap; for (let i = 0; i < many; i++) { const a = (i / many) * Math.PI * 2; lay(cx + Math.sin(a) * r, cz + Math.cos(a) * r, a, size); } };
+  for (const p of plazas) circle(p.at, p.r + off);
+  for (const { line, half } of lines) {
+    for (const end of [line[0], line[line.length - 1]]) circle(end, half + off);
+    for (const s of [-1, 1]) {
+      // Along the edge itself, which is longer than the middle of the road on the outside of a bend.
+      const edge = line.map(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [x - ((b[1] - a[1]) / l) * s * (half + off), z + ((b[0] - a[0]) / l) * s * (half + off)]; });
+      let left = pitch / 2;
+      for (let i = 1; i < edge.length; i++) { const [a, b] = [edge[i - 1], edge[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; left < l; left += pitch) lay(a[0] + ((b[0] - a[0]) * left) / l, a[1] + ((b[1] - a[1]) * left) / l, -Math.atan2(b[1] - a[1], b[0] - a[0])); left -= l; }
+    }
+  }
+}
+
+/** How far a spot is from a line through these points. Ones that are far apart aren't next to each other on the road. */
+export function toLine(x: number, z: number, line: readonly (readonly [number, number])[]): number {
+  let least = Infinity;
+  for (let i = 0; i < line.length; i++) {
+    const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[i], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+    if (l < 9) least = Math.min(least, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return least;
 }
 
 /** A smooth curve through the points, one step for about every meter. */

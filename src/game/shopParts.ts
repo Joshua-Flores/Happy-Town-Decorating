@@ -11,7 +11,8 @@ import { shopkeeperModel } from '../models';
 import { GROWN_UP } from '../models/avatar';
 import { ceilings, roomFloors, roomWalls, windowFrames, woodwork, type Inside } from '../models/house';
 import { paintLabel } from '../models/labels';
-import { FLOORINGS, paintPaper, WALLPAPERS, type Paper } from '../models/papers';
+import { FLOORINGS, WALLPAPERS } from '../models/papers';
+import { coverOf } from './covers';
 import { WindowViews } from './windowViews';
 
 /** What is going on in a shop, to draw it. `lit` is what you point at, and `hop` is how high the shopkeeper jumps. */
@@ -22,12 +23,11 @@ export interface ShopView { readonly scene: Scene; draw(dt: number, seen: Seen):
 /** Walls, floors, ceilings, windows and the door. Returns what is behind the windows. */
 export function buildRooms(scene: Scene, renderer: Renderer, inside: Inside, colors: Record<string, ColorId | undefined>): WindowViews {
   const still = (g: MeshBuilder, o: ModelOptions = {}) => scene.add(new Prop(makeModel(g, { castShadow: false, ...o })));
-  const paper = (p: Paper, color?: string) => { const t = renderer.texture(paintPaper(p, color)); t.repeat.setScalar(1 / p.meters); return t; };
   scene.fog = new Fog(CONFIG.light.haze.color, 200, 400); // never seen indoors, but it keeps the outlines the same as outside
   for (const room of inside.rooms) {
     const color = colors[room.id];
-    still(roomWalls(inside, room), { line: 0, map: paper(WALLPAPERS[room.wallpaper], color && hexOf(color)) });
-    still(roomFloors(inside, room), { line: 0, map: paper(FLOORINGS[room.flooring]) });
+    still(roomWalls(inside, room), { line: 0, ...coverOf(WALLPAPERS[room.wallpaper], renderer, color && hexOf(color)) });
+    still(roomFloors(inside, room), { line: 0, ...coverOf(FLOORINGS[room.flooring], renderer) });
   }
   still(ceilings(inside), { line: 0 });
   still(woodwork(inside), { line: CONFIG.outline.rope });

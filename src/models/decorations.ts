@@ -1,10 +1,13 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { LOOK, of } from '../engine/surfaces';
 import { build, C, lit, mixc, PI, rgb, rope, shade } from './palette';
 
+const SILK = of('velvet', C.red);
 // Units are meters. Ground items stand on y = 0; hanging items hang down from y = 0. Shapes are the prototype's.
 export const DECORATION_MODELS = {
   lantern: () => build((g) => {
+    g.base = 'cloth';
     rope(g, 0, 0, -0.2);
     g.lathe([[0.001, -0.17], [0.15, -0.17], [0.17, -0.2], [0.17, -0.25], [0.12, -0.27]], C.gold);
     const p: number[][] = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI; p.push([0.13 + 0.3 * Math.sin(a), -0.55 + 0.3 * Math.cos(a)]); }
@@ -14,6 +17,7 @@ export const DECORATION_MODELS = {
     g.lathe([[0.02, -1.07], [0.05, -1.12], [0.045, -1.3], [0.001, -1.31]], (u) => shade(C.gold, Math.floor(u * 10) % 2 ? 1 : 0.8), 10);
   }),
   goat: () => build((g) => {
+    g.base = 'cloth';
     rope(g, 0, 0, -0.2); g.lathe([[0.001, -0.17], [0.11, -0.17], [0.11, -0.25], [0.001, -0.25]], C.gold);
     g.ball(0, -0.6, 0, 0.36, 0.4, 0.32, (_u, v) => lit(Math.round(v * 14) % 3 === 0 ? shade(C.cream, 0.88) : C.cream, 0.55), 28, 14);
     for (const s of [-1, 1]) {
@@ -40,8 +44,8 @@ export const DECORATION_MODELS = {
     g.box(0, 0.06, 0, 2.5, 0.76, 0.86, C.plank); g.box(0, 0.82, 0.05, 2.86, 0.1, 1.16, C.wood);
     g.box(0, 0.92, -0.46, 2.4, 1.05, 0.05, lit(C.pale, 0.5));
     g.grid((u, v) => [-1.6 + u * 3.2, 2.36 - Math.abs(v - 0.5) * 0.76 + Math.abs(Math.sin(u * PI * 14)) * 0.025, -0.95 + v * 1.9], 56, 8, (u) => shade(C.wood, Math.floor(u * 14) % 2 ? 0.92 : 1.04));
-    const n = 9; for (let i = 0; i < n; i++) g.grid((u, v) => { const drop = (0.3 + 0.1 * Math.sin(u * PI)) * v; return [-1.5 + (i + u) * 3 / n, 1.99 - drop, 0.93 + v * 0.07]; }, 8, 3, i % 2 ? C.white : C.red);
-    const bowl = (q: MeshBuilder, k: number, rim: Rgb) => { q.lathe([[0.001, 0], [0.3 * k, 0], [0.32 * k, 0.05 * k], [0.55 * k, 0.24 * k], [0.62 * k, 0.42 * k], [0.57 * k, 0.42 * k], [0.52 * k, 0.33 * k]], C.white, 28); q.lathe([[0.575 * k, 0.26 * k], [0.6 * k, 0.29 * k], [0.625 * k, 0.36 * k], [0.61 * k, 0.37 * k]], rim, 28); q.cyl(0, 0.3 * k, 0, 0.55 * k, 0.04 * k, C.broth, 0.55 * k, 24); };
+    const n = 9; for (let i = 0; i < n; i++) g.grid((u, v) => { const drop = (0.3 + 0.1 * Math.sin(u * PI)) * v; return [-1.5 + (i + u) * 3 / n, 1.99 - drop, 0.93 + v * 0.07]; }, 8, 3, of('cloth', i % 2 ? C.white : C.red));
+    const bowl = (all: MeshBuilder, k: number, rim: Rgb) => all.using('gloss', (q) => { q.lathe([[0.001, 0], [0.3 * k, 0], [0.32 * k, 0.05 * k], [0.55 * k, 0.24 * k], [0.62 * k, 0.42 * k], [0.57 * k, 0.42 * k], [0.52 * k, 0.33 * k]], C.white, 28); q.lathe([[0.575 * k, 0.26 * k], [0.6 * k, 0.29 * k], [0.625 * k, 0.36 * k], [0.61 * k, 0.37 * k]], rim, 28); q.cyl(0, 0.3 * k, 0, 0.55 * k, 0.04 * k, C.broth, 0.55 * k, 24); });
     g.with(M4.of(M4.move(0, 2.33, 0.02), M4.rx(0.36)), (q) => {
       bowl(q, 1.15, C.red); q.ball(0, 0.36, 0, 0.6, 0.12, 0.6, C.broth, 24, 10); q.m = M4.mul(q.m, M4.move(0, 0.055, 0));
       for (let i = 0; i < 8; i++) q.tube((t) => [-0.5 + t * 0.85, 0.42 + Math.sin(t * PI) * 0.045 + Math.sin(t * 14 + i) * 0.025, -0.36 + i * 0.095 + Math.sin(t * 9 + i * 2) * 0.04], 0.028, C.noodle, 26, 6);
@@ -52,29 +56,32 @@ export const DECORATION_MODELS = {
     for (const x of [-0.75, 0, 0.75]) g.with(M4.move(x, 0.92, 0.32), (q) => bowl(q, 0.27, C.sky));
   }),
   table: () => build((g) => {
-    g.lathe([[0.001, 0.74], [0.6, 0.74], [0.72, 0.725], [0.76, 0.68], [0.79, 0.4], [0.825, 0.22], [0.827, 0.215], [0.84, 0.16]], (u, v) => (v > 0.8 ? C.gold : mixc(C.red, C.deep, (Math.sin(u * 6.283 * 9) + 1) * 0.22 * v)), 72, (a, v) => 1 + Math.sin(a * 9) * 0.045 * Math.max(0, v - 0.5) * 2);
+    g.lathe([[0.001, 0.74], [0.6, 0.74], [0.72, 0.725], [0.76, 0.68], [0.79, 0.4], [0.825, 0.22], [0.827, 0.215], [0.84, 0.16]], (u, v) => (v > 0.8 ? C.gold : mixc(SILK, C.deep, (Math.sin(u * 6.283 * 9) + 1) * 0.22 * v)), 72, (a, v) => 1 + Math.sin(a * 9) * 0.045 * Math.max(0, v - 0.5) * 2);
     for (let i = 0; i < 4; i++) g.box(Math.cos(i * PI / 2 + 0.78) * 0.5, 0, Math.sin(i * PI / 2 + 0.78) * 0.5, 0.09, 0.3, 0.09, C.dark);
+    g.base = 'gloss'; // the teapot and the cups
     g.with(M4.move(0, 0.74, 0), (q) => {
       q.lathe([[0.001, 0], [0.11, 0], [0.17, 0.08], [0.17, 0.15], [0.09, 0.23], [0.05, 0.24], [0.001, 0.25]], C.white, 24); q.ball(0, 0.275, 0, 0.032, 0.032, 0.032, C.red, 10, 7);
       q.tube((t) => [0.13 + t * 0.17, 0.09 + t * t * 0.17, 0], (t) => 0.036 - t * 0.016, C.white, 8, 8); q.tube((t) => { const a = PI * (0.45 + t * 1.1); return [-0.16 + Math.cos(a) * 0.1, 0.125 + Math.sin(a) * 0.08, 0]; }, 0.017, C.white, 12, 7);
     });
     g.with(M4.move(0.38, 0.74, 0.2), (q) => q.lathe([[0.001, 0], [0.04, 0], [0.065, 0.08], [0.05, 0.08], [0.001, 0.06]], C.white, 14)); g.with(M4.move(-0.4, 0.74, 0.15), (q) => q.lathe([[0.001, 0], [0.04, 0], [0.065, 0.08], [0.05, 0.08], [0.001, 0.06]], C.white, 14));
     for (const x of [-1.2, 1.2]) g.with(M4.move(x, 0, 0), (q) => {
-      q.lathe([[0.001, 0.5], [0.22, 0.5], [0.25, 0.46], [0.25, 0.41], [0.22, 0.38], [0.001, 0.38]], C.sky, 22);
+      q.lathe([[0.001, 0.5], [0.22, 0.5], [0.25, 0.46], [0.25, 0.41], [0.22, 0.38], [0.001, 0.38]], of('velvet', C.sky), 22);
       for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.78; q.tube((t) => [Math.cos(a) * (0.2 - t * 0.05), t * 0.4, Math.sin(a) * (0.2 - t * 0.05)], 0.028, C.wood, 2, 7); }
       q.with(M4.move(0, 0.17, 0), (w) => w.tube((t) => [Math.cos(t * 6.283) * 0.16, 0, Math.sin(t * 6.283) * 0.16], 0.016, C.wood, 16, 6));
     });
   }),
   tree: () => build((g) => {
-    g.lathe([[0.001, 0], [0.3, 0], [0.4, 0.34], [0.46, 0.35], [0.47, 0.44], [0.4, 0.45], [0.38, 0.39], [0.001, 0.39]], (_u, v) => (v < 0.4 ? C.red : v < 0.82 ? C.deep : C.dark), 26);
+    g.lathe([[0.001, 0], [0.3, 0], [0.4, 0.34], [0.46, 0.35], [0.47, 0.44], [0.4, 0.45], [0.38, 0.39], [0.001, 0.39]], (_u, v) => of('gloss', v < 0.4 ? C.red : v < 0.82 ? C.deep : C.dark), 26);
     g.tube((t) => [Math.sin(t * 3) * 0.04, 0.35 + t * 0.55, 0], (t) => 0.07 - t * 0.02, C.dark, 8, 8);
     const blobs = [[0, 1.75, 0, 0.36], [0.3, 1.42, 0.12, 0.4], [-0.32, 1.4, 0.06, 0.4], [0.02, 1.36, -0.3, 0.4], [0.04, 1.33, 0.32, 0.38], [0.24, 1.12, -0.2, 0.36], [-0.26, 1.1, -0.18, 0.36], [0.2, 1.08, 0.24, 0.34], [-0.2, 1.06, 0.26, 0.34]];
     const bump = (a: number, b: number) => 1 + 0.07 * Math.sin(a * 5) * Math.sin(b * 5);
-    blobs.forEach(([x, y, z, r], i) => g.grid((u, v) => { const a = u * 6.2832, b = v * PI, s = Math.sin(b), k = r * bump(a + i, b); return [x + k * s * Math.cos(a), y + k * Math.cos(b) * 0.92, z + k * s * Math.sin(a)]; }, 18, 12, (_u, v) => mixc(C.lime, C.moss, Math.min(1, v * 1.25))));
-    for (let i = 0; i < 24; i++) { const y = 1 - (i + 0.5) / 24 * 1.75, r = Math.sqrt(1 - Math.min(1, y * y)), a = i * 2.4, q = [Math.cos(a) * r * 0.67, 1.36 + y * 0.62, Math.sin(a) * r * 0.67]; g.ball(q[0], q[1], q[2], 0.085, 0.082, 0.085, lit(C.orange, 0.12), 12, 8); g.ball(q[0], q[1] + 0.08, q[2], 0.045, 0.012, 0.025, C.lime, 8, 5); }
+    if (LOOK.rich) blobs.forEach(([x, y, z, r], i) => g.ball(x, y, z, r, r * 0.92, r, i % 3 ? C.leaf : C.lime));
+    else blobs.forEach(([x, y, z, r], i) => g.grid((u, v) => { const a = u * 6.2832, b = v * PI, s = Math.sin(b), k = r * bump(a + i, b); return [x + k * s * Math.cos(a), y + k * Math.cos(b) * 0.92, z + k * s * Math.sin(a)]; }, 18, 12, (_u, v) => mixc(C.lime, C.moss, Math.min(1, v * 1.25))));
+    for (let i = 0; i < 24; i++) { const y = 1 - (i + 0.5) / 24 * 1.75, r = Math.sqrt(1 - Math.min(1, y * y)), a = i * 2.4, q = [Math.cos(a) * r * 0.67, 1.36 + y * 0.62, Math.sin(a) * r * 0.67]; g.ball(q[0], q[1], q[2], 0.085, 0.082, 0.085, lit(of('gloss', C.orange), 0.12), 12, 8); g.ball(q[0], q[1] + 0.08, q[2], 0.045, 0.012, 0.025, C.lime, 8, 5); }
     g.with(M4.move(0, 0.6, 0.07), (q) => { for (const s of [-1, 1]) { q.ball(s * 0.13, 0.02, 0.03, 0.13, 0.075, 0.05, C.gold); q.with(M4.rz(s * 0.5), (w) => w.box(s * 0.04, -0.2, 0.03, 0.06, 0.2, 0.02, shade(C.gold, 0.9))); } q.ball(0, 0.02, 0.05, 0.045, 0.045, 0.04, C.pale, 10, 7); });
   }),
   dragon: () => build((g) => {
+    g.base = 'velvet';
     const path = (t: number) => [-1.45 + t * 3.5, 1.12 + Math.sin(t * PI * 2.6 + 2.7) * 0.36 * (0.6 + t * 0.5), Math.sin(t * PI * 2) * 0.22], rad = (t: number) => 0.23 * (1 - Math.max(0, t - 0.6) * 1.75);
     g.tube(path, rad, (u, v) => { const under = Math.sin(u * 6.2832) < -0.55; return under ? shade(C.gold, Math.round(v * 72) % 3 ? 1 : 0.8) : (Math.round(u * 14) + Math.round(v * 72)) % 2 ? C.red : mixc(C.red, C.orange, 0.42); }, 72, 14);
     for (let i = 2; i < 24; i++) { const t = i / 25, p = path(t); g.with(M4.of(M4.move(p[0], p[1] + rad(t) * 0.85, p[2]), M4.rz(-0.5)), (q) => q.cyl(0, 0, 0, 0.075 * (1.2 - t), 0.2 * (1.25 - t), C.gold, 0.004, 6)); }

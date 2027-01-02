@@ -259,6 +259,8 @@ export interface GameApi {
   /** The soft sound of pressing a button. */
   tap(): void;
   setEffect(name: EffectName, on: boolean): void;
+  /** Whether this is the new look, and not the one from before. It is chosen in the address, because every model is made for one look. */
+  readonly rich: boolean;
   clearStreet(): void;
   takePhoto(): void;
   closePhoto(): void;

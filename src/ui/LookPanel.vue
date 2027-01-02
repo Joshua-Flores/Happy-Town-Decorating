@@ -16,10 +16,13 @@ let had = { ...game.cost }, since = performance.now(), next = requestAnimationFr
   next = requestAnimationFrame(count);
 });
 onScopeDispose(() => cancelAnimationFrame(next));
+/** Starts the game again in the other look. */
+function swap(): void { const to = new URL(location.href); if (game.rich) to.searchParams.set('new', '0'); else to.searchParams.delete('new'); location.href = to.href; }
 </script>
 
 <template>
   <section id="look">
+    <label><input type="checkbox" :checked="game.rich" @change="swap"> New look</label>
     <label v-for="(on, name) in state.effects" :key="name"><input type="checkbox" :checked="on" @change="game.setEffect(name, !on)"> {{ NAMES[name] }}</label>
     <span>{{ shown.fps }} frames per second</span>
     <span>{{ shown.calls.toLocaleString('en') }} draw calls</span>

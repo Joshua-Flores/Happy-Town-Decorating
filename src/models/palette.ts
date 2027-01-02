@@ -1,5 +1,6 @@
 import type { Vec3 } from '../engine/math';
 import { MeshBuilder, type Rgb } from '../engine/meshBuilder';
+import { like, LOOK, of, type Material } from '../engine/surfaces';
 
 export const rgb = (h: string): Vec3 => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
@@ -11,9 +12,15 @@ const HEX = {
 } as const;
 
 export const C = Object.fromEntries(Object.entries(HEX).map(([k, v]) => [k, rgb(v)])) as Record<keyof typeof HEX, Vec3>;
-export const lit = (c: Rgb, glow: number): Rgb => [...c, glow];
-export const shade = (c: Rgb, k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
-export const mixc = (a: Rgb, b: Rgb, t: number): Rgb => a.map((v, i) => v + (b[i] - v) * t);
+for (const k of ['wood', 'dark', 'plank'] as const) C[k] = of('wood', C[k]);
+C.gold = of('metal', C.gold);
+/** Leaves, a warmer green than in the look from before. */
+export const GREENS = { leaf: of('leaf', LOOK.rich ? rgb('#659C43') : C.leaf), moss: of('leaf', LOOK.rich ? rgb('#4B8440') : C.moss), lime: of('leaf', LOOK.rich ? rgb('#86B552') : C.lime) };
+Object.assign(C, GREENS);
+export const lit = (c: Rgb, glow: number): Rgb => like(c, [...c, glow]);
+export const shade = (c: Rgb, k: number): Vec3 => like(c, [c[0] * k, c[1] * k, c[2] * k]);
+export const mixc = (a: Rgb, b: Rgb, t: number): Rgb => like(a, a.map((v, i) => v + (b[i] - v) * t));
 export const PI = Math.PI;
-export const build = (fn: (g: MeshBuilder) => void): MeshBuilder => { const g = new MeshBuilder(); fn(g); return g; };
+/** `base` is what it is made of where its colors don't say. */
+export const build = (fn: (g: MeshBuilder) => void, base: Material = 'paint'): MeshBuilder => { const g = new MeshBuilder(); g.base = base; fn(g); return g; };
 export const rope = (g: MeshBuilder, x: number, y0: number, y1: number, c: Rgb = C.wood) => g.cyl(x, y1, 0, 0.012, y0 - y1, c, 0.012, 6);

@@ -1,9 +1,10 @@
-import { ClampToEdgeWrapping, Color, DirectionalLight, Fog, HemisphereLight, MirroredRepeatWrapping, PCFShadowMap, PerspectiveCamera, RepeatWrapping, Scene, SRGBColorSpace, Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { ClampToEdgeWrapping, Color, DirectionalLight, Fog, HemisphereLight, EquirectangularReflectionMapping, MirroredRepeatWrapping, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, RepeatWrapping, Scene, SRGBColorSpace, Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { CONFIG } from '../config';
 import { touch } from '../device';
 import { Effects } from './effects';
 import { M4, type Vec3 } from './math';
 import { Beat, Pace } from './pace';
+import { LOOK } from './surfaces';
 import { NO_AO_LAYER, Prop, type Model } from './toon';
 
 /** Where the camera is and which way it looks. Angles are radians. */
@@ -24,7 +25,7 @@ export class Renderer {
   /** The most pixels drawn for each point on the screen. */
   private sharpest = Infinity;
   /** Phones that are too slow for everything get a simpler picture. */
-  private readonly pace = touch ? new Pace([() => { this.effects.on.ao = false; }, () => { this.sharpest = 1; }, () => { this.effects.on.bloom = false; }]) : null;
+  private readonly pace = touch ? new Pace([...(LOOK.rich ? [() => { LOOK.grass = false; }, () => { LOOK.bumps.value = false; }] : []), () => { this.effects.on.ao = false; }, () => { this.sharpest = 1; }, () => { this.effects.on.bloom = false; }]) : null;
   /** A menu is open, so frames come slowly on purpose. */
   resting = false;
   private readonly shadows = new Beat(8);
@@ -32,6 +33,7 @@ export class Renderer {
   private photo = false;
   /** Shadows can't wait for their turn. */
   private hurry = true;
+  private around: Texture | null = null;
   private width = 0;
   private height = 0;
 
@@ -50,6 +52,29 @@ export class Renderer {
     this.camera.rotation.order = 'YXZ';
     this.camera.layers.enable(NO_AO_LAYER);
     this.effects = new Effects(this.gl, this.scene, this.camera);
+    if (!LOOK.rich) return;
+    this.gl.toneMapping = NeutralToneMapping;
+    this.gl.toneMappingExposure = CONFIG.rich.exposure;
+    this.surround(this.scene);
+  }
+
+  /** Gives shiny things a soft sky and ground to reflect, in the richer look. */
+  private surround(scene: Scene): void {
+    if (!LOOK.rich || scene.environment) return;
+    this.around ??= (() => {
+      const canvas = document.createElement('canvas'), x = canvas.getContext('2d')!, { sky, horizon, ground } = CONFIG.rich.around;
+      canvas.width = 8; canvas.height = 128;
+      const up = x.createLinearGradient(0, 0, 0, 128);
+      for (const [at, color] of [[0, sky], [0.34, sky], [0.49, horizon], [0.53, ground], [1, ground]] as const) up.addColorStop(at, color);
+      x.fillStyle = up; x.fillRect(0, 0, 8, 128);
+      const flat = new Texture(canvas), maker = new PMREMGenerator(this.gl);
+      flat.mapping = EquirectangularReflectionMapping; flat.colorSpace = SRGBColorSpace; flat.needsUpdate = true;
+      const made = maker.fromEquirectangular(flat).texture;
+      flat.dispose(); maker.dispose();
+      return made;
+    })();
+    scene.environment = this.around;
+    scene.environmentIntensity = CONFIG.rich.around.strength;
   }
 
   /** What the last frame took to draw, with all its passes and its shadows. */
@@ -70,7 +95,7 @@ export class Renderer {
   }
 
   /** Which scene the next frames show, and how far you can see in it. */
-  show(scene: Scene, far = FAR): void { if (far !== this.camera.far) { this.camera.far = far; this.camera.updateProjectionMatrix(); } if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); this.hurry = true; } }
+  show(scene: Scene, far = FAR): void { this.surround(scene); if (far !== this.camera.far) { this.camera.far = far; this.camera.updateProjectionMatrix(); } if (scene !== this.showing) { this.showing = scene; this.effects.show(scene); this.hurry = true; } }
 
   aim(view: View): void {
     const c = this.camera;
@@ -120,6 +145,7 @@ export class Renderer {
       const scene = new Scene(), { sun, fill, studio } = CONFIG.light, light = new DirectionalLight(sun.color, studio.sun), camera = new PerspectiveCamera(20, 1, 0.1, 20), picture = document.createElement('canvas');
       light.position.set(-1.2, 1.6, 2.4);
       scene.background = new Color(studio.wall);
+      this.surround(scene);
       scene.add(light, new HemisphereLight(fill.sky, fill.ground, studio.fill));
       camera.layers.enable(NO_AO_LAYER);
       this.studio = { scene, camera, picture };
@@ -151,6 +177,7 @@ export class Renderer {
     gl.setRenderTarget(null);
     gl.setViewport(0, 0, w / ratio, h / ratio); gl.setScissor(0, 0, w / ratio, h / ratio); gl.setScissorTest(true);
     gl.shadowMap.needsUpdate = true;
+    this.surround(scene);
     gl.render(scene, camera);
     out.getContext('2d')!.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, wide, high);
     gl.setScissorTest(false); gl.setViewport(0, 0, this.width, this.height);

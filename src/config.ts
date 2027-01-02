@@ -465,10 +465,79 @@ export const CONFIG = {
   sky: { brightness: 1.25, zenith: '#7480D2', horizon: '#FFD08C', zenithFrom: 0.25, zenithTo: 1.15, zenithMix: 0.8, horizonTo: 0.55, horizonMix: 0.85 },
   maxPixelRatio: 2,
 
+  // ---------- what things are made of ----------
+  rich: {
+    // `size` is how many meters one picture covers, across and along. `bump` is how deep it looks, `tone` how much darker and lighter it gets, `rough` goes from 0 (a mirror) to 1 (chalk), and `metal` from 0 to 1.
+    materials: {
+      paint: { pattern: 'soft', size: [0.9, 0.9], bump: 0.12, tone: 0.14, rough: 0.5, metal: 0 },
+      ice: { pattern: 'marble', size: [7, 7], bump: 0.05, tone: 0.1, rough: 0.12, metal: 0.05 },
+      plaster: { pattern: 'soft', size: [1.3, 1.3], bump: 0.08, tone: 0.035, rough: 0.8, metal: 0 }, // ceilings and the wood around doors, which is painted
+      gloss: { pattern: 'soft', size: [0.9, 0.9], bump: 0.06, tone: 0.08, rough: 0.26, metal: 0 },
+      metal: { pattern: 'soft', size: [0.5, 0.5], bump: 0.12, tone: 0.2, rough: 0.34, metal: 0.55 },
+      glass: { pattern: 'soft', size: [2, 2], bump: 0.03, tone: 0.06, rough: 0.12, metal: 0.25 },
+      wood: { pattern: 'grain', size: [0.5, 1.5], bump: 0.55, tone: 1, rough: 0.66, metal: 0 },
+      siding: { pattern: 'boards', size: [1.8, 1], bump: 1, tone: 0.9, rough: 0.7, metal: 0 },
+      tile: { pattern: 'tiles', size: [0.92, 0.42], bump: 1, tone: 1, rough: 0.68, metal: 0 },
+      clay: { pattern: 'soft', size: [0.45, 0.45], bump: 0.3, tone: 0.34, rough: 0.72, metal: 0 }, // roof tiles and pots, whose shapes are real
+      stone: { pattern: 'pitted', size: [1.1, 1.1], bump: 0.7, tone: 0.8, rough: 0.88, metal: 0 },
+      leaf: { pattern: 'leaves', size: [0.8, 0.8], bump: 0.85, tone: 1, rough: 0.62, metal: 0 },
+      foliage: { pattern: 'soft', size: [0.3, 0.3], bump: 0.1, tone: 0.12, rough: 0.6, metal: 0 }, // single leaves
+      petal: { pattern: 'soft', size: [0.2, 0.2], bump: 0.25, tone: 0.3, rough: 0.7, metal: 0 },
+      cloth: { pattern: 'weave', size: [0.16, 0.16], bump: 0.4, tone: 0.5, rough: 0.92, metal: 0, fuzz: 0.16 },
+      denim: { pattern: 'weave', size: [0.2, 0.2], bump: 0.6, tone: 1, rough: 0.9, metal: 0 },
+      leather: { pattern: 'soft', size: [0.12, 0.12], bump: 0.25, tone: 0.25, rough: 0.42, metal: 0 },
+      hair: { pattern: 'strands', size: [0.5, 0.6], bump: 0.75, tone: 1, rough: 0.46, metal: 0 },
+      skin: { pattern: 'soft', size: [0.3, 0.3], bump: 0.03, tone: 0.04, rough: 0.58, metal: 0, fuzz: 0.12 },
+      fur: { pattern: 'fur', size: [0.24, 0.24], bump: 0.6, tone: 0.75, rough: 0.95, metal: 0, fuzz: 0.5 }, // `fuzz` is soft light around the edge
+      knit: { pattern: 'knit', size: [0.15, 0.15], bump: 0.6, tone: 0.6, rough: 0.95, metal: 0, fuzz: 0.3 },
+      velvet: { pattern: 'soft', size: [0.3, 0.3], bump: 0.15, tone: 0.3, rough: 0.95, metal: 0, fuzz: 0.4 }, // sofas and cushions
+      turf: { pattern: 'fur', size: [0.5, 0.5], bump: 0.7, tone: 0.8, rough: 0.95, metal: 0 }, // short grass, seen from above
+      ashlar: { pattern: 'ashlar', size: [2.6, 1.8], bump: 0.9, tone: 0.9, rough: 0.9, metal: 0 }, // walls of large stones
+      brick: { pattern: 'brick', size: [1, 0.6], bump: 1, tone: 1, rough: 0.9, metal: 0 },
+      planks: { pattern: 'planks', size: [1.1, 2.2], bump: 0.6, tone: 1, rough: 0.5, metal: 0 }, // floors
+      marble: { pattern: 'marble', size: [2.4, 2.4], bump: 0.04, tone: 0.9, rough: 0.22, metal: 0 },
+      steel: { pattern: 'soft', size: [0.7, 0.7], bump: 0.04, tone: 0.1, rough: 0.24, metal: 0.7 },
+    },
+    plain: { rough: 0.62, metal: 0 }, // everything that has no material yet
+    pictures: { size: 512, steep: { soft: 3, grain: 2.6, boards: 7, tiles: 14, pitted: 5, leaves: 9, weave: 1.6, strands: 4, fur: 2.2, knit: 3, brick: 5, ashlar: 5, planks: 3, marble: 1 } }, // pixels, and how steep the slopes are
+    leaves: { count: 460, long: 0.16, wide: 0.66 }, // in one picture, which is 1 long
+    foliage: {
+      near: 360, // things with leaves larger than this on the screen, in pixels, get all of them
+      bush: { cover: 1.15, long: 0.38, most: 0.3, least: 0.12, wide: 0.62 }, // how many times the leaves cover a bush, how long they are for how big it is, in meters at most and at least, and how wide
+      clump: { under: 0.19, over: 0.04, leaves: 15, long: 1.75, wide: 0.34 }, // smaller ones are a few long leaves from the middle
+      far: { part: 0.3, big: 1.65 }, // far away: fewer of them, but larger
+      core: 0.5, vary: 0.17, // how dark it is between the leaves, and how different they are
+    },
+    fur: { near: 170, long: 0.17, most: 0.03, least: 0.006, gap: 0.62, wide: 0.42, lift: 0.24, vary: 0.1 }, // tufts, for what is larger than `near` on the screen, in pixels: how long for how big the shape is, in meters at most and at least, then for how long they are: how far apart, how wide and how far they stand up. `vary` is how different they are
+    turf: { perMeter: 16, blades: 4, long: 0.11 }, // the grass where zoo animals live: clumps on a square meter, and meters
+    finer: 1.5, // people and animals are this much rounder close by than in the look from before
+    walls: { size: 1024, steep: 3.2, stains: 0.16 }, // the tall buildings of New York: pixels for 4 windows, how deep they are, and how much the rain has darkened them
+    papers: { // wallpapers and floors
+      sharp: 1024, // pixels at least
+      kinds: { // how deep the lines between boards or tiles are, how far what is printed on them sticks out, fine bumps, how rough, and how strong all of that is
+        wood: { groove: 0.5, raised: 0, fine: 0.06, rough: 0.46, steep: 2.2 }, tile: { groove: 0.7, raised: 0, fine: 0.015, rough: 0.28, steep: 2.6 }, polished: { groove: 0.1, raised: 0, fine: 0.004, rough: 0.27, steep: 1 },
+        stone: { groove: 0.7, raised: 0, fine: 0.16, rough: 0.8, steep: 3 }, brick: { groove: 0.8, raised: 0, fine: 0.22, rough: 0.9, steep: 3 }, panel: { groove: 0.8, raised: 0, fine: 0.02, rough: 0.55, steep: 3.4 },
+        carpet: { groove: 0, raised: 0.12, fine: 0.7, rough: 0.97, steep: 2.4 }, sand: { groove: 0.1, raised: 0, fine: 0.3, rough: 0.95, steep: 2 }, print: { groove: 0, raised: 0.14, fine: 0.09, rough: 0.8, steep: 1.6 }, picture: { groove: 0, raised: 0, fine: 0.09, rough: 0.8, steep: 1.4 },
+      },
+    },
+    seam: { thick: 0.0075, shade: 0.86 }, // the piping around cushions
+    city: { sun: 0.94, fill: 0.62 }, // times the light of New York, whose stones are pale
+    fallen: { long: 0.13, tree: { reach: 4.2, many: 12 }, apart: 7, many: 5 }, // leaves on the ground: meters, around each tree, and little groups this far apart on the sidewalks
+    curb: { city: 150, long: 0.92, gap: 0.035, wide: 0.25, high: 0.05 }, // meters
+    grass: { reach: 15, chunk: 5, perMeter: 20, high: [0.06, 0.26], clear: 0.3, touch: 0.5, root: '#5C8539', tip: '#A3B95A' }, // blades around her: how far, in squares of how many meters, tufts on each square meter, how high, how far from paths, and what part of it a phone gets
+    wild: { reach: 30, each: 14 }, // daisies and clover: how far, and how many spots in each square
+    clouds: { evening: '#FFDDB4', day: '#FFFFFF', much: 0.9, count: 11, rough: 1.1 }, // `rough` is how ragged the edges are
+    ground: { size: 1024, grassTile: 4.5, patches: { size: 0.17, much: 0.3 } }, // pixels, meters of grass in one picture, and how large and strong the lighter and darker patches are that hide that it repeats
+    light: { sun: 1.5, fill: 0.68, softness: 1.5, pale: 0.42 }, // times what each place has in the look from before. `pale` is how far the colors of the light go towards white, because tone and shine need more than one color to show
+    around: { strength: 0.42, sky: '#A9B2E6', horizon: '#FFD9AE', ground: '#8E7B5E' }, // what shiny things reflect
+    exposure: 1.12,
+  },
+
   // ---------- drawing less, so phones stay cool ----------
   frames: { most: 30, menus: 30 }, // drawn each second at most: while you play, and while a menu, a card or the character maker is open
   detail: {
-    small: 60, // things smaller than this on the screen, in pixels, are drawn with fewer triangles
+    small: 150, // things smaller than this on the screen, in pixels, are drawn with fewer triangles
+    crowded: { store: 680, bus: 420 }, // the same for large things full of small parts: the furniture in the store's windows, and the bus with its seats
     line: 0.3, // outlines thinner than this, in pixels, are left out
     back: 1.1, // it has to be this many times larger before the detail comes back, so nothing flickers in between
     worth: { triangles: 150, left: 0.8 }, // models with fewer triangles than this, or that keep more than this part of them, only have the detailed version

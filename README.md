@@ -26,6 +26,7 @@ The game uses work by other people. The full license texts are in [public/licens
 | [Three.js](https://threejs.org), draws the 3D | three.js authors | [MIT](public/licenses/three.txt) |
 | [Vue](https://vuejs.org), draws the buttons and menus | Yuxi (Evan) You | [MIT](public/licenses/vue.txt) |
 | [Bagel Fat One](https://github.com/JAMO-TYPEFACE/BagelFat), font | The Bagel Fat Project Authors | [SIL Open Font License 1.1](public/licenses/bagel-fat-one.txt) |
+| [Fredoka](https://github.com/hafontia/Fredoka-One), font on the signs | The Fredoka Project Authors | [SIL Open Font License 1.1](public/licenses/fredoka.txt) |
 | [Grandstander](https://github.com/Etcetera-Type-Co/Grandstander), font | The Grandstander Project Authors | [SIL Open Font License 1.1](public/licenses/grandstander.txt) |
 | Sounds | Kenney, Fantozzi, Joseph Sardin (BigSoundBank), the Versilian Community Sample Library, and others on OpenGameArt and Wikimedia Commons | [CC0 or public domain](public/licenses/sounds.txt), with a link to each one |
 

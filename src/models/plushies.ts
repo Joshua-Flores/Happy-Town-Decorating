@@ -1,7 +1,11 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { LILAC, MINT, PALE, PINK, plate, ring, SIDES, SKY, soft, TAU, WHITE, WOOD, type Draw } from './bits';
-import { C, PI, rgb, shade } from './palette';
+import { of } from '../engine/surfaces';
+import { C as COLORS, PI, rgb, shade } from './palette';
+
+/** Their eyes shine, and the rest is fur. */
+const C = { ...COLORS, ink: of('gloss', COLORS.ink) };
 
 // ---------- stuffed animals ----------
 interface Animal { body: Rgb; belly: Rgb; ears: 'round' | 'long' | 'point' | 'flop' | 'none'; bow?: Rgb }

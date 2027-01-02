@@ -1,5 +1,6 @@
 import type { AnimalId, AnimalPose } from '../data/zoo';
 import { M4, type Mat4, type Vec3 } from '../engine/math';
+import { of, type Material } from '../engine/surfaces';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { build, C, lit, PI, rgb, shade } from './palette';
 
@@ -42,7 +43,11 @@ interface Animal {
 const both = (end: Limb['end'], [x, y, z]: Vec3, draw: (g: MeshBuilder, side: number) => void): Limb[] => SIDES.map((side) => ({ end, side, at: [side * x, y, z], draw: (g) => draw(g, side) }));
 
 // ---------- shared parts ----------
-function eyes(g: MeshBuilder, x: number, y: number, z: number, r: number, asleep: boolean, ink: Rgb = C.ink): void {
+const NOSE = of('gloss', C.ink);
+/** What each one is covered in. */
+const coatOf = (id: AnimalId): Material => (id === 'seal' ? 'skin' : 'fur');
+function eyes(g: MeshBuilder, x: number, y: number, z: number, r: number, asleep: boolean, ink: Rgb = C.ink): void { g.using('gloss', () => openEyes(g, x, y, z, r, asleep, ink)); }
+function openEyes(g: MeshBuilder, x: number, y: number, z: number, r: number, asleep: boolean, ink: Rgb): void {
   for (const s of SIDES) {
     if (asleep) { g.tube((t) => { const a = PI * (1.1 + t * 0.8); return [s * x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 0.8 + r * 0.4, z + r * 0.35]; }, r * 0.26, ink, 10, 6); continue; }
     g.ball(s * x, y, z, r, r * 1.12, r * 0.6, ink, 14, 10);
@@ -63,7 +68,7 @@ const tip = (t: number): number => Math.sqrt(Math.max(0.004, 1 - Math.max(0, (t 
 
 // ---------- penguin ----------
 const penguin = (dark: Rgb, bib: Rgb, chick: boolean): Animal => {
-  const beak = chick ? rgb('#5B5568') : rgb('#F08A35');
+  const beak = of('gloss', chick ? rgb('#5B5568') : rgb('#F08A35'));
   return {
     body: (g) => {
       g.ball(0, 0, 0, 0.245, 0.37, 0.225, dark, 28, 18);
@@ -84,7 +89,7 @@ const penguin = (dark: Rgb, bib: Rgb, chick: boolean): Animal => {
     },
     limbs: [
       ...both('front', [0.215, 0.17, 0], (g, s) => g.with(M4.rz(s * 0.16), (q) => { q.ball(0, -0.17, 0, 0.034, 0.21, 0.085, dark, 14, 12); q.ball(-s * 0.014, -0.17, 0.002, 0.026, 0.185, 0.07, bib, 12, 10); })),
-      ...both('hind', [0.105, -0.375, 0.05], (g) => { g.ball(0, -0.008, 0.03, 0.075, 0.032, 0.115, rgb('#F08A35'), 14, 8); for (const x of [-0.042, 0, 0.042]) g.ball(x, -0.012, 0.13, 0.024, 0.02, 0.035, rgb('#F08A35'), 8, 6); }),
+      ...both('hind', [0.105, -0.375, 0.05], (g) => { g.ball(0, -0.008, 0.03, 0.075, 0.032, 0.115, of('skin', rgb('#F08A35')), 14, 8); for (const x of [-0.042, 0, 0.042]) g.ball(x, -0.012, 0.13, 0.024, 0.02, 0.035, of('skin', rgb('#F08A35')), 8, 6); }),
     ],
     stances: {
       walk: { y: 0.42, spread: 0.28 },
@@ -105,7 +110,7 @@ const otter = (): Animal => {
       draw: (g, asleep) => {
         g.ball(0, 0, 0, 0.165, 0.145, 0.15, pale, 26, 16);
         for (const s of SIDES) { g.ball(s * 0.135, 0.07, -0.02, 0.036, 0.034, 0.024, fur, 10, 7); g.ball(s * 0.05, -0.045, 0.115, 0.068, 0.052, 0.052, C.cream, 14, 10); }
-        g.ball(0, -0.012, 0.158, 0.04, 0.026, 0.022, C.ink, 12, 8);
+        g.ball(0, -0.012, 0.158, 0.04, 0.026, 0.022, NOSE, 12, 8);
         eyes(g, 0.078, 0.028, 0.124, 0.024, asleep);
         smile(g, -0.045, 0.168, 0.024);
         for (const s of SIDES) for (const k of [-1, 0, 1]) g.tube((t) => [s * (0.075 + t * 0.11), -0.045 + k * 0.016 + t * k * 0.03, 0.15 - t * 0.05], 0.0028, C.white, 4, 4);
@@ -116,7 +121,7 @@ const otter = (): Animal => {
       ...both('hind', [0.1, -0.04, -0.34], (g) => { g.ball(0, -0.05, -0.02, 0.05, 0.08, 0.05, fur, 12, 8); g.ball(0, -0.12, -0.02, 0.075, 0.095, 0.028, dark, 14, 9); }),
     ],
     tail: { at: [0, -0.01, -0.38], draw: (g) => g.ball(0, 0, -0.15, 0.065, 0.034, 0.2, dark, 14, 10) },
-    holds: { at: [0, -0.19, 0.14], when: 'float', draw: (g) => { const shell = rgb('#F4A6A0'); g.ball(0, 0, 0, 0.075, 0.032, 0.066, shell, 14, 8); for (let i = -2; i <= 2; i++) g.tube((t) => [i * 0.026 * (0.3 + t), -0.026 - Math.sin(t * PI) * 0.006, -0.05 + t * 0.1], 0.006, shade(shell, 0.82), 6, 5); } },
+    holds: { at: [0, -0.19, 0.14], when: 'float', draw: (g) => { const shell = of('gloss', rgb('#F4A6A0')); g.ball(0, 0, 0, 0.075, 0.032, 0.066, shell, 14, 8); for (let i = -2; i <= 2; i++) g.tube((t) => [i * 0.026 * (0.3 + t), -0.026 - Math.sin(t * PI) * 0.006, -0.05 + t * 0.1], 0.006, shade(shell, 0.82), 6, 5); } },
     stances: { walk: { y: 0.09, front: -0.5, hind: 1.1 }, swim: { y: 0.075, tip: -0.12, front: 1.0, hind: 1.2, tail: 0.1 }, float: { y: 0.095, tip: 0.34, roll: PI, nod: -0.25, turn: PI, front: 0.75, hind: 0.35, spread: -0.25 } },
     picture: { pose: 'float', turn: 2.55 },
   };
@@ -138,7 +143,7 @@ const redPanda = (): Animal => {
           g.with(M4.of(M4.move(s * 0.083, -0.03, 0.137), M4.rz(s * 0.24)), (q) => q.ball(0, 0, 0, 0.02, 0.058, 0.014, shade(fur, 0.78), 10, 9)); // the red line under each eye
         }
         g.ball(0, -0.055, 0.125, 0.066, 0.05, 0.062, white, 16, 11);
-        g.ball(0, -0.034, 0.184, 0.026, 0.018, 0.016, C.ink, 11, 8);
+        g.ball(0, -0.034, 0.184, 0.026, 0.018, 0.016, NOSE, 11, 8);
         eyes(g, 0.078, 0.025, 0.143, 0.026, asleep);
         smile(g, -0.064, 0.183, 0.018);
       },
@@ -169,7 +174,7 @@ const fox = (): Animal => {
           g.ball(s * 0.09, -0.052, 0.056, 0.085, 0.07, 0.078, white, 16, 11);
         }
         g.with(M4.of(M4.move(0, -0.042, 0.12), M4.rx(0.1)), (q) => { q.ball(0, 0.012, 0.03, 0.054, 0.042, 0.1, fur, 16, 11); q.ball(0, -0.014, 0.03, 0.05, 0.034, 0.094, white, 16, 10); });
-        g.ball(0, -0.03, 0.247, 0.025, 0.02, 0.018, C.ink, 11, 8);
+        g.ball(0, -0.03, 0.247, 0.025, 0.02, 0.018, NOSE, 11, 8);
         eyes(g, 0.077, 0.026, 0.127, 0.024, asleep);
       },
     },
@@ -187,7 +192,7 @@ const fox = (): Animal => {
 
 // ---------- monkey ----------
 const monkey = (): Animal => {
-  const fur = rgb('#8A5636'), dark = rgb('#5E3826'), skin = rgb('#F3CFA6');
+  const fur = rgb('#8A5636'), dark = rgb('#5E3826'), skin = of('skin', rgb('#F3CFA6'));
   return {
     body: (g) => { g.ball(0, 0, 0, 0.135, 0.14, 0.225, fur, 22, 16); g.ball(0, -0.04, 0.02, 0.105, 0.11, 0.185, skin, 18, 12); },
     head: {
@@ -215,7 +220,7 @@ const monkey = (): Animal => {
 
 // ---------- sloth ----------
 const sloth = (): Animal => {
-  const fur = rgb('#A98F70'), pale = rgb('#F2E0C0'), dark = rgb('#5C4436'), claw = rgb('#EFE3CC');
+  const fur = rgb('#A98F70'), pale = rgb('#F2E0C0'), dark = rgb('#5C4436'), claw = of('gloss', rgb('#EFE3CC'));
   const arm: Draw = (g) => { g.tube((t) => [0, 0.03 - t * 0.36, Math.sin(t * PI) * 0.02], (t) => 0.062 - t * 0.012, fur, 12, 12); g.ball(0, -0.33, 0, 0.055, 0.045, 0.05, fur, 12, 8); for (const x of [-0.028, 0, 0.028]) g.tube((t) => [x, -0.35 - Math.sin(t * 2.6) * 0.055, 0.045 - t * 0.09], 0.0095, claw, 8, 6); };
   return {
     body: (g) => { g.ball(0, 0, 0, 0.19, 0.17, 0.3, fur, 24, 18); g.ball(0, -0.04, 0.02, 0.15, 0.14, 0.24, shade(pale, 0.88), 18, 12); for (let i = 0; i < 7; i++) g.ball(Math.sin(i * 2.4) * 0.1, 0.12 + Math.cos(i * 1.7) * 0.012, -0.2 + i * 0.062, 0.05, 0.05, 0.075, i % 2 ? shade(fur, 0.9) : rgb('#93A06C'), 9, 7); },
@@ -254,7 +259,7 @@ const seal = (pup: boolean): Animal => {
       draw: (g, asleep) => {
         g.ball(0, 0, 0, 0.158, 0.142, 0.152, fur, 26, 16);
         for (const s of SIDES) g.ball(s * 0.044, -0.045, 0.115, 0.06, 0.048, 0.056, pale, 14, 10);
-        g.ball(0, -0.012, 0.162, 0.03, 0.021, 0.018, C.ink, 12, 8);
+        g.ball(0, -0.012, 0.162, 0.03, 0.021, 0.018, NOSE, 12, 8);
         eyes(g, 0.075, 0.03, 0.127, 0.033, asleep);
         smile(g, -0.042, 0.172, 0.022);
         whiskers(g, 0.07, -0.045, 0.15, 0.1);
@@ -296,7 +301,7 @@ const flamingo = (chick: boolean): Animal => {
 
 // ---------- deer ----------
 const deer = (antlers: boolean): Animal => {
-  const fur = rgb('#C58552'), pale = rgb('#FBE9D0'), hoof = rgb('#5A3B34'), horn = rgb('#B4906C');
+  const fur = rgb('#C58552'), pale = rgb('#FBE9D0'), hoof = of('gloss', rgb('#5A3B34')), horn = of('gloss', rgb('#B4906C'));
   return {
     body: (g) => {
       g.ball(0, 0, 0, 0.17, 0.18, 0.37, fur, 24, 18); g.ball(0, 0.0, 0.2, 0.148, 0.172, 0.19, fur, 18, 13); g.ball(0, -0.05, 0, 0.142, 0.14, 0.32, pale, 18, 14);
@@ -308,7 +313,7 @@ const deer = (antlers: boolean): Animal => {
         g.tube((t) => [0, t * 0.38, t * 0.16], (t) => 0.1 - t * 0.03, fur, 16, 14); g.tube((t) => [0, 0.01 + t * 0.32, 0.045 + t * 0.15], (t) => 0.07 - t * 0.02, pale, 12, 10);
         g.ball(0, 0.42, 0.19, 0.125, 0.115, 0.125, fur, 24, 15);
         g.with(M4.of(M4.move(0, 0.385, 0.29), M4.rx(0.16)), (q) => { q.ball(0, 0.008, 0, 0.066, 0.055, 0.1, fur, 16, 11); q.ball(0, -0.014, 0.01, 0.062, 0.045, 0.096, pale, 16, 10); });
-        g.ball(0, 0.396, 0.385, 0.026, 0.021, 0.018, C.ink, 11, 8);
+        g.ball(0, 0.396, 0.385, 0.026, 0.021, 0.018, NOSE, 11, 8);
         for (const s of SIDES) g.with(M4.of(M4.move(s * 0.115, 0.49, 0.15), M4.rz(s * -1.05), M4.ry(s * -0.3)), (q) => { q.ball(0, 0.07, 0, 0.048, 0.1, 0.022, fur, 14, 10); q.ball(0, 0.068, 0.012, 0.03, 0.075, 0.016, pale, 12, 9); });
         eyes(g, 0.08, 0.435, 0.272, 0.026, asleep);
         if (antlers) for (const s of SIDES) {
@@ -326,7 +331,7 @@ const deer = (antlers: boolean): Animal => {
 
 // ---------- owl ----------
 const owl = (snowy: boolean): Animal => {
-  const fur = snowy ? rgb('#F6F1EA') : rgb('#9C7352'), dark = snowy ? rgb('#D9D2D0') : rgb('#74513D'), pale = snowy ? C.white : rgb('#F2DDBB'), beak = rgb('#F0A63C');
+  const fur = snowy ? rgb('#F6F1EA') : rgb('#9C7352'), dark = snowy ? rgb('#D9D2D0') : rgb('#74513D'), pale = snowy ? C.white : rgb('#F2DDBB'), beak = of('gloss', rgb('#F0A63C'));
   return {
     body: (g) => {
       g.ball(0, 0, 0, 0.172, 0.23, 0.162, fur, 24, 18); g.ball(0, -0.028, 0.045, 0.14, 0.19, 0.13, pale, 20, 15);
@@ -374,7 +379,7 @@ const tiger = (): Animal => {
           g.ball(s * 0.036, -0.062, 0.142, 0.052, 0.042, 0.05, white, 14, 10);
         }
         for (const [y, w] of [[0.098, 0.036], [0.128, 0.056], [0.155, 0.04]]) g.tube((t) => { const x = (t - 0.5) * 2 * w, k = 1 - (x / 0.205) ** 2 - (y / 0.172) ** 2; return [x, y + Math.abs(t - 0.5) * 0.022, 0.165 * Math.sqrt(Math.max(0, k)) + 0.002]; }, (t) => 0.003 + Math.sin(t * PI) * 0.009, black, 12, 7); // forehead
-        g.ball(0, -0.03, 0.185, 0.032, 0.021, 0.018, rgb('#E98292'), 12, 8);
+        g.ball(0, -0.03, 0.185, 0.032, 0.021, 0.018, of('gloss', rgb('#E98292')), 12, 8);
         eyes(g, 0.082, 0.03, 0.148, 0.027, asleep);
         smile(g, -0.055, 0.19, 0.021);
         whiskers(g, 0.075, -0.06, 0.165, 0.1);
@@ -396,7 +401,7 @@ const parrot = (main: Rgb, belly: Rgb, band: Rgb, ends: Rgb): Animal => ({
       g.ball(0, 0.05, 0, 0.115, 0.108, 0.112, main, 24, 15);
       for (const s of SIDES) g.ball(s * 0.058, 0.045, 0.045, 0.062, 0.058, 0.062, C.white, 15, 10);
       eyes(g, 0.074, 0.06, 0.092, 0.026, asleep);
-      const beak = rgb('#4A4150');
+      const beak = of('gloss', rgb('#4A4150'));
       g.with(M4.of(M4.move(0, 0.05, 0.105), M4.rx(0.55)), (q) => q.ball(0, 0, 0.022, 0.036, 0.036, 0.058, beak, 14, 10));
       g.with(M4.of(M4.move(0, 0.008, 0.142), M4.rx(1.35)), (q) => q.ball(0, 0, 0, 0.022, 0.02, 0.038, beak, 11, 8));
       for (const [y, z, r] of [[0.155, -0.01, 0.4], [0.145, -0.05, 0.9]]) g.with(M4.of(M4.move(0, y, z), M4.rx(-r)), (q) => q.ball(0, 0.01, 0, 0.018, 0.045, 0.014, main, 9, 7));
@@ -404,7 +409,7 @@ const parrot = (main: Rgb, belly: Rgb, band: Rgb, ends: Rgb): Animal => ({
   },
   limbs: [
     ...both('front', [0.098, 0.085, -0.01], (g) => { g.ball(0, -0.07, 0, 0.028, 0.1, 0.075, main, 14, 10); g.ball(0, -0.145, -0.01, 0.024, 0.085, 0.068, band, 14, 10); for (let i = 0; i < 3; i++) g.ball(0, -0.225 - (i === 1 ? 0.025 : 0), 0.03 - i * 0.04, 0.018, 0.095, 0.028, i % 2 ? shade(ends, 0.85) : ends, 10, 8); }),
-    ...both('hind', [0.04, -0.155, 0.025], (g) => { for (const x of [-0.016, 0.016]) g.ball(x, -0.012, 0.018, 0.013, 0.017, 0.032, rgb('#6B6070'), 9, 6); }),
+    ...both('hind', [0.04, -0.155, 0.025], (g) => { for (const x of [-0.016, 0.016]) g.ball(x, -0.012, 0.018, 0.013, 0.017, 0.032, of('skin', rgb('#6B6070')), 9, 6); }),
   ],
   tail: { at: [0, -0.115, -0.055], draw: (g) => { g.ball(0, 0, -0.17, 0.04, 0.016, 0.21, main, 13, 11); g.ball(0, 0.006, -0.28, 0.026, 0.014, 0.17, ends, 12, 10); } },
   stances: { walk: { y: 0.08, tip: 1.15, spread: 1.5, hind: 1.3 }, sit: { y: 0.172, tail: -1.2 }, sleep: { y: 0.165, nod: 0.25, tail: -1.2 }, tall: { y: 0.18, tip: -0.1, nod: -0.12, spread: 1.55, tail: -1.1 } },
@@ -443,7 +448,8 @@ export function animalJoints(id: AnimalId, s: Stance, { step, paddle, look, wag 
 export interface AnimalParts { body: MeshBuilder; awake: MeshBuilder; asleep: MeshBuilder; limbs: MeshBuilder[]; tail: MeshBuilder | null; holds: MeshBuilder | null }
 export function animalParts(id: AnimalId, other = false): AnimalParts {
   const a = animalOf(id, other);
-  return { body: build(a.body), awake: build((g) => a.head.draw(g, false)), asleep: build((g) => a.head.draw(g, true)), limbs: a.limbs.map((l) => build(l.draw)), tail: a.tail ? build(a.tail.draw) : null, holds: a.holds ? build(a.holds.draw) : null };
+  const coat = coatOf(id);
+  return { body: build(a.body, coat), awake: build((g) => a.head.draw(g, false), coat), asleep: build((g) => a.head.draw(g, true), coat), limbs: a.limbs.map((l) => build(l.draw, coat)), tail: a.tail ? build(a.tail.draw, coat) : null, holds: a.holds ? build(a.holds.draw) : null };
 }
 /** The whole animal in one piece, in any pose, for a picture in a book. `more` is what it has on its head. */
 export const posedAnimal = (id: AnimalId, pose: AnimalPose, { asleep = false, look = 0, more }: { asleep?: boolean; look?: number; more?: Draw } = {}): MeshBuilder => build((g) => {
@@ -452,7 +458,7 @@ export const posedAnimal = (id: AnimalId, pose: AnimalPose, { asleep = false, lo
   a.limbs.forEach((l, i) => g.with(j.limbs[i], l.draw));
   if (a.tail) g.with(j.tail!, a.tail.draw);
   if (a.holds && holdsIn(id, pose)) g.with(j.holds!, a.holds.draw);
-});
+}, coatOf(id));
 /** The whole animal in one piece, for its picture. The ones from the trees get a branch. */
 export const animalPicture = (id: AnimalId): MeshBuilder => build((g) => {
   const a = ANIMALS[id], { pose, turn } = a.picture, s = stanceOf(id, pose), j = animalJoints(id, s, { step: 0, paddle: 0, look: id === 'sloth' ? -turn : id === 'otter' ? PI - turn : -turn * 0.7, wag: 0 });
@@ -461,7 +467,7 @@ export const animalPicture = (id: AnimalId): MeshBuilder => build((g) => {
     a.limbs.forEach((l, i) => q.with(j.limbs[i], l.draw));
     if (a.tail) q.with(j.tail!, a.tail.draw);
     if (a.holds) q.with(j.holds!, a.holds.draw);
-    if (id === 'sloth') q.with(M4.rx(PI / 2), (p) => p.cyl(0, -0.6, 0.02, 0.055, 1.2, rgb('#7A5238'), 0.05, 12));
-    if (id === 'owl' || id === 'parrot') q.with(M4.of(M4.move(-0.32, -0.045, 0.02), M4.rz(-PI / 2)), (p) => p.cyl(0, 0, 0, 0.045, 0.64, rgb('#8A5E40'), 0.04, 12));
+    if (id === 'sloth') q.with(M4.rx(PI / 2), (p) => p.cyl(0, -0.6, 0.02, 0.055, 1.2, of('wood', rgb('#7A5238')), 0.05, 12));
+    if (id === 'owl' || id === 'parrot') q.with(M4.of(M4.move(-0.32, -0.045, 0.02), M4.rz(-PI / 2)), (p) => p.cyl(0, 0, 0, 0.045, 0.64, of('wood', rgb('#8A5E40')), 0.04, 12));
   });
-});
+}, coatOf(id));

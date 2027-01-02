@@ -11,7 +11,7 @@ import { animalParts, animalPicture, posedAnimal } from './animals';
 import { avatar, avatarParts, eatingArm, iceParts, onShow } from './avatar';
 import type { Draw } from './bits';
 import type { Mood } from './body';
-import { FURNITURE_MODELS, type FurnitureModelId } from './furniture';
+import { FURNITURE_MODELS, madeOf, type FurnitureModelId } from './furniture';
 import type { PandaLook } from '../data/panda';
 import { FLOATS, pandaParts, sittingPanda, snack } from './panda';
 import { build, rgb } from './palette';
@@ -37,7 +37,7 @@ function once(key: string, make: () => Model): Model {
 
 export const decorationModel = (id: DecorationModelId): Model => once(id, () => makeModel(DECORATION_MODELS[id]()));
 /** Made fresh. Dispose of it when you are done. `alone` is for a picture of it, where nothing else swims around in it. */
-export const freshFurniture = (id: FurnitureModelId, color?: ColorId, alone = false): Model => { const g = new MeshBuilder(), draw: Draw = FURNITURE_MODELS[id]; draw(g, color && rgb(hexOf(color))); if (alone && id === 'giantAquarium') fishAtRest(g); return makeModel(g); };
+export const freshFurniture = (id: FurnitureModelId, color?: ColorId, alone = false): Model => { const g = new MeshBuilder(), draw: Draw = FURNITURE_MODELS[id]; g.base = madeOf(id); draw(g, color && rgb(hexOf(color))); if (alone && id === 'giantAquarium') fishAtRest(g); return makeModel(g); };
 export const furnitureModel = (id: FurnitureModelId, color?: ColorId): Model => once(`house/${id}/${color ?? ''}`, () => freshFurniture(id, color));
 /** Food on the table that she has eaten some of: `left` servings are still there. */
 export const leftoversModel = (id: FoodId, left: number, color: ColorId | undefined, away: boolean): Model => once(`left/${id}/${color ?? ''}/${left}/${away}`, () => makeModel(leftovers(id, left, color && rgb(hexOf(color)), away)));
@@ -66,8 +66,8 @@ export const shopkeeperModel = ({ name, look, wears }: Pick<Shopkeeper, 'name' |
 export const priceStandModel = (low: boolean): Model => once(`price/${low}`, () => { const { up, low: down, wide, high } = CONFIG.shop.price; return makeModel(priceStand(low, low ? down : up, wide, high)); });
 /** One of the fish in the giant aquarium. */
 export const fishModel = (kind: number): Model => once(`fish/${kind}`, () => { const g = new MeshBuilder(); fish(g, kind); return makeModel(g, { castShadow: false, line: CONFIG.outline.rope }); });
-export const townModel = (id: OutdoorModelId): Model => once(`town/${id}`, () => { const g = new MeshBuilder(); outdoorModel(id).build(g); return makeModel(g); });
-export const zooModel = (id: ZooBuild): Model => (isZooThing(id) ? once(`zoo/${id}`, () => { const g = new MeshBuilder(); ZOO_THINGS[id](g); return makeModel(g); }) : townModel(id));
+export const townModel = (id: OutdoorModelId): Model => once(`town/${id}`, () => { const g = new MeshBuilder(); g.base = 'paint'; outdoorModel(id).build(g); return makeModel(g); });
+export const zooModel = (id: ZooBuild): Model => (isZooThing(id) ? once(`zoo/${id}`, () => { const g = new MeshBuilder(); g.base = 'paint'; ZOO_THINGS[id](g); return makeModel(g); }) : townModel(id));
 /** An animal in pieces that move. All the animals of one kind share them. */
 export interface AnimalModels { body: Model; awake: Model; asleep: Model; limbs: Model[]; tail: Model | null; holds: Model | null }
 const kinds = new Map<string, AnimalModels>();

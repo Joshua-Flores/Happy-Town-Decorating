@@ -1,11 +1,12 @@
 import { bookOf, BOOKS, thingOf, type BookId, type BookThingId } from '../data/books';
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { crescent, disc, hoop, plate, STAR, type Draw } from './bits';
 import { C, rgb, shade } from './palette';
 
 // A library book at her house: it stands a little open, so that you see its front. 0.24 m wide and 0.32 m high.
-const SIDES = [-1, 1], PAPER = rgb('#FFF6E4'), GOLD = rgb('#FFD45E'), WHITE = rgb('#FFF9EE');
+const SIDES = [-1, 1], PAPER = rgb('#FFF6E4'), GOLD = of('metal', rgb('#FFD45E')), WHITE = rgb('#FFF9EE');
 /** What is on the front of each, in the middle of a circle that is as wide as 2. */
 const FRONTS: Record<BookId, (g: MeshBuilder) => void> = {
   lions: (g) => { disc(g, 0, 0, 0, 0.72, 0.1, rgb('#D89A48')); for (const s of SIDES) disc(g, s * 0.5, 0.55, 0, 0.2, 0.1, rgb('#D89A48'), 14); disc(g, 0, -0.04, 0.1, 0.48, 0.06, rgb('#FFE7C0')); dots(g, 0.17); disc(g, 0, -0.14, 0.17, 0.1, 0.05, C.ink, 12); },

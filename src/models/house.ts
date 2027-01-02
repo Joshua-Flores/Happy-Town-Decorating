@@ -1,10 +1,12 @@
 import type { FloorPiece, House, Inset, Room } from '../data/house';
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { LOOK, of } from '../engine/surfaces';
+import { richView } from './richView';
 import { build, C, PI, rgb, shade } from './palette';
 
 // The inside of the house: walls, floors, stairs, doors and windows. Everything you can move is in furniture.ts.
-const TRIM = rgb('#FFF6EA'), CEILING = rgb('#FFF4E4'), STEP = rgb('#E3B47C'), RISER = rgb('#FFF6EA'), RUNNER = rgb('#F08FA6'), DOOR = rgb('#2E9C7A');
+const TRIM = of('plaster', rgb('#FFF6EA')), CEILING = of('plaster', rgb('#FFF4E4')), STEP = of('wood', rgb('#E3B47C')), RISER = rgb('#FFF6EA'), RUNNER = of('velvet', rgb('#F08FA6')), DOOR = of('gloss', rgb('#2E9C7A'));
 const DEEP = 0.09;
 
 /** What the walls, floors and windows are drawn from. A shop has these too. */
@@ -47,7 +49,7 @@ export const roomFloors = (h: Inside, r: Room): MeshBuilder => build((g) => {
   if (r.id === 'hall') for (const d of h.doorways) if (!d.rail) flat(g, d, d.y[0]); // the doorways carry on the hall's floor
 });
 
-export const ceilings = (h: Inside): MeshBuilder => build((g) => h.rooms.forEach((r) => { if (!r.outside) flat(g, r, r.y[1], h.glass ? C.white : CEILING); }));
+export const ceilings = (h: Inside): MeshBuilder => build((g) => h.rooms.forEach((r) => { if (!r.outside) flat(g, r, r.y[1], h.glass ? of('plaster', C.white) : CEILING); }));
 
 export const woodwork = (h: Inside): MeshBuilder => build((g) => {
   // Boards along the bottom of the walls, and a thin one along the top.
@@ -56,9 +58,12 @@ export const woodwork = (h: Inside): MeshBuilder => build((g) => {
     if (f.rail || !across.some((v) => Math.abs(v - f.at) < 0.01)) continue;
     let from = along[0];
     const board = (a: number, b: number, low: number, high: number, deep: number) => { if (b - a < 0.01) return; const [px, , pz] = point(f, (a + b) / 2, 0, deep / 2); g.box(px, low, pz, f.axis === 0 ? deep : b - a, high, f.axis === 0 ? b - a : deep, TRIM); };
-    for (const gap of gapsIn(h, f).filter((k) => k.y[0] === y).sort((a, b) => a.span[0] - b.span[0])) { board(from, gap.span[0] - DEEP, y, 0.13, 0.025); from = gap.span[1] + DEEP; }
-    board(from, along[1], y, 0.13, 0.025);
-    board(along[0], along[1], r.y[1] - 0.07, 0.07, 0.035);
+    /** A strip with a slope on it, from one corner of its shape to the next: how far out of the wall, and how high. */
+    const strip = (a: number, b: number, shape: [number, number][]) => { if (b - a > 0.01) for (let i = 0; i + 1 < shape.length; i++) { const [[o, l], [q, h]] = [shape[i], shape[i + 1]], tris = [[0, 1, 2], [0, 2, 3]]; g.add([point(f, a, l, o), point(f, b, l, o), point(f, b, h, q), point(f, a, h, q)], tris, TRIM, true); } };
+    const foot = (a: number, b: number, low: number) => { if (LOOK.rich) strip(a, b, [[0.025, low + 0.13], [0, low + 0.165]]); };
+    for (const gap of gapsIn(h, f).filter((k) => k.y[0] === y).sort((a, b) => a.span[0] - b.span[0])) { board(from, gap.span[0] - DEEP, y, 0.13, 0.025); foot(from, gap.span[0] - DEEP, y); from = gap.span[1] + DEEP; }
+    board(from, along[1], y, 0.13, 0.025); foot(from, along[1], y);
+    if (LOOK.rich) { const top = r.y[1]; strip(along[0], along[1], [[0, top - 0.13], [0.022, top - 0.12], [0.03, top - 0.085], [0.085, top - 0.02], [0.085, top]]); } else board(along[0], along[1], r.y[1] - 0.07, 0.07, 0.035);
   }
   // Frames around the doorways.
   for (const { x, z, y, rail } of h.doorways) {
@@ -98,7 +103,7 @@ export const stairSide = ({ x, z, y }: House['stairs'], side: 0 | 1, color: Rgb)
 
 const inset = (g: MeshBuilder, { at, turn }: Inset, fn: (g: MeshBuilder) => void) => g.with(M4.of(M4.move(...at), M4.ry(turn)), fn);
 
-const STEEL = rgb('#3B3650'), BRASS = rgb('#D9AE5C');
+const STEEL = of('metal', rgb('#3B3650')), BRASS = of('metal', rgb('#D9AE5C'));
 /** Thin dark frames with a bar about every meter and a half, for windows as tall as the room. */
 const tallFrame = (q: MeshBuilder, { wide, high }: Inset): void => {
   const bars = Math.max(1, Math.round(wide / 1.4)), t = 0.05;
@@ -109,13 +114,13 @@ const tallFrame = (q: MeshBuilder, { wide, high }: Inset): void => {
 const elevator = (g: MeshBuilder, exit: Inset): void => {
   inset(g, exit, (q) => {
     const { wide, high } = exit, t = 0.12;
-    for (const s of [-1, 1]) { q.box((s * (wide + t)) / 2, 0, 0.03, t, high + t, 0.1, BRASS); q.box((s * wide) / 4, 0, 0.012, wide / 2 - 0.012, high, 0.03, s < 0 ? rgb('#CFCBDA') : rgb('#D9D6E3')); q.box(s * (wide / 2 - 0.16), 0.12, 0.03, 0.03, high - 0.24, 0.012, C.white); }
+    for (const s of [-1, 1]) { q.box((s * (wide + t)) / 2, 0, 0.03, t, high + t, 0.1, BRASS); q.box((s * wide) / 4, 0, 0.012, wide / 2 - 0.012, high, 0.03, of('steel', s < 0 ? rgb('#CFCBDA') : rgb('#D9D6E3'))); q.box(s * (wide / 2 - 0.16), 0.12, 0.03, 0.03, high - 0.24, 0.012, C.white); }
     q.box(0, high, 0.03, wide, t, 0.1, BRASS); q.box(0, 0, 0.02, 0.014, high, 0.03, STEEL);
     q.box(0, high + 0.22, 0.02, 0.5, 0.2, 0.05, STEEL); q.add([[-0.07, high + 0.27, 0.05], [0.07, high + 0.27, 0.05], [0, high + 0.38, 0.05]], [[0, 1, 2]], [...C.yolk, 0.6], true);
     q.box(wide / 2 + 0.36, 0.98, 0.012, 0.13, 0.26, 0.025, BRASS); for (const y of [1.05, 1.15]) q.ball(wide / 2 + 0.36, y, 0.04, 0.028, 0.028, 0.012, [...C.white, 0.3], 10, 7);
   });
   const [x, y, z] = exit.at;
-  g.box(x, y, z - 0.62, 1.5, 0.02, 0.8, rgb('#8E2F4A')); g.box(x, y + 0.002, z - 0.62, 1.34, 0.021, 0.64, rgb('#B9425F'));
+  g.box(x, y, z - 0.62, 1.5, 0.02, 0.8, of('turf', rgb('#8E2F4A'))); g.box(x, y + 0.002, z - 0.62, 1.34, 0.021, 0.64, of('turf', rgb('#B9425F')));
 };
 /** The railings of a terrace: brass on dark posts. The glass between them is in `panes`. */
 export const terraces = (h: Inside): MeshBuilder => build((g) => {
@@ -162,7 +167,7 @@ export const windowFrames = (h: Inside): MeshBuilder => build((g) => {
   });
   // A doormat.
   const [x, y, z] = h.exit.at;
-  g.box(x, y, z - 0.5, 1.0, 0.02, 0.55, rgb('#C98F5A')); g.box(x, y + 0.002, z - 0.5, 0.86, 0.021, 0.41, rgb('#F0D0A4'));
+  g.box(x, y, z - 0.5, 1.0, 0.02, 0.55, of('turf', rgb('#C98F5A'))); g.box(x, y + 0.002, z - 0.5, 0.86, 0.021, 0.41, of('turf', rgb('#F0D0A4')));
 });
 /** What you see through the windows, one picture each. */
 /** `out` is how far in front of the wall, in meters. */
@@ -177,6 +182,7 @@ export function paintView(morning = false): HTMLCanvasElement {
   const sky = x.createLinearGradient(0, 0, 0, H);
   for (const [t, c] of morning ? ([[0, '#6DB6F2'], [0.5, '#A9D8F8'], [0.8, '#E3F3FC'], [1, '#FFF3DC']] as const) : ([[0, '#A9B4EC'], [0.4, '#F6C3C4'], [0.75, '#FFDCA4'], [1, '#FFE6B8']] as const)) sky.addColorStop(t, c);
   x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  if (LOOK.rich) return richView(canvas, morning);
   const again = (fn: (dx: number) => void) => { for (const dx of [-W, 0, W]) fn(dx); };
   const ball = (c: string, a: number, b: number, rx: number, ry = rx) => again((dx) => { x.fillStyle = c; x.beginPath(); x.ellipse(a + dx, b, rx, ry, 0, 0, 7); x.fill(); });
   for (const [a, b, s] of [[170, 110, 1], [560, 70, 0.8], [860, 150, 1.2]]) for (const [dx, dy, r] of [[-38, 8, 24], [0, -8, 36], [40, 6, 26]]) ball('rgba(255,250,240,.85)', a + dx * s, b + dy * s, r * s, r * s * 0.72);

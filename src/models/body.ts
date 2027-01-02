@@ -1,5 +1,6 @@
 import { M4, V, type Vec3 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { LOOK } from '../engine/surfaces';
 import { C, lit, PI, rgb } from './palette';
 
 // What everyone in Happy Town has in common. Measured in meters, feet at y = 0, facing +z.
@@ -27,7 +28,14 @@ export function limb(g: MeshBuilder, path: (t: number) => readonly number[], rad
   }, nu, nv, color);
 }
 
-export function hand(g: MeshBuilder, p: readonly number[], skin: Rgb): void { g.ball(p[0], p[1], p[2], 0.052, 0.058, 0.052, skin, 12, 8); }
+export function hand(g: MeshBuilder, p: readonly number[], skin: Rgb): void {
+  const [x, y, z] = p;
+  g.ball(x, y, z, 0.052, 0.058, 0.052, skin, 12, 8);
+  if (!LOOK.rich) return;
+  // Fingers that are closed a little, and a thumb at the front.
+  for (let i = 0; i < 4; i++) g.ball(x, y - 0.034 - Math.abs(i - 1.3) * -0.006, z + 0.033 - i * 0.022, 0.034, 0.026, 0.0135, skin, 8, 6);
+  const s = Math.sign(x) || 1; g.with(M4.of(M4.move(x - s * 0.018, y - 0.004, z + 0.045), M4.rx(0.35)), (q) => q.ball(0, 0, 0, 0.0165, 0.032, 0.017, skin, 9, 7));
+}
 
 export function head(g: MeshBuilder, skin: Rgb): void {
   g.cyl(0, 0.84, 0, 0.055, 0.1, skin, 0.055, 12);
@@ -53,14 +61,14 @@ export function face(g: MeshBuilder, { mood, eye, brow, mouth, nose, shape = 'ro
   for (const s of SIDES) {
     const x = s * 0.092;
     if (closed) g.tube((t) => { const a = PI * (0.1 + t * 0.8); return [x + Math.cos(a) * 0.045, hy - 0.035 + Math.sin(a) * 0.04, z + 0.006]; }, 0.011, C.ink, 10, 6);
-    else {
+    else g.using('gloss', () => {
       g.ball(x, hy - 0.015, z - 0.012, 0.04 * big, 0.056 * big, 0.022, C.white, 14, 10);
       g.ball(x, hy - 0.018, z - 0.001, 0.031 * big, 0.047 * big, 0.017, eye, 14, 10);
       g.ball(x, hy - 0.012, z + 0.009, 0.018 * big, 0.028 * big, 0.009, C.ink, 10, 8);
       if (shape === 'sparkle') { g.ball(x - 0.013, hy + 0.012, z + 0.017, 0.013, 0.017, 0.005, lit(C.white, 1), 8, 6); g.ball(x + 0.014, hy - 0.034, z + 0.014, 0.008, 0.009, 0.005, lit(C.white, 1), 8, 6); }
       else g.ball(x - 0.012, hy + 0.008, z + 0.016, 0.01, 0.013, 0.005, lit(C.white, 1), 8, 6);
       g.tube((t) => { const a = PI * (0.08 + t * 0.84); return [x + Math.cos(a) * 0.043 * big, hy + Math.sin(a) * 0.042 * big, z + 0.002]; }, 0.0085, C.ink, 10, 6);
-    }
+    });
     if (shape === 'lashes') for (const [a, l] of joy ? [[0.1, 0.03], [0.24, 0.03]] : [[0.1, 0.032], [0.22, 0.034], [0.34, 0.03]]) {
       const dx = Math.cos(a * PI) * s, dy = Math.sin(a * PI), y = joy ? hy - 0.035 : hy;
       g.tube((t) => [x + dx * (0.04 + t * l), y + dy * (0.04 + t * l) + (joy ? 0 : t * 0.006), z - 0.002 - t * 0.008], (t) => 0.0075 * (1 - t * 0.6), C.ink, 3, 6);

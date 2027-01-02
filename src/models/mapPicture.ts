@@ -19,7 +19,7 @@ export function layoutOf({ area: { x, z } }: WorldMap, room: { wide: number; hig
 }
 
 const HOUSES: Record<string, { wall: string; roof: string; door: string; wide: number; high: number }> = {
-  myHouse: { wall: '#FFF3DE', roof: '#3AA79B', door: '#FFC83D', wide: 11, high: 7 }, cottageRose: { wall: '#F6C6BC', roof: '#B4566A', door: '#3AA79B', wide: 7.6, high: 4.4 }, cottageMint: { wall: '#BFE0C6', roof: '#5A7FA0', door: '#F2994A', wide: 7, high: 4.4 },
+  myHouse: { wall: '#FFF3DE', roof: '#3AA79B', door: '#FFC83D', wide: 11, high: 7 }, cottageRose: { wall: '#F3E5C8', roof: '#C85F3C', door: '#3AA79B', wide: 7.6, high: 4.4 }, cottageMint: { wall: '#BFE0C6', roof: '#5A7FA0', door: '#F2994A', wide: 7, high: 4.4 },
   cottageSun: { wall: '#FBE0A0', roof: '#C8743E', door: '#7B5BA6', wide: 8, high: 4.2 }, townhouseSky: { wall: '#AFCDEB', roof: '#5B5F96', door: '#D8434F', wide: 6.4, high: 7 }, townhousePlum: { wall: '#D3BDE8', roof: '#6B4C86', door: '#FFC83D', wide: 6.8, high: 7 },
 };
 const STONES: Record<string, string> = { brownstoneRed: '#B4604C', brownstoneBrown: '#97654C', brownstoneCream: '#D9B48C', brownstoneRose: '#C27B78' };

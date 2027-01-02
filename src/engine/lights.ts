@@ -2,6 +2,7 @@ import { Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'thr
 import { CONFIG } from '../config';
 import { touch } from '../device';
 import { V, type Vec3 } from './math';
+import { LOOK } from './surfaces';
 import { srgb } from './toon';
 
 /** A light something in the level gives off. `reach` is in meters. */
@@ -13,6 +14,10 @@ export interface Daylight { sun: { from: Vec3; color: string; strength: number; 
 /** The colors and the strength of the light. The sun stays where it is, so shadows don't jump when day turns to night. */
 export type Glow = { sun: Pick<Daylight['sun'], 'color' | 'strength'>; fill: Daylight['fill'] };
 
+/** How much stronger or weaker light is in the richer look. */
+const times = LOOK.rich ? CONFIG.rich.light : { sun: 1, fill: 1, softness: 1, pale: 0 }, WHITE = new Color('#FFFFFF');
+/** The color a light really gets. */
+const paler = (c: Color): Color => c.lerp(WHITE, times.pale);
 const between = (a: string, b: string, t: number) => `#${new Color(a).lerp(new Color(b), t).getHexString()}`;
 /** A light somewhere between two others. */
 export const mixGlow = (a: Glow, b: Glow, t: number): Glow => ({
@@ -34,8 +39,9 @@ export class Lights {
 
   /** `area` is what the shadows have to cover. Every light in the pool costs time, lit or not, so a place without lamps has a `pool` of 0. */
   constructor(scene: Scene, area: { at: Vec3; half: number; tall: number }, { sun, fill }: Daylight = CONFIG.light, pool = CONFIG.light.pool.size) {
-    const light = new DirectionalLight(sun.color, sun.strength);
+    const light = new DirectionalLight(sun.color, sun.strength * times.sun);
     light.castShadow = true;
+    paler(light.color);
     this.sun = light;
     this.area = area;
     this.from = V.norm(sun.from);
@@ -44,11 +50,12 @@ export class Lights {
     const mapSize = touch ? Math.min(sun.mapSize, CONFIG.touch.shadowMap) : sun.mapSize;
     light.shadow.mapSize.set(mapSize, mapSize);
     this.shadowsAround(null);
-    light.shadow.radius = (sun.softness * mapSize) / sun.mapSize; // this is in shadow pixels, so edges are equally soft on a smaller one
+    light.shadow.radius = (sun.softness * times.softness * mapSize) / sun.mapSize; // this is in shadow pixels, so edges are equally soft on a smaller one
     // Awnings are single sheets whose normals may point either way, so only the plain bias is safe.
     light.shadow.normalBias = 0;
     light.shadow.bias = -(sun.lift ?? 0.036) / this.away; // the same distance, however far away the sun is
-    this.fill = new HemisphereLight(fill.sky, fill.ground, fill.strength);
+    this.fill = new HemisphereLight(fill.sky, fill.ground, fill.strength * times.fill);
+    paler(this.fill.color); paler(this.fill.groundColor);
     scene.add(light, light.target, this.fill, this.flash);
     this.pool = Array.from({ length: pool }, () => new PointLight(0xffffff, 0, 1, CONFIG.light.pool.falloff));
     this.held = this.pool.map(() => null);
@@ -75,9 +82,9 @@ export class Lights {
 
   /** Somewhere between two kinds of light: 0 is the first one, and 1 the second. */
   blend(a: Glow, b: Glow, t: number): void {
-    const { sun, fill } = this, mix = (c: Color, from: string, to: string) => c.set(from).lerp(new Color(to), t), much = (from: number, to: number) => from + (to - from) * t;
-    mix(sun.color, a.sun.color, b.sun.color); sun.intensity = much(a.sun.strength, b.sun.strength);
-    mix(fill.color, a.fill.sky, b.fill.sky); mix(fill.groundColor, a.fill.ground, b.fill.ground); fill.intensity = much(a.fill.strength, b.fill.strength);
+    const { sun, fill } = this, mix = (c: Color, from: string, to: string) => paler(c.set(from).lerp(new Color(to), t)), much = (from: number, to: number) => from + (to - from) * t;
+    mix(sun.color, a.sun.color, b.sun.color); sun.intensity = much(a.sun.strength, b.sun.strength) * times.sun;
+    mix(fill.color, a.fill.sky, b.fill.sky); mix(fill.groundColor, a.fill.ground, b.fill.ground); fill.intensity = much(a.fill.strength, b.fill.strength) * times.fill;
   }
 
   /** Hands the pool to the nearest lamps. Lights fade as they change hands, so they don't pop while you walk. */

@@ -1,13 +1,14 @@
 import type { FurnitureId } from '../data/furniture';
 import { M4, type Vec3 } from '../engine/math';
 import { MeshBuilder, type Rgb } from '../engine/meshBuilder';
+import { of as madeOf } from '../engine/surfaces';
 import { around, candle, disc, LILAC, METAL, MINT, PINK, rnd, SIDES, SKY, soft, TAU, WHITE, WOOD } from './bits';
 import { BREAD, cherry, cupcake, donut, glass, macaron, maki, nigiri, plateOf, straw, swirl, taco } from './food';
 import { C, PI, rgb, shade } from './palette';
 
 // What is left on the table while she eats something, and the piece of it in her hand.
 // A piece lies around the middle, with its top up, and she bites into the side at +z.
-const CHOCO = rgb('#7A4A30'), CREAM = rgb('#FFF3DE'), CHEESE = rgb('#FFD978'), SPONGE = rgb('#F7DDA6'), SYRUP = rgb('#C97A2B'), TEA = rgb('#C98A4B');
+const CHOCO = madeOf('gloss', rgb('#7A4A30')), CREAM = rgb('#FFF3DE'), CHEESE = rgb('#FFD978'), SPONGE = rgb('#F7DDA6'), SYRUP = rgb('#C97A2B'), TEA = rgb('#C98A4B');
 const MACARONS: Rgb[] = [C.red, SKY, C.yolk, MINT, LILAC];
 
 interface Serving {

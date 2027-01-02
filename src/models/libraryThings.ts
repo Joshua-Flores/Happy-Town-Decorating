@@ -1,11 +1,12 @@
 import { M4, type Vec3 } from '../engine/math';
 import type { MeshBuilder } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { around, disc, hoop, legs, plate, ring, rnd, soft, STAR, TAU } from './bits';
 import { build, C, lit, PI, rgb, shade } from './palette';
 
 // What stands in the library. Fronts face +z, feet at y = 0.
-const SIDES = [-1, 1], OAK = rgb('#A9693F'), DARK = rgb('#7E4A2E'), BRASS = rgb('#D9A63E'), PAPER = rgb('#FFF6E4'), GLOW = lit(rgb('#FFE9A8'), 0.6);
-const SPINES = ['#C94F4F', '#3E7CB8', '#E0A93A', '#4E9A68', '#8459B0', '#DD7A4A', '#2F8F94', '#E58AAE', '#6B4A8C', '#F2E2C0', '#4A5E9E', '#A93E5C'].map(rgb);
+const SIDES = [-1, 1], OAK = of('wood', rgb('#A9693F')), DARK = of('wood', rgb('#7E4A2E')), BRASS = of('metal', rgb('#D9A63E')), PAPER = rgb('#FFF6E4'), GLOW = lit(of('glass', rgb('#FFE9A8')), 0.6);
+const SPINES = ['#C94F4F', '#3E7CB8', '#E0A93A', '#4E9A68', '#8459B0', '#DD7A4A', '#2F8F94', '#E58AAE', '#6B4A8C', '#F2E2C0', '#4A5E9E', '#A93E5C'].map((c) => of('cloth', rgb(c)));
 
 /** How big a book on a rack is. At home they are smaller. */
 export const RACK_BOOK = { wide: 0.43, high: 0.58, deep: 0.045 };
@@ -34,7 +35,7 @@ const bookcase = (seed: number) => (g: MeshBuilder): void => {
 /** Green glass over a warm light, on a brass foot. */
 const lamp = (g: MeshBuilder, x: number, y: number, z: number): void => void g.with(M4.move(x, y, z), (q) => {
   q.cyl(0, 0, 0, 0.085, 0.025, BRASS, 0.07, 18); q.cyl(0, 0.02, 0, 0.013, 0.33, BRASS, 0.013, 10);
-  q.with(M4.move(0, 0.34, 0), (p) => { p.grid((u, v) => { const a = (v - 0.5) * PI * 0.98, r = 0.075; return [(u - 0.5) * 0.34, Math.cos(a) * r, Math.sin(a) * r * 1.15]; }, 10, 10, lit(rgb('#3FA274'), 0.28)); for (const s of SIDES) p.ball(s * 0.17, 0.02, 0, 0.012, 0.055, 0.075, rgb('#2F7E5A'), 10, 8); p.box(0, 0.005, 0, 0.3, 0.02, 0.05, GLOW); });
+  q.with(M4.move(0, 0.34, 0), (p) => { p.grid((u, v) => { const a = (v - 0.5) * PI * 0.98, r = 0.075; return [(u - 0.5) * 0.34, Math.cos(a) * r, Math.sin(a) * r * 1.15]; }, 10, 10, lit(of('glass', rgb('#3FA274')), 0.28)); for (const s of SIDES) p.ball(s * 0.17, 0.02, 0, 0.012, 0.055, 0.075, rgb('#2F7E5A'), 10, 8); p.box(0, 0.005, 0, 0.3, 0.02, 0.05, GLOW); });
 });
 
 export const LIBRARY_THINGS = {

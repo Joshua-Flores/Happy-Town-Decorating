@@ -12,7 +12,7 @@ import { buildingTrim, skyline } from '../models/buildings';
 import { BUS } from '../models/city';
 import { cityGround } from '../models/cityGround';
 import { rgb } from '../models/palette';
-import { Air, glowOn, wallsOf } from './cityScene';
+import { Air, glowOn, wallsOf, DAY } from './cityScene';
 import type { Controls } from './controls';
 import { Player } from './movement';
 import type { Night } from './night';
@@ -116,7 +116,7 @@ export class BusRide {
     put(paintedWords(renderer, ride.sign.text, 'city', 7.6, 1.8), M4.move(0, 5.5, ride.sign.at + 0.08));
     this.bus = put(new Prop(townModel('doubleDecker')));
     this.cars = ride.cars.map((c) => put(new Prop(townModel(c.kind))));
-    this.lights = new Lights(scene, { at: [0, 0, 0] as Vec3, half: 60, tall: 50 }, CONFIG.city.light, 0);
+    this.lights = new Lights(scene, { at: [0, 0, 0] as Vec3, half: 60, tall: 50 }, DAY, 0);
   }
   /** How much of the way is done, from 0 to 1. */
   get done(): number { return clamp(this.gone(this.t) / this.long, 0, 1); }

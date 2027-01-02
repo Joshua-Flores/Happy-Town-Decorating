@@ -4,7 +4,9 @@ import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
 import { makeModel, type Model } from '../engine/toon';
 import { disc, grassPicture, over } from './ground';
-import { C, rgb } from './palette';
+import { LOOK, of } from '../engine/surfaces';
+import { C, rgb, shade } from './palette';
+import { richAsphalt, richGrass, richSlabs, richTiles } from './richGround';
 
 type Area = { x: [number, number]; z: [number, number] };
 type Kind = 'street' | 'lawn' | 'square' | 'walk';
@@ -21,19 +23,21 @@ export function cityGround(city: Pick<City, 'low' | 'lawns' | 'squares' | 'cross
   const flat: Record<Kind, MeshBuilder> = { street: new MeshBuilder(), lawn: new MeshBuilder(), square: new MeshBuilder(), walk: new MeshBuilder() }, curbs = new MeshBuilder(), marks = new MeshBuilder();
   const sheet = (g: MeshBuilder, [x0, x1]: number[], [z0, z1]: number[], y: number, color: readonly number[] = C.white) => g.add([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [[0, 2, 1], [0, 3, 2]], color, true, [[0, 0], [0, 0], [0, 0], [0, 0]]);
   // Every rectangle of the map is one kind of ground. Where a street meets something else there is a curb.
-  const stone = rgb('#EFE8E2'), side = rgb('#C9C0C4'), edge = rgb('#D9CCB8');
+  const pale = (rich: string, plain: string) => of('stone', rgb(LOOK.rich ? rich : plain)), stone = pale('#CDC2B4', '#EFE8E2'), side = pale('#B3A89C', '#C9C0C4'), edge = pale('#BFB2A0', '#D9CCB8');
   xs.slice(1).forEach((x1, i) => zs.slice(1).forEach((z1, k) => {
     const x0 = xs[i], z0 = zs[k], kind = kindAt((x0 + x1) / 2, (z0 + z1) / 2), y = kind === 'street' ? -deep : 0;
     sheet(flat[kind], [x0, x1], [z0, z1], y);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = kindAt((x0 + x1) / 2 + dx * ((x1 - x0) / 2 + 0.01), (z0 + z1) / 2 + dz * ((z1 - z0) / 2 + 0.01));
-      const strip = (wide: number, low: number, high: number, color: readonly number[]) => { const ax = dx ? (dx > 0 ? x1 : x0) - (dx * wide) / 2 : (x0 + x1) / 2, az = dz ? (dz > 0 ? z1 : z0) - (dz * wide) / 2 : (z0 + z1) / 2; curbs.box(ax, low, az, dx ? wide : x1 - x0, high - low, dz ? wide : z1 - z0, color); };
+      const strip = (wide: number, low: number, high: number, color: readonly number[]) => { const ax = dx ? (dx > 0 ? x1 : x0) - (dx * wide) / 2 : (x0 + x1) / 2, az = dz ? (dz > 0 ? z1 : z0) - (dz * wide) / 2 : (z0 + z1) / 2; 
+        const long = dx ? z1 - z0 : x1 - x0, n = LOOK.rich && Math.hypot(ax, az) < CONFIG.rich.curb.city ? Math.max(1, Math.round(long / CONFIG.rich.curb.long)) : 1, each = long / n, gap = n > 1 && low >= 0 ? CONFIG.rich.curb.gap * 0.6 : 0; // stone by stone, where you can see it
+        for (let m = 0; m < n; m++) { const o = (m + 0.5) * each - long / 2; curbs.box(dx ? ax : ax + o, low, dz ? az : az + o, dx ? wide : each - gap, high - low, dz ? wide : each - gap, n > 1 ? shade(color, 0.93 + rnd(m * 3.1 + ax + az) * 0.12) : color); } };
       if (deep && kind !== 'street' && next === 'street') { strip(0.3, 0, 0.012, stone); strip(0.02, -deep, 0, side); }
       if (kind === 'lawn' && next !== 'lawn') strip(0.18, 0, 0.09, edge);
     }
   }));
   // Lines down the middle of each street, except where people cross or streets meet.
-  const y = -deep + 0.004, open = (x: number, z: number, own: Area) => !crossings.some((c) => x > c.x[0] - 0.6 && x < c.x[1] + 0.6 && z > c.z[0] - 0.6 && z < c.z[1] + 0.6) && !areas.some((a) => a !== own && has(a, x, z)), yellow = rgb('#F7C948'), white = rgb('#F7F3F0');
+  const y = -deep + 0.004, open = (x: number, z: number, own: Area) => !crossings.some((c) => x > c.x[0] - 0.6 && x < c.x[1] + 0.6 && z > c.z[0] - 0.6 && z < c.z[1] + 0.6) && !areas.some((a) => a !== own && has(a, x, z)), yellow = rgb(LOOK.rich ? '#D9A93C' : '#F7C948'), white = rgb(LOOK.rich ? '#DCD6CC' : '#F7F3F0');
   for (const a of areas) {
     const tall = a.z[1] - a.z[0] > a.x[1] - a.x[0], [from, to] = tall ? a.z : a.x, mid = tall ? (a.x[0] + a.x[1]) / 2 : (a.z[0] + a.z[1]) / 2;
     for (let t = from + 0.5; t < to - 1; t += 1) for (const off of [-0.13, 0.13]) if (open(tall ? mid : t + 0.5, tall ? t + 0.5 : mid, a)) { if (tall) sheet(marks, [mid + off - 0.055, mid + off + 0.055], [t, t + 1.001], y, yellow); else sheet(marks, [t, t + 1.001], [mid + off - 0.055, mid + off + 0.055], y, yellow); }
@@ -43,9 +47,10 @@ export function cityGround(city: Pick<City, 'low' | 'lawns' | 'squares' | 'cross
     for (let i = 0; i < n; i++) { const s = [a + inside + i * step + step * 0.22, a + inside + i * step + step * 0.78]; if (along === 'z') { if (kindAt((s[0] + s[1]) / 2, (z[0] + z[1]) / 2) === 'street') sheet(marks, s, z, y, white); } else if (kindAt((x[0] + x[1]) / 2, (s[0] + s[1]) / 2) === 'street') sheet(marks, x, s, y, white); }
   }
   for (const [x, z] of [[1.6, -9], [-1.9, 13], [-20, -26.8], [27, -25], [18, 30.6], [-33, 29]]) if (kindAt(x, z) === 'street') { disc(marks, [x, z], 0.42, y, rgb('#575468')); disc(marks, [x, z], 0.34, y + 0.002, rgb('#6F6C80')); }
+  const rich = { street: richAsphalt, lawn: richGrass, square: richTiles, walk: richSlabs } satisfies Record<Kind, unknown>;
   const paint: Record<Kind, () => HTMLCanvasElement> = { street: asphalt, lawn: grassPicture, square: tiles, walk: slabs };
   return [
-    ...(Object.keys(flat) as Kind[]).filter((k) => flat[k].count).map((k) => { over(flat[k], (a, b) => [a / TILE[k], b / TILE[k]]); return makeModel(flat[k], { line: 0, map: renderer.texture(paint[k]()), castShadow: false, under: 4 }); }),
+    ...(Object.keys(flat) as Kind[]).filter((k) => flat[k].count).map((k) => { over(flat[k], (a, b) => [a / TILE[k], b / TILE[k]]); return makeModel(flat[k], { line: 0, ...(LOOK.rich ? rich[k](renderer) : { map: renderer.texture(paint[k]()) }), castShadow: false, under: 4 }); }),
     makeModel(marks, { line: 0, castShadow: false, under: 2 }),
     makeModel(curbs, { line: 0, castShadow: false }),
   ];
@@ -76,10 +81,11 @@ function asphalt(): HTMLCanvasElement {
 }
 
 /** A bright day: blue above, pale near the ground, and round white clouds. It is mirrored to go all the way around. */
-export function daySky(): HTMLCanvasElement {
+export function daySky(clouds = true): HTMLCanvasElement {
   const canvas = document.createElement('canvas'), W = (canvas.width = 2048), H = (canvas.height = 1024), x = canvas.getContext('2d')!, sky = x.createLinearGradient(0, 0, 0, H);
   for (const [t, c] of [[0, '#3F93E4'], [0.45, '#66B2F0'], [0.8, '#A9D8F8'], [1, '#D6EFFD']] as const) sky.addColorStop(t, c);
   x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  if (!clouds) return canvas;
   // Clouds with a flat bottom, in three shades.
   for (const [cx, cy, s, n] of [[230, 640, 1.15, 1], [760, 520, 0.8, 2], [1220, 700, 1.3, 3], [1700, 560, 1, 4], [520, 800, 0.6, 5], [1500, 830, 0.55, 6], [1000, 850, 0.5, 7], [1930, 790, 0.7, 8]]) {
     const puffs = Array.from({ length: 8 }, (_, i) => { const t = i / 7 - 0.5; return [cx + t * 300 * s, cy - (0.25 - t * t) * 190 * s * (0.75 + rnd(n * 9 + i) * 0.5), (34 + (0.25 - t * t) * 170 * (0.8 + rnd(n + i * 5) * 0.4)) * s]; });

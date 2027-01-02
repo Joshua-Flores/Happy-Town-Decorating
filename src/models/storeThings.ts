@@ -1,10 +1,11 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { around, BULB, disc, flower, leaf, PALE, PINK, PLUM, rnd, SIDES, soft, STAR, badge, TAU, WHITE, WOOD, type Draw } from './bits';
 import { C, lit, PI, rgb, shade } from './palette';
 
 // What the furniture store sells. Same rules as in furniture.ts.
-const BARK = rgb('#8F6344'), CUT = rgb('#EBC893'), FERN = rgb('#5FAE74'), GLASS = rgb('#CFEAF5'), GLOW = lit(rgb('#F4F59A'), 0.95), CREAM = rgb('#FBEBD3'), SAGE = rgb('#8FBF9A'), CLAY = rgb('#E9A27E');
+const BARK = of('wood', rgb('#8F6344')), CUT = of('wood', rgb('#EBC893')), FERN = rgb('#5FAE74'), GLASS = of('glass', rgb('#CFEAF5')), GLOW = lit(of('glass', rgb('#F4F59A')), 0.95), CREAM = rgb('#FBEBD3'), SAGE = rgb('#8FBF9A'), CLAY = of('clay', rgb('#E9A27E'));
 
 /** A log lying down or standing up, with its rings showing at both ends. */
 const log = (g: MeshBuilder, a: number[], b: number[], r: number, c: Rgb = BARK) => { g.tube((t) => a.map((v, k) => v + (b[k] - v) * t), (t) => r * (1 + Math.sin(t * 23) * 0.03), c, 10, 10); for (const [p, q] of [[a, b], [b, a]]) { const l = Math.hypot(...p.map((v, k) => v - q[k])); g.ball(...(p.map((v, k) => v + ((v - q[k]) / l) * 0.004) as [number, number, number]), r * 0.72, r * 0.72, r * 0.72, CUT, 10, 7); } };

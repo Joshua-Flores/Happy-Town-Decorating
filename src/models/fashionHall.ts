@@ -1,19 +1,20 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { build, C, lit, PI, rgb, shade } from './palette';
 
 /** The hall in the fashion house, in meters. The stage is at the back, and the runway goes from there towards the camera. */
 export const HALL = { half: 6.4, back: -8, front: 9.5, high: 5.6, stage: { up: 0.42, half: 3.9, from: -7.6, to: -4.2 }, runway: { half: 1.25, to: 4 } };
 
-const PINK = rgb('#F3A9C6'), ROSE = rgb('#E4639A'), GOLD = rgb('#E2B04A'), CREAM = rgb('#FFF3EA'), LIGHT = lit(rgb('#FFF1CC'), 0.6);
+const PINK = of('velvet', rgb('#F3A9C6')), ROSE = of('velvet', rgb('#E4639A')), GOLD = of('metal', rgb('#E2B04A')), CREAM = rgb('#FFF3EA'), LIGHT = lit(of('glass', rgb('#FFF1CC')), 0.6);
 
 export const fashionHall = (): MeshBuilder => build((g) => {
   const { half, back, front, high, stage, runway } = HALL, long = front - back, mid = (front + back) / 2;
-  g.box(0, -0.1, mid, half * 2, 0.1, long, rgb('#B9879F'));
+  g.box(0, -0.1, mid, half * 2, 0.1, long, of('marble', rgb('#B9879F')));
   for (const s of [-1, 1]) {
     g.box(s * (half + 0.1), 0, mid, 0.2, high, long, rgb('#F7D3E0')); g.box(s * (half - 0.03), 0, mid, 0.08, 1.05, long, CREAM); g.box(s * (half - 0.05), 1.05, mid, 0.12, 0.09, long, GOLD);
     // Tall mirrors with gold frames.
-    for (let i = 0; i < 5; i++) { const z = -5.6 + i * 3; g.box(s * (half - 0.04), 1.4, z, 0.08, 2.9, 1.5, GOLD); g.box(s * (half - 0.09), 1.5, z, 0.04, 2.7, 1.3, rgb('#DDF0F6')); g.ball(s * (half - 0.1), 4.42, z, 0.09, 0.16, 0.3, GOLD, 12, 8); g.ball(s * (half - 0.14), 2.6, z + 1.5, 0.12, 0.17, 0.12, LIGHT, 12, 8); }
+    for (let i = 0; i < 5; i++) { const z = -5.6 + i * 3; g.box(s * (half - 0.04), 1.4, z, 0.08, 2.9, 1.5, GOLD); g.box(s * (half - 0.09), 1.5, z, 0.04, 2.7, 1.3, of('steel', rgb('#DDF0F6'))); g.ball(s * (half - 0.1), 4.42, z, 0.09, 0.16, 0.3, GOLD, 12, 8); g.ball(s * (half - 0.14), 2.6, z + 1.5, 0.12, 0.17, 0.12, LIGHT, 12, 8); }
   }
   g.box(0, 0, back - 0.1, half * 2, high, 0.2, ROSE);
   g.box(0, high, mid, half * 2 + 0.4, 0.2, long, CREAM);
@@ -23,7 +24,7 @@ export const fashionHall = (): MeshBuilder => build((g) => {
   for (let i = 0; i < 16; i++) g.ball(-half + 0.4 + i * ((half * 2 - 0.8) / 15), high - 0.62, back + 0.5, half / 15, 0.42, 0.12, ROSE, 12, 8);
   g.box(0, high - 0.6, back + 0.42, half * 2, 0.6, 0.3, ROSE); g.box(0, high - 0.66, back + 0.6, half * 2, 0.07, 0.05, GOLD);
   // The stage and the runway, with a row of lights along the edges.
-  const top = rgb('#FFFAF6'), side = shade(PINK, 0.94), y = stage.up;
+  const top = of('gloss', rgb('#FFFAF6')), side = shade(PINK, 0.94), y = stage.up;
   g.box(0, 0, (stage.from + stage.to) / 2, stage.half * 2, y - 0.03, stage.to - stage.from, side); g.box(0, y - 0.03, (stage.from + stage.to) / 2, stage.half * 2 + 0.1, 0.03, stage.to - stage.from + 0.1, top);
   g.box(0, 0, (stage.to + runway.to) / 2, runway.half * 2, y - 0.03, runway.to - stage.to, side); g.box(0, y - 0.03, (stage.to + runway.to) / 2 + 0.05, runway.half * 2 + 0.1, 0.03, runway.to - stage.to, top);
   for (const s of [-1, 1]) { for (let z = stage.to + 0.35; z < runway.to; z += 0.55) g.ball(s * (runway.half + 0.03), y - 0.16, z, 0.05, 0.06, 0.06, LIGHT, 10, 7); for (let x = runway.half + 0.35; x < stage.half; x += 0.55) g.ball(s * x, y - 0.16, stage.to + 0.03, 0.06, 0.06, 0.05, LIGHT, 10, 7); }

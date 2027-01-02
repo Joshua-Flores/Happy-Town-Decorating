@@ -12,6 +12,7 @@ import { townGround } from '../models/ground';
 import { fence, GATE, HOME_SIGN, homeFloor, homeSign, poolEdge, zooGate } from '../models/zooThings';
 import type { Passerby } from './crowd';
 import { CrowdBodies } from './crowdBodies';
+import { Meadow, under } from './meadow';
 import { paintedWords, standSigns } from './signs';
 import { drawn, type Critter, type HomeLife } from './zooAnimals';
 import type { ZooSite } from './zooSite';
@@ -56,6 +57,7 @@ export const middleOf = (a: Critter, home: Mat4): Vec3 => M4.pt(home, [a.at[0], 
 export class ZooScene {
   readonly scene = new Scene();
   private readonly air: TownAir;
+  private readonly meadow: Meadow;
   private readonly lights: Lights;
   private readonly animals: { body: AnimalBody; id: AnimalId }[];
   private readonly signs: { id: AnimalId; prop: Prop }[] = [];
@@ -67,7 +69,9 @@ export class ZooScene {
     scene.fog = renderer.scene.fog;
     const put = (p: Prop, m: Mat4): Prop => { p.setMatrix(m); scene.add(p); return p; }, made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}) => { const g = new MeshBuilder(); fn(g); return new Prop(makeModel(g, o)); };
     const where = ({ at: [x, z], turn = 0, scale = 1 }: { at: [number, number]; turn?: number; scale?: number }) => M4.of(M4.move(x, 0, z), M4.ry(turn), M4.scale(scale));
-    scene.add(...townGround({ edge: { x: [-zoo.r, zoo.r], z: [-zoo.r, zoo.r] }, roads: zoo.roads, plazas: zoo.plazas }, renderer));
+    const homes = under(site.homes.map(({ m }) => ({ at: [m[12], m[14]], half: zoo.homeHalf, turn: Math.atan2(m[8], m[0]), high: 0 }))), land = { edge: { x: [-zoo.r, zoo.r] as [number, number], z: [-zoo.r, zoo.r] as [number, number] }, roads: zoo.roads, plazas: zoo.plazas };
+    scene.add(...townGround(land, renderer, homes));
+    this.meadow = new Meadow(scene, { ...land, bare: homes });
     for (const t of zoo.things) put(new Prop(zooModel(t.build)), where(t));
     for (const { home, m, sign } of site.homes) {
       const half = zoo.homeHalf;
@@ -110,6 +114,7 @@ export class ZooScene {
     keeper.happy.visible = happy; keeper.calm.visible = !happy;
     for (const p of [keeper.happy, keeper.calm]) { p.setMatrix(stand); p.highlight(lit === 'keeper'); }
     this.air.around(eye, this.day.morning);
+    this.meadow.around(eye);
     this.lights.blend(CONFIG.light, CONFIG.day.light, this.day.morning);
     const { ahead } = CONFIG.town.shadow;
     this.lights.shadowsAround([eye[0] - Math.sin(yaw) * ahead, eye[2] - Math.cos(yaw) * ahead]);

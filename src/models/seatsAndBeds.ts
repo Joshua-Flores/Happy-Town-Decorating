@@ -5,7 +5,8 @@ import { C, lit, PI, rgb, shade } from './palette';
 
 // Beds, sofas and chairs. Same rules as in furniture.ts.
 /** Mattress, blanket and pillow. `y` is the top of the frame. */
-const bedding = (g: MeshBuilder, w: number, d: number, y: number, blanket: Rgb, pillows = 2) => {
+const bedding = (g: MeshBuilder, w: number, d: number, y: number, blanket: Rgb, pillows = 2): void => {
+  if (g.base === 'gloss') { g.using('paint', (q) => bedding(q, w, d, y, blanket, pillows)); return; }
   soft(g, 0, y, 0.02, w, 0.22, d, WHITE, 7); soft(g, 0, y + 0.03, d * 0.15, w * 1.05, 0.24, d * 0.72, blanket, 7); soft(g, 0, y + 0.08, -d * 0.18, w * 1.04, 0.21, d * 0.15, WHITE, 6);
   for (let i = 0; i < pillows; i++) g.with(M4.of(M4.move(pillows > 1 ? (i - 0.5) * w * 0.48 : 0, y + 0.19, -d * 0.36), M4.rx(-0.35)), (q) => soft(q, 0, 0, 0, pillows > 1 ? w * 0.42 : w * 0.7, 0.15, 0.34, i ? rgb('#FFD9E2') : WHITE, 3.2));
 };

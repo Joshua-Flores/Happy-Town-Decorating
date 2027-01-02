@@ -1,5 +1,6 @@
 import { FURS, type PandaLook } from '../data/panda';
 import { M4, type Mat4 } from '../engine/math';
+import { of } from '../engine/surfaces';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
 import { HEART, plate, STAR } from './bits';
 import { SIDES } from './body';
@@ -46,7 +47,7 @@ export function joints(p: Posture, swing = 0, breath = 0, look = 0): Joints {
   };
 }
 
-const furOf = (look: PandaLook) => { const f = FURS.find((k) => k.id === look.fur)!; return { light: rgb(f.light), dark: rgb(f.dark), nose: rgb(f.nose), cheek: rgb(f.cheek) }; };
+const furOf = (look: PandaLook) => { const f = FURS.find((k) => k.id === look.fur)!; return { light: of('fur', rgb(f.light)), dark: of('fur', rgb(f.dark)), nose: of('gloss', rgb(f.nose)), cheek: rgb(f.cheek) }; };
 
 function body(g: MeshBuilder, { light, dark }: ReturnType<typeof furOf>): void {
   // One smooth shape, with the dark band over the shoulders painted on.
@@ -81,12 +82,12 @@ function head(g: MeshBuilder, look: PandaLook, { light, dark, nose, cheek }: Ret
     });
     const ink = look.fur === 'flipped' ? C.ink : C.white;
     if (closed) on(ex, ey, 0.014, 0, (q) => q.tube((t) => { const a = mood === 'asleep' ? PI * (1.12 + t * 0.76) : PI * (0.12 + t * 0.76); return [Math.cos(a) * 0.036, Math.sin(a) * 0.032 - (mood === 'asleep' ? -0.012 : 0.012), 0]; }, 0.0095, ink, 12, 7));
-    else on(ex, ey, 0.006, 0, (q) => {
+    else on(ex, ey, 0.006, 0, (p) => p.using('gloss', (q) => {
       const k = look.eyes === 'sparkle' ? 1.16 : 1;
       q.ball(0, 0, 0, 0.041 * k, 0.045 * k, 0.018, C.white, 16, 11); q.ball(0, -0.002, 0.009, 0.033 * k, 0.038 * k, 0.015, rgb('#4A2F2A'), 14, 10); q.ball(0, 0, 0.017, 0.02 * k, 0.025 * k, 0.009, C.ink, 12, 8);
       q.ball(-0.012, 0.014, 0.025, 0.011 * k, 0.013 * k, 0.005, lit(C.white, 1), 9, 6);
       if (look.eyes === 'sparkle') { q.ball(0.015, -0.013, 0.024, 0.0075, 0.0085, 0.004, lit(C.white, 1), 8, 6); q.ball(0.014, 0.014, 0.025, 0.005, 0.005, 0.004, lit(C.white, 1), 7, 5); }
-    });
+    }));
     if (look.eyes === 'lashes') on(ex, ey, 0.014, 0, (q) => { for (const a of [0.12, 0.26, 0.4]) { const dx = Math.cos(a * PI) * s, dy = Math.sin(a * PI) * (mood === 'asleep' ? -1 : 1); q.tube((t) => [dx * (0.038 + t * 0.03), dy * (0.04 + t * 0.026), -t * 0.004], (t) => 0.008 * (1 - t * 0.55), ink, 3, 6); } });
     if (look.cheeks === 'hearts') on(s * 0.175, -0.088, 0.03, 0, (q) => plate(q, HEART, 0.038, 0.012, shade(cheek, 0.94)));
     if (look.cheeks === 'freckles') for (const [x, y] of [[0.15, -0.07], [0.19, -0.075], [0.17, -0.1]]) on(s * x, y, 0.033, 0, (q) => q.ball(0, 0, 0, 0.009, 0.009, 0.006, shade(cheek, 0.72), 8, 5));
@@ -102,15 +103,15 @@ function head(g: MeshBuilder, look: PandaLook, { light, dark, nose, cheek }: Ret
 export const snack = (): MeshBuilder => build((g) => g.with(M4.rz(-PI / 2 + 0.25), (q) => { const c: Rgb = rgb('#8CC265'), d = rgb('#5E9C4E'); q.cyl(0, -0.24, 0, 0.026, 0.48, c, 0.024, 10); for (const y of [-0.13, 0.02, 0.16]) q.cyl(0, y, 0, 0.031, 0.018, d, 0.031, 10); for (const [y, a] of [[0.22, 0.6], [0.2, -0.7], [0.12, 0.9]]) q.with(M4.of(M4.move(0, y, 0), M4.rz(a)), (p) => p.ball(0, 0.085, 0, 0.026, 0.09, 0.007, rgb('#5FAE58'), 9, 7)); }));
 
 export const pandaParts = (look: PandaLook): { body: MeshBuilder; heads: Record<PandaFace, MeshBuilder>; shape: MeshBuilder; front: MeshBuilder; hind: MeshBuilder } => {
-  const fur = furOf(look), face = (mood: PandaFace) => build((g) => head(g, look, fur, mood));
-  return { body: build((g) => body(g, fur)), heads: { calm: face('calm'), joy: face('joy'), asleep: face('asleep') }, shape: build((g) => headShape(g, fur)), front: build((g) => leg(g, fur, true)), hind: build((g) => leg(g, fur, false)) };
+  const fur = furOf(look), face = (mood: PandaFace) => build((g) => head(g, look, fur, mood), 'skin');
+  return { body: build((g) => body(g, fur), 'skin'), heads: { calm: face('calm'), joy: face('joy'), asleep: face('asleep') }, shape: build((g) => headShape(g, fur)), front: build((g) => leg(g, fur, true), 'skin'), hind: build((g) => leg(g, fur, false), 'skin') };
 };
 /** The whole panda in one piece, sitting, for the pictures on the buttons. */
 export const sittingPanda = (look: PandaLook, mood: PandaFace = 'calm', pose: PandaPose = 'sit'): MeshBuilder => build((g) => {
   const fur = furOf(look), j = joints(POSTURES[pose]);
   g.with(j.body, (q) => body(q, fur)); g.with(j.head, (q) => head(q, look, fur, mood));
   j.front.forEach((m) => g.with(m, (q) => leg(q, fur, true))); j.hind.forEach((m) => g.with(m, (q) => leg(q, fur, false)));
-});
+}, 'skin');
 
 /** Little shapes that float up: hearts when it is happy, and Zs when it sleeps. */
 export const FLOATS = {

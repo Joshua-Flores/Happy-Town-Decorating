@@ -1,6 +1,7 @@
 import { pick, type Look, type Skin } from '../data/looks';
 import { M4, V, type Vec3 } from '../engine/math';
 import { MeshBuilder, type Rgb } from '../engine/meshBuilder';
+import { like, LOOK, of, type Material } from '../engine/surfaces';
 import { armPath, bend, face, hairCap, hand, head, HEAD, HEAD_SIZE, limb, MOUTH, SIDES, tuft, type Mood } from './body';
 import { build, C, mixc, PI, rgb, shade } from './palette';
 
@@ -8,7 +9,7 @@ import { build, C, mixc, PI, rgb, shade } from './palette';
 type Draw<P extends keyof Look> = Record<Look[P], (g: MeshBuilder, color: Rgb) => void>;
 const hy = HEAD, TAU = 6.2832, X: Vec3 = [1, 0, 0], Y: Vec3 = [0, 1, 0], Z: Vec3 = [0, 0, 1];
 /** Lighter, without going past white. */
-const light = (c: Rgb, k: number): Vec3 => shade(c, k).map((v) => Math.min(1, v)) as Vec3;
+const light = (c: Rgb, k: number): Vec3 => like(c, shade(c, k).map((v) => Math.min(1, v)) as Vec3);
 /** A color that shows up on top of another: white on most things, plum on white. */
 const contrast = (c: Rgb): Rgb => (c[0] + c[1] + c[2] > 2.3 ? rgb('#F487B0') : C.cream);
 
@@ -44,7 +45,18 @@ function curls(g: MeshBuilder, at: Vec3, r: number, size: number, count: number,
 }
 /** A tail of hair along a path, fat in the middle and pointed at the end. */
 const tail = (g: MeshBuilder, path: (t: number) => number[], fat: number, side: Vec3, color: Rgb) => limb(g, path, (t) => fat * (0.45 + 0.75 * Math.sin(Math.min(1, t * 1.25 + 0.12) * PI * 0.62)) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 * 0.94 : 1), side, color, 18, 12);
-const TIE = C.red;
+const TIE = of('cloth', C.red);
+/** Three locks laid over each other, left and right in turn, with a band near the end. */
+function braid(g: MeshBuilder, c: Rgb, s: number): void {
+  const n = 13, at = (t: number): Vec3 => [s * (0.238 - t * 0.072), hy - 0.045 - t * 0.4, 0.035 + Math.min(1, t * 1.9) * 0.1];
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = at(i / (n - 1)), k = i % 2 ? 1 : -1, fat = 1 - (i / n) * 0.24;
+    g.with(M4.of(M4.move(x + k * 0.018 * fat, y, z + 0.004), M4.rz(k * 0.72)), (q) => q.ball(0, 0, 0, 0.031 * fat, 0.05 * fat, 0.043 * fat, shade(c, i % 3 ? 1 : 0.92), 11, 9));
+  }
+  const [x, y, z] = at(1);
+  for (const d of [0.034, 0.052]) g.with(M4.move(x, y - d, z), (q) => q.tube((t) => [Math.cos(t * TAU) * 0.021, 0, Math.sin(t * TAU) * 0.021], 0.0125, TIE, 14, 7));
+  for (const [dx, dz, tilt] of [[0, 0.006, 0], [-0.014, -0.004, -0.28], [0.014, -0.004, 0.28]]) g.with(M4.of(M4.move(x + dx, y - 0.092, z + dz), M4.rz(tilt)), (q) => q.ball(0, 0, 0, 0.0165, 0.044, 0.018, c, 9, 8));
+}
 
 // ---------- hair ----------
 const HAIR: Draw<'hair'> = {
@@ -69,6 +81,7 @@ const HAIR: Draw<'hair'> = {
   },
   braids: (g, c) => {
     for (const s of SIDES) {
+      if (LOOK.rich) { braid(g, c, s); continue; }
       for (let i = 0; i < 6; i++) g.ball(s * (0.235 - i * 0.012), hy - 0.07 - i * 0.068, 0.04 + Math.min(i, 3) * 0.032, 0.056 - i * 0.003, 0.05, 0.054 - i * 0.003, i % 2 ? shade(c, 0.93) : c, 12, 8);
       g.ball(s * 0.168, hy - 0.47, 0.136, 0.032, 0.022, 0.032, TIE, 10, 7);
       g.ball(s * 0.166, hy - 0.52, 0.136, 0.032, 0.045, 0.032, c, 10, 7);
@@ -125,6 +138,17 @@ const trouser = (g: MeshBuilder, s: number, to: number, c: Rgb, hem = true) => {
   g.grid((u, v) => { const y = 0.48 - v * (0.48 - to), a = u * TAU; return [s * 0.094 + Math.cos(a) * 0.09, y, Math.sin(a) * deep(y)]; }, 20, 8, c);
   if (hem) g.grid((u, v) => { const y = to + 0.045 - v * 0.05, a = u * TAU; return [s * 0.094 + Math.cos(a) * 0.096, y, Math.sin(a) * (deep(y) + 0.006)]; }, 20, 1, light(c, 1.3));
 };
+/** A pocket with a stitched edge, sewn on `angle` around the body. `r` is how far out the cloth is there. */
+const pocket = (g: MeshBuilder, angle: number, y: number, r: number, lean: number, c: Rgb, size = 1) => g.with(M4.of(M4.move(Math.sin(angle) * r, y, Math.cos(angle) * r), M4.ry(angle), M4.rx(-lean), M4.scale(size)), (q) => {
+  const shape = [[-0.042, 0.04], [-0.042, -0.026], [0, -0.05], [0.042, -0.026], [0.042, 0.04]], thread = of('cloth', light(c, 1.55));
+  q.add([...shape.map(([a, b]) => [a, b, 0.009]), ...shape.map(([a, b]) => [a * 1.06, b * 1.06, -0.004])], [[0, 1, 2], [0, 2, 3], [0, 3, 4], ...shape.flatMap((_, i) => { const j = (i + 1) % 5; return [[i, i + 5, j + 5], [i, j + 5, j]]; })], light(c, 1.07), true);
+  q.box(0, 0.026, 0.0085, 0.082, 0.0035, 0.003, thread);
+  for (let i = 0; i < 4; i++) { const [a, b] = [shape[i], shape[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); for (let k = 0; k < Math.round(l / 0.012); k++) { const t = (k + 0.5) / Math.round(l / 0.012); q.with(M4.of(M4.move((a[0] + dx * t) * 0.86, (a[1] + dy * t) * 0.86, 0.0105), M4.rz(Math.atan2(dy, dx))), (p) => p.box(0, 0, 0, 0.0075, 0.0028, 0.002, thread)); } }
+});
+/** A row of stitches around the body. */
+const stitches = (g: MeshBuilder, y: number, r: (a: number) => number, c: Rgb) => { const n = 60, thread = of('cloth', light(c, 1.5)); for (let i = 0; i < n; i++) { const a = (i / n) * TAU; g.with(M4.of(M4.move(Math.sin(a) * r(a), y, Math.cos(a) * r(a)), M4.ry(a)), (q) => q.box(0, 0, 0, 0.012, 0.003, 0.004, thread)); } };
+/** What you walk on: flat, with a rounded edge. */
+const sole = (g: MeshBuilder, x: number, c: Rgb = of('paint', rgb('#F4EADB')), high = 0.034) => g.with(M4.of(M4.move(x, 0, 0.034), M4.scale(0.091, 1, 0.14)), (q) => q.lathe([[0.001, 0], [0.96, 0], [1, high * 0.3], [1, high * 0.75], [0.94, high], [0.001, high]], c, 20));
 const pleats = (n: number, deep: number) => (a: number, v: number) => 1 + Math.sin(a * n) * deep * (1 - v);
 
 /** Trouser legs, which swing when she walks. */
@@ -136,10 +160,12 @@ const LEG: Partial<Record<Look['bottom'], (g: MeshBuilder, s: number, color: Rgb
 const BOTTOM: Draw<'bottom'> = {
   overalls: (g, c) => {
     g.lathe([[0.2, 0.33], [0.195, 0.45], [0.18, 0.6], [0.175, 0.72], [0.14, 0.73]], (_u, v) => (v < 0.24 ? light(c, 1.35) : c), 28);
-    g.box(0, 0.54, 0.178, 0.13, 0.1, 0.02, shade(c, 0.88));
+    if (!LOOK.rich) g.box(0, 0.54, 0.178, 0.13, 0.1, 0.02, shade(c, 0.88));
+    else { for (const s of SIDES) pocket(g, PI + s * 0.42, 0.45, 0.197, 0.06, c); stitches(g, 0.395, () => 0.199, c); pocket(g, 0, 0.585, 0.184, 0.08, c, 1.35); }
   },
   pinafore: (g, c) => {
-    g.lathe([[0.275, 0.33], [0.27, 0.36], [0.235, 0.46], [0.182, 0.59], [0.175, 0.72], [0.14, 0.73]], (_u, v) => (v < 0.25 ? light(c, 1.3) : c), 48, pleats(10, 0.05));
+    g.lathe([[0.275, 0.33], [0.27, 0.36], [0.235, 0.46], [0.182, 0.59], [0.175, 0.72], [0.14, 0.73]], (_u, v) => (v < 0.25 ? light(c, 1.3) : c), 48, LOOK.rich ? undefined : pleats(10, 0.05));
+    if (LOOK.rich) { for (const s of SIDES) { pocket(g, PI + s * 0.46, 0.475, 0.23, 0.36, c); pocket(g, s * 0.5, 0.475, 0.23, 0.36, c); } stitches(g, 0.372, () => 0.268, c); g.lathe([[0.183, 0.575], [0.189, 0.583], [0.189, 0.607], [0.183, 0.615]], light(c, 1.06), 28); }
   },
   dress: (g, c) => {
     g.lathe([[0.295, 0.31], [0.28, 0.36], [0.235, 0.46], [0.178, 0.58], [0.18, 0.68], [0.179, 0.78], [0.157, 0.835]], c, 48, (a, v) => 1 + Math.sin(a * 8) * 0.07 * Math.max(0, 1 - v * 2));
@@ -188,11 +214,13 @@ const TOP: Record<Look['top'], Top> = {
   tank: { sleeve: NO_SLEEVE },
 };
 
+/** A sole, and the seam where the top of the shoe is sewn on. */
+const soled = (g: MeshBuilder, s: number, c: Rgb): void => { if (!LOOK.rich) return; sole(g, s * 0.095); g.with(M4.of(M4.move(s * 0.095, 0.042, 0.034), M4.scale(0.088, 1, 0.136)), (q) => q.tube((t) => [Math.cos(t * TAU) * 0.96, 0, Math.sin(t * TAU) * 0.96], 0.006, shade(c, 0.72), 24, 5)); };
 /** One shoe. */
 const SHOES: Record<Look['shoes'], (g: MeshBuilder, s: number, color: Rgb) => void> = {
-  boots: (g, s, c) => { g.cyl(s * 0.095, 0.14, 0, 0.062, 0.1, C.white, 0.062, 12); g.ball(s * 0.095, 0.06, 0.035, 0.085, 0.07, 0.13, c, 14, 9); g.cyl(s * 0.095, 0.07, -0.01, 0.075, 0.1, c, 0.075, 12); },
+  boots: (g, s, c) => { soled(g, s, c); g.cyl(s * 0.095, 0.14, 0, 0.062, 0.1, C.white, 0.062, 12); g.ball(s * 0.095, 0.06, 0.035, 0.085, 0.07, 0.13, c, 14, 9); g.cyl(s * 0.095, 0.07, -0.01, 0.075, 0.1, c, 0.075, 12); },
   sneakers: (g, s, c) => { g.cyl(s * 0.095, 0.09, -0.005, 0.06, 0.09, C.white, 0.058, 12); g.ball(s * 0.095, 0.062, 0.032, 0.08, 0.062, 0.128, c, 16, 10); g.ball(s * 0.095, 0.026, 0.034, 0.088, 0.026, 0.138, C.white, 16, 7); g.ball(s * 0.095, 0.055, 0.125, 0.058, 0.04, 0.045, C.white, 12, 8); for (let i = 0; i < 3; i++) g.ball(s * 0.095, 0.122 - i * 0.012, 0.045 + i * 0.026, 0.042, 0.007, 0.008, C.white, 8, 5); },
-  straps: (g, s, c) => { g.cyl(s * 0.095, 0.08, 0, 0.058, 0.13, C.white, 0.057, 12); g.ball(s * 0.095, 0.045, 0.034, 0.078, 0.05, 0.122, c, 16, 10); limb(g, (t) => { const a = PI * t; return [s * 0.095 + Math.cos(a) * 0.066, 0.07 + Math.sin(a) * 0.05, 0.05]; }, () => 0.014, Z, c, 12, 8); g.ball(s * (0.095 + 0.066), 0.085, 0.037, 0.013, 0.013, 0.013, C.gold, 8, 6); },
+  straps: (g, s, c) => { soled(g, s, c); g.cyl(s * 0.095, 0.08, 0, 0.058, 0.13, C.white, 0.057, 12); g.ball(s * 0.095, 0.045, 0.034, 0.078, 0.05, 0.122, c, 16, 10); limb(g, (t) => { const a = PI * t; return [s * 0.095 + Math.cos(a) * 0.066, 0.07 + Math.sin(a) * 0.05, 0.05]; }, () => 0.014, Z, c, 12, 8); g.ball(s * (0.095 + 0.066), 0.085, 0.037, 0.013, 0.013, 0.013, C.gold, 8, 6); },
   rain: (g, s, c) => { g.ball(s * 0.095, 0.058, 0.035, 0.088, 0.066, 0.132, c, 16, 10); g.cyl(s * 0.095, 0.06, -0.005, 0.078, 0.2, c, 0.085, 14); g.cyl(s * 0.095, 0.25, -0.005, 0.09, 0.028, light(c, 1.25), 0.09, 14); g.ball(s * 0.095, 0.018, 0.035, 0.092, 0.018, 0.138, shade(c, 0.72), 16, 6); },
   highTops: (g, s, c) => {
     const x = s * 0.095;
@@ -315,8 +343,8 @@ const BACK: Record<Exclude<Look['back'], 'none'>, (g: MeshBuilder, c: Rgb, r: nu
 };
 
 /** Something from the shop on its own: on a dummy, on a head, or just standing there. Its bottom is at 0 and it faces +z. */
-export const onShow = (part: 'jacket' | 'hat' | 'back' | 'shoes', id: string, color: Rgb): MeshBuilder => build((g) => {
-  const dummy = rgb('#F6E3CF');
+export const onShow = (part: 'jacket' | 'hat' | 'back' | 'shoes', id: string, paint: Rgb): MeshBuilder => build((g) => {
+  const color = of(madeOf(part === 'shoes' ? 'shoeColor' : `${part}Color`, id), [...paint]), dummy = rgb('#F6E3CF');
   if (part === 'shoes') { g.with(M4.ry(0.5), (q) => { for (const s of SIDES) SHOES[id as Look['shoes']](q, s, color); }); return; }
   if (part === 'back') { const pack = id === 'backpack'; g.with(pack ? M4.of(M4.ry(PI), M4.move(0, -0.485, 0.25)) : M4.move(0, -0.52, 0), (q) => { if (!pack) q.lathe([[0.1, 0.52], [0.165, 0.53], [0.17, 0.78], [0.12, 0.88], [0.001, 0.9]], dummy, 24); BACK[id as 'sling'](q, color, pack ? null : 0.17); }); return; }
   g.cyl(0, 0, 0, 0.15, 0.025, C.wood, 0.14, 20);
@@ -328,7 +356,7 @@ export const onShow = (part: 'jacket' | 'hat' | 'back' | 'shoes', id: string, co
     body(q, color);
     for (const s of SIDES) sleeves(q, bend([[s * SHOULDER[0], SHOULDER[1], 0], [s * 0.25, 0.63, 0.02], [s * 0.26, 0.46, 0.05]]), sleeve(color), cuff(color));
   });
-});
+}, 'cloth');
 const sleeves = (g: MeshBuilder, p: (t: number) => number[], c: Rgb, cuff: Rgb) => { limb(g, (t) => p(t * 0.88), (t) => 0.079 * (t > 0.99 ? 0.62 : t < 0.01 ? 0.7 : 1), Z, c, 14); limb(g, (t) => p(0.82 + t * 0.09), () => 0.071, Z, cuff, 3); };
 
 // ---------- extras ----------
@@ -392,36 +420,49 @@ const PAINT: Record<Look['paint'], (g: MeshBuilder, skin: Rgb) => void> = {
 /** Where a leg and an arm turn when she walks: out from the middle, and up from the ground. */
 const HIP = [0.095, 0.45] as const, SHOULDER = [0.17, 0.8] as const;
 
-const paintOf = (look: Look, part: 'jacketColor' | 'hatColor' | 'backColor' | 'hairColor' | 'eyeColor' | 'topColor' | 'bottomColor' | 'shoeColor' | 'glassesColor' | 'earringColor') => rgb(pick(look, part).color);
+const PART_OF = { jacketColor: 'jacket', hatColor: 'hat', backColor: 'back', hairColor: 'hair', eyeColor: 'eyes', topColor: 'top', bottomColor: 'bottom', shoeColor: 'shoes', glassesColor: 'glasses', earringColor: 'earrings' } as const;
+type Painted = 'jacketColor' | 'hatColor' | 'backColor' | 'hairColor' | 'eyeColor' | 'topColor' | 'bottomColor' | 'shoeColor' | 'glassesColor' | 'earringColor';
+const MADE_OF: Record<Painted, Material> = { jacketColor: 'denim', hatColor: 'cloth', backColor: 'cloth', hairColor: 'hair', eyeColor: 'gloss', topColor: 'cloth', bottomColor: 'denim', shoeColor: 'leather', glassesColor: 'gloss', earringColor: 'metal' };
+/** Some choices are made of something else than the rest. */
+const MADE: Partial<Record<string, Material>> = {
+  'top/long': 'knit', 'bottom/dress': 'cloth', 'bottom/skirt': 'cloth', 'bottom/tutu': 'cloth', 'jacket/varsity': 'velvet', 'jacket/starJacket': 'gloss', 'hat/beanie': 'knit', 'hat/headphones': 'gloss',
+  'shoes/sneakers': 'cloth', 'shoes/highTops': 'cloth', 'shoes/rain': 'gloss', 'shoes/bunny': 'fur', 'earrings/studs': 'gloss', 'earrings/stars': 'gloss', 'earrings/hearts': 'gloss',
+};
+const madeOf = (part: Painted, id: string): Material => MADE[`${part.replace('Color', '')}/${id}`] ?? MADE_OF[part];
+const paintOf = (look: Look, part: Painted) => of(madeOf(part, look[PART_OF[part]]), rgb(pick(look, part).color));
+const skinColor = (look: Look) => of('skin', rgb(skinOf(look).color));
 const skinOf = (look: Look): Skin => pick(look, 'skin');
 
 function arm(g: MeshBuilder, look: Look, mood: Mood, s: number): void {
-  const { sleeve, cuff } = TOP[look.top], skin = rgb(skinOf(look).color), top = paintOf(look, 'topColor'), bare = Math.max(0, sleeve.to - 0.07);
+  const { sleeve, cuff } = TOP[look.top], skin = skinColor(look), top = paintOf(look, 'topColor'), bare = Math.max(0, sleeve.to - 0.07);
   const p = armPath(s, mood, [[s * SHOULDER[0], SHOULDER[1], 0], [s * 0.25, 0.63, 0.02], [s * 0.26, 0.46, 0.05]], bend);
   if (look.jacket !== 'none') {
     const { sleeve: color, cuff: end } = JACKET[look.jacket], c = paintOf(look, 'jacketColor');
-    sleeves(g, p, color(c), end(c)); limb(g, (t) => p(0.8 + t * 0.2), () => 0.04, Z, skin, 4); hand(g, p(1), skin);
+    sleeves(g, p, color(c), end(c)); if (LOOK.rich) { const [x, y, z] = p(0.03); g.ball(x - s * 0.01, y - 0.004, z, 0.077, 0.077, 0.077, color(c), 14, 10); } limb(g, (t) => p(0.8 + t * 0.2), () => 0.04, Z, skin, 4); hand(g, p(1), skin);
     return;
   }
   // The sleeve closes in at its end, around the arm coming out of it.
+  if (LOOK.rich && sleeve.to) { const [x, y, z] = p(0.03); g.ball(x - s * 0.008, y - 0.004, z, sleeve.thick * 0.98, sleeve.thick * 0.98, sleeve.thick * 0.98, top, 14, 10); }
   if (sleeve.to) limb(g, (t) => p(t * sleeve.to), (t) => sleeve.thick * (t > 0.99 ? 0.62 : t < 0.01 ? 0.7 : 1), Z, top, 12);
   if (sleeve.to < 0.8) limb(g, (t) => p(bare + t * (1 - bare)), () => 0.04, Z, skin, 12);
   hand(g, p(1), skin);
+  if (LOOK.rich && sleeve.to && sleeve.to < 0.6 && !cuff) limb(g, (t) => p(sleeve.to - 0.06 + t * 0.05), () => sleeve.thick + 0.0035, Z, shade(top, 0.93), 2, 14);
   cuff?.(g, top, p);
 }
 
 function leg(g: MeshBuilder, look: Look, s: number): void {
-  g.tube((t) => [s * HIP[0], 0.1 + t * 0.35, 0], 0.052, rgb(skinOf(look).color), 4, 10);
+  g.tube((t) => [s * HIP[0], 0.1 + t * 0.35, 0], 0.052, skinColor(look), 4, 10);
   LEG[look.bottom]?.(g, s, paintOf(look, 'bottomColor'));
   SHOES[look.shoes](g, s, paintOf(look, 'shoeColor'));
 }
 
 /** Everything but the arms and legs. */
 function trunk(g: MeshBuilder, look: Look, mood: Mood): void {
-  const tone = skinOf(look), skin = rgb(tone.color), hair = paintOf(look, 'hairColor'), top = paintOf(look, 'topColor'), bottom = paintOf(look, 'bottomColor');
+  const tone = skinOf(look), skin = skinColor(look), hair = paintOf(look, 'hairColor'), top = paintOf(look, 'topColor'), bottom = paintOf(look, 'bottomColor');
   const { more, badge } = TOP[look.top], bib = BIB.includes(look.bottom);
   if (bib) g.lathe([[0.15, 0.6], [0.17, 0.78], [0.12, 0.88], [0.001, 0.9]], top, 24);
   else g.lathe([[0.186, 0.5], [0.184, 0.53], [0.171, 0.62], [0.17, 0.78], [0.12, 0.88], [0.001, 0.9]], top, 28);
+  if (LOOK.rich && look.jacket === 'none' && ['tee', 'stripes', 'heart', 'star'].includes(look.top)) g.tube((t) => [Math.cos(t * TAU) * 0.082, 0.884, Math.sin(t * TAU) * 0.078], 0.012, shade(top, 0.93), 24, 7);
   more?.(g, top);
   if (badge) g.with(M4.move(0, look.bottom === 'dress' ? 0.7 : bib ? 0.63 : 0.7, look.bottom === 'overalls' ? 0.186 : bib ? 0.18 : 0.168), (q) => plate(q, badge, 0.062, 0.014, contrast(bib ? bottom : top)));
   BOTTOM[look.bottom](g, bottom);
@@ -449,7 +490,7 @@ export const avatar = (look: Look, mood: Mood, grown = false, more?: (g: MeshBui
   for (const s of SIDES) { leg(g, look, s); arm(g, look, mood, s); }
   trunk(g, look, mood);
   more?.(g);
-}));
+}, 'cloth'));
 
 /** Grown-ups have the same head on a longer, slightly wider body. Shoes keep their height. */
 const GROWN = { ankle: 0.14, neck: 0.9, long: 1.36, wide: 1.1 };
@@ -472,7 +513,7 @@ export const GROWN_UP: Joints = { hip: [HIP[0] * wide(HIP[1]), tall(HIP[1])], sh
 
 /** Someone in five pieces, for walking. Arms and legs are in the order of SIDES. */
 export const avatarParts = (look: Look, grown = false, more?: (g: MeshBuilder) => void): { trunk: MeshBuilder; legs: MeshBuilder[]; arms: MeshBuilder[] } => {
-  const piece = (fn: (g: MeshBuilder) => void) => (grown ? growUp(build(fn)) : build(fn));
+  const piece = (fn: (g: MeshBuilder) => void) => (grown ? growUp(build(fn, 'cloth')) : build(fn, 'cloth'));
   return { trunk: piece((g) => { trunk(g, look, 'calm'); more?.(g); }), legs: SIDES.map((s) => piece((g) => leg(g, look, s))), arms: SIDES.map((s) => piece((g) => arm(g, look, 'calm', s))) };
 };
 
@@ -480,10 +521,10 @@ export const avatarParts = (look: Look, grown = false, more?: (g: MeshBuilder) =
 export const ICE_JOINTS = { hip: HIP, shoulder: SHOULDER, knee: 0.25, ankle: 0.1, blade: { y: -0.045, z: [-0.07, 0.12] } };
 /** The same girl for the ice: with knees and ankles, in white skates. */
 export const iceParts = (look: Look): Record<'trunk' | 'arms' | 'thighs' | 'shins' | 'feet', MeshBuilder[]> => {
-  const { knee, ankle } = ICE_JOINTS, skin = rgb(skinOf(look).color), cloth = paintOf(look, 'bottomColor'), long = look.bottom === 'pants', each = (fn: (g: MeshBuilder, x: number, s: number) => void) => SIDES.map((s) => build((g) => fn(g, s * HIP[0], s)));
+  const { knee, ankle } = ICE_JOINTS, skin = skinColor(look), cloth = paintOf(look, 'bottomColor'), long = look.bottom === 'pants', each = (fn: (g: MeshBuilder, x: number, s: number) => void) => SIDES.map((s) => build((g) => fn(g, s * HIP[0], s)));
   return {
-    trunk: [build((g) => trunk(g, look, 'calm'))],
-    arms: SIDES.map((s) => build((g) => arm(g, look, 'calm', s))),
+    trunk: [build((g) => trunk(g, look, 'calm'), 'cloth')],
+    arms: SIDES.map((s) => build((g) => arm(g, look, 'calm', s), 'cloth')),
     thighs: each((g, x, s) => { g.tube((t) => [x, knee + t * (HIP[1] - knee), 0], 0.054, skin, 4, 10); if (long) trouser(g, s, knee, cloth, false); else LEG[look.bottom]?.(g, s, cloth); }),
     shins: each((g, x) => {
       g.ball(x, knee, 0, 0.055, 0.055, 0.055, skin, 12, 8); g.cyl(x, 0.2, 0, 0.05, knee - 0.2, skin, 0.054, 12);
@@ -499,7 +540,7 @@ const skateBlade = (g: MeshBuilder, s: number): void => { const x = s * HIP[0]; 
 
 /** Her right forearm, seen by herself: her hand is in the middle, holding something on its left, and her arm comes up from below. */
 export const eatingArm = (look: Look): MeshBuilder => build((g) => {
-  const { sleeve } = TOP[look.top], skin = rgb(skinOf(look).color), p = (t: number) => [0.01 + t * 0.1, -0.02 - t * 0.3, 0.005 + t * 0.1], jacket = look.jacket === 'none' ? null : paintOf(look, 'jacketColor');
+  const { sleeve } = TOP[look.top], skin = skinColor(look), p = (t: number) => [0.01 + t * 0.1, -0.02 - t * 0.3, 0.005 + t * 0.1], jacket = look.jacket === 'none' ? null : paintOf(look, 'jacketColor');
   g.ball(0, 0, 0, 0.036, 0.034, 0.038, skin, 18, 12);
   g.with(M4.of(M4.move(-0.026, 0.012, 0.012), M4.rz(0.35)), (q) => q.ball(0, 0, 0, 0.028, 0.0125, 0.0135, skin, 12, 8)); // her thumb on top, and her fingers under it
   for (const [z, y] of [[-0.02, -0.014], [0, -0.018], [0.02, -0.018]]) g.ball(-0.022, y, z, 0.03, 0.0115, 0.0115, skin, 12, 8);

@@ -1,12 +1,13 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { badge, crescent, disc, hoop, plate, rnd, soft, STAR } from './bits';
 import { posedAnimal } from './animals';
 import { lion } from './city';
 import { build, C, lit, mixc, PI, rgb, shade } from './palette';
 
 // Things that are only in the pictures of the library books. Fronts face +z, feet at y = 0, unless it says something else.
-const SIDES = [-1, 1], WHITE = rgb('#FFFDF6'), ICING = rgb('#F58BB5'), BRASS = rgb('#D9A63E'), STEEL = rgb('#C9CBD8'), BARK = rgb('#8A5E40'), LEAF = rgb('#4FA35C'), DEEP = rgb('#2C7A50'), GLOW = lit(rgb('#FFF3C4'), 0.75);
+const SIDES = [-1, 1], WHITE = rgb('#FFFDF6'), ICING = rgb('#F58BB5'), BRASS = of('metal', rgb('#D9A63E')), STEEL = of('steel', rgb('#C9CBD8')), BARK = of('wood', rgb('#8A5E40')), LEAF = of('leaf', rgb('#4FA35C')), DEEP = of('leaf', rgb('#2C7A50')), GLOW = lit(rgb('#FFF3C4'), 0.75);
 type Draw = (g: MeshBuilder) => void;
 
 const eye = (g: MeshBuilder, x: number, y: number, z: number, r: number) => { g.ball(x, y, z, r, r * 1.25, r * 0.5, C.ink, 12, 8); g.ball(x - r * 0.3, y + r * 0.45, z + r * 0.4, r * 0.34, r * 0.34, r * 0.2, WHITE, 8, 6); };

@@ -3,12 +3,13 @@ import { M4, type Mat4, type Vec3 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
 import { makeModel, Prop } from '../engine/toon';
+import { LOOK, of } from '../engine/surfaces';
 import { pave } from './ground';
 import { C, PI, rgb, shade } from './palette';
 import { SHOPS, type ShopId } from './shops';
 
 // Warm stone, so the low sun turns it peach and the purple fill turns it mauve-gray.
-const CURB = rgb('#B39C8C');
+const CURB = of('stone', rgb('#B39C8C'));
 
 /** The set pieces a level can be built from. */
 export type SceneryPiece =
@@ -25,9 +26,9 @@ export function buildScenery(pieces: SceneryPiece[], renderer: Renderer): Prop[]
       case 'shopRow': return shopRow(p, renderer);
       case 'curbs': return [one((g) => { for (const z of [-p.z, p.z]) for (let i = 0; i < p.count; i++) g.box(p.from + i * 1.57, 0, z, 1.53, 0.09, 0.76, shade(CURB, 0.94 + (i % 3) * 0.06)); })];
       case 'poles': return [one((g) => {
-        for (const x of p.xs) for (const z of [-p.z, p.z]) { g.cyl(x, 0, z, 0.065, 4.0, C.dark, 0.05, 10); g.cyl(x, 0, z, 0.12, 0.16, shade(C.dark, 0.8), 0.09, 10); g.ball(x, 4.08, z, 0.12, 0.12, 0.12, C.gold, 14, 10); }
+        for (const x of p.xs) for (const z of [-p.z, p.z]) { g.cyl(x, 0, z, 0.065, 4.0, C.dark, 0.05, 10); g.cyl(x, 0, z, 0.12, 0.16, shade(C.dark, 0.8), 0.09, 10); if (LOOK.rich) for (const y of [0.3, 2.2, 3.86]) g.lathe([[0.058, y - 0.05], [0.086, y - 0.02], [0.086, y + 0.02], [0.056, y + 0.05]], C.gold, 14); g.ball(x, 4.08, z, 0.12, 0.12, 0.12, C.gold, 14, 10); }
       })];
-      case 'gardenEnds': return [one(gardenEnds)];
+      case 'gardenEnds': return gardenEnds();
     }
   });
 }
@@ -56,16 +57,17 @@ function shopRow(row: Extract<SceneryPiece, { build: 'shopRow' }>, renderer: Ren
 export const WALL = 10.3;
 
 // Garden walls at both ends, with trees behind. The west one has the way in from town, so its middle is open.
-function gardenEnds(g: MeshBuilder): void {
-  for (const s of [-1, 1]) {
+/** Walls, bushes and trees at both ends. Each tree is a model of its own, so what is behind you isn't drawn and what is far away gets simpler. */
+function gardenEnds(): Prop[] {
+  return [-1, 1].flatMap((s) => {
     const open = (z: number, half: number) => s < 0 && Math.abs(z) < half;
-    for (let i = 0; i < 9; i++) if (!open(-4.2 + i * 1.05, 1.5)) { g.box(s * WALL, 0, -4.2 + i * 1.05, 0.5, 1.05, 1.02, shade(CURB, 0.92 + (i % 2) * 0.1)); g.box(s * WALL, 1.05, -4.2 + i * 1.05, 0.66, 0.13, 1.04, shade(CURB, 1.14)); }
-    for (let i = 0; i < 16; i++) { const z = -5 + i * 0.68; if (!open(z, 2.3)) g.ball(s * 10.95, 1.35 + (i % 3) * 0.14, z, 0.55, 0.6, 0.5, i % 2 ? C.moss : C.leaf, 12, 8); }
-    for (let i = 0; i < 6; i++) {
+    const wall = one((g) => { for (let i = 0; i < 9; i++) if (!open(-4.2 + i * 1.05, 1.5)) { g.box(s * WALL, 0, -4.2 + i * 1.05, 0.5, 1.05, 1.02, shade(CURB, 0.92 + (i % 2) * 0.1)); g.box(s * WALL, 1.05, -4.2 + i * 1.05, 0.66, 0.13, 1.04, shade(CURB, 1.14)); } });
+    const bushes = [0, 4, 8, 12].filter((from) => [0, 1, 2, 3].some((k) => !open(-5 + (from + k) * 0.68, 2.3))).map((from) => one((g) => { for (let i = from; i < from + 4; i++) { const z = -5 + i * 0.68; if (!open(z, 2.3)) g.ball(s * 10.95, 1.35 + (i % 3) * 0.14, z, 0.55, 0.6, 0.5, i % 2 ? C.moss : C.leaf, 12, 8); } }));
+    const trees = [0, 1, 2, 3, 4, 5].filter((i) => !open(-7 + i * 2.8, 6)).map((i) => one((g) => {
       const z = -7 + i * 2.8, h = 2.6 + ((i * 37) % 10) * 0.12, x = s * (13 + (i % 2) * 1.6);
-      if (open(z, 6)) continue;
       g.cyl(x, 0, z, 0.22, h, C.dark, 0.16, 9);
       for (const [a, b, c, r] of [[0, h + 0.7, 0, 1.25], [0.7, h + 0.1, 0.4, 1.0], [-0.6, h + 0.15, -0.5, 1.05], [0.1, h + 0.1, -0.8, 0.9]]) g.ball(x + a, b, z + c, r, r * 0.86, r, (i + (a > 0 ? 1 : 0)) % 2 ? C.moss : C.leaf, 14, 9);
-    }
-  }
+    }));
+    return [wall, ...bushes, ...trees];
+  });
 }

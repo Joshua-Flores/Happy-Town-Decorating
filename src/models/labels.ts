@@ -1,27 +1,43 @@
+import { LOOK } from '../engine/surfaces';
+
 // Painted words and little pictures for signs. The lettering font may still be loading, so each sign is painted again once it has.
 export type SignPicture = 'home' | 'lantern' | 'park' | 'shop' | 'furniture' | 'office' | 'zoo' | 'water' | 'jungle' | 'city' | 'bus' | 'tower' | 'penthouse' | 'skate' | 'fashion' | 'pizza' | 'book' | 'flower' | 'sweet' | 'star' | 'map' | 'zamboni' | null;
+/** The big letters on book covers and drawings. */
 export const FONT = '"Bagel Fat One"';
+/** The letters on signs, this many pixels high. */
+export const lettering = (size: number): string => (LOOK.rich ? `600 ${size}px Fredoka, sans-serif` : `${size}px "Bagel Fat One", sans-serif`);
 
-const INK = '#35204A';
+const INK = LOOK.rich ? '#5A2E1B' : '#35204A';
 
-export function paintLabel(text: string, picture: SignPicture, width: number, height: number, repainted: () => void, arrow = false): HTMLCanvasElement {
+/** A light board with the grain of wood. */
+function plank(x: CanvasRenderingContext2D, width: number, height: number): void {
+  x.fillStyle = '#F0CD97'; x.fillRect(0, 0, width, height);
+  for (let i = 0; i < 46; i++) {
+    const r = (n: number) => { const v = Math.sin(i * 41.3 + n * 17.1) * 9351.7; return v - Math.floor(v); }, y = r(1) * height, from = (r(2) - 0.3) * width, long = (0.25 + r(3) * 0.7) * width, bend = (r(4) - 0.5) * height * 0.09;
+    x.strokeStyle = i % 3 ? `rgba(176,116,58,${0.1 + r(5) * 0.2})` : `rgba(255,236,196,${0.2 + r(5) * 0.3})`; x.lineWidth = height * (0.008 + r(6) * 0.02);
+    x.beginPath(); x.moveTo(from, y); x.bezierCurveTo(from + long * 0.3, y + bend, from + long * 0.7, y - bend, from + long, y + bend * 0.4); x.stroke();
+  }
+  const edge = height * 0.045; x.strokeStyle = 'rgba(120,68,30,.28)'; x.lineWidth = edge; x.strokeRect(edge / 2, edge / 2, width - edge, height - edge);
+}
+
+export function paintLabel(text: string, picture: SignPicture, width: number, height: number, repainted: () => void, arrow = false, wood = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const paint = () => {
     const x = canvas.getContext('2d')!, pad = height * 0.14, side = picture ? height - pad * 2 : 0, tip = arrow ? height * 0.62 : 0, room = width - side - tip - pad * (picture ? 3.4 : 2.6);
-    x.fillStyle = '#FFF3DE'; x.fillRect(0, 0, width, height);
+    if (wood && LOOK.rich) plank(x, width, height); else { x.fillStyle = '#FFF3DE'; x.fillRect(0, 0, width, height); }
     if (picture) { x.save(); x.translate(pad * 1.2, pad); x.scale(side / 100, side / 100); PICTURES[picture](x); x.restore(); }
     let size = height * 0.6;
-    x.font = `${size}px ${FONT}, sans-serif`;
+    x.font = lettering(size);
     size *= Math.min(1, room / x.measureText(text).width);
-    x.font = `${size}px ${FONT}, sans-serif`;
+    x.font = lettering(size);
     x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'center';
     x.fillText(text, width - tip - pad * 1.3 - room / 2, height * 0.53);
     // Straight on.
     if (arrow) { const m = width - pad - tip / 2, h = height; shape(x, INK, [[m, h * 0.14], [m + h * 0.27, h * 0.48], [m + h * 0.1, h * 0.48], [m + h * 0.1, h * 0.86], [m - h * 0.1, h * 0.86], [m - h * 0.1, h * 0.48], [m - h * 0.27, h * 0.48]]); }
   };
   paint();
-  void document.fonts.load(`40px ${FONT}`).then(() => { paint(); repainted(); }).catch(() => { /* plain lettering is fine */ });
+  void document.fonts.load(lettering(40)).then(() => { paint(); repainted(); }).catch(() => { /* plain lettering is fine */ });
   return canvas;
 }
 

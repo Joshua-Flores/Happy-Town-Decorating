@@ -1,5 +1,6 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { C, PI, rgb, shade } from './palette';
 
 export type ShopId = 'teal' | 'ochre' | 'green' | 'blue';
@@ -29,5 +30,5 @@ function roof(g: MeshBuilder, w: number, h: number, c: Rgb) {
 }
 function cap(g: MeshBuilder, w: number, h: number, c: Rgb) { g.box(0, h - 0.02, -1.35, w + 0.24, 0.34, 3.2, c); g.box(0, h + 0.3, -1.35, w + 0.06, 0.2, 3.0, shade(c, 1.14)); }
 export function awning(g: MeshBuilder, x: number, y: number, w: number, out: number, color: (i: number) => Rgb, n = 5) {
-  for (let i = 0; i < n; i++) { const a = x - w / 2 + i * w / n, d = w / n; g.grid((u, v) => (v < 0.7 ? [a + u * d, y - v / 0.7 * out * 0.42, 0.03 + v / 0.7 * out] : [a + u * d, y - out * 0.42 - (v - 0.7) / 0.3 * (0.1 + 0.1 * Math.sin(u * PI)), out + 0.03]), 6, 10, color(i)); }
+  for (let i = 0; i < n; i++) { const a = x - w / 2 + i * w / n, d = w / n; g.grid((u, v) => (v < 0.7 ? [a + u * d, y - v / 0.7 * out * 0.42, 0.03 + v / 0.7 * out] : [a + u * d, y - out * 0.42 - (v - 0.7) / 0.3 * (0.1 + 0.1 * Math.sin(u * PI)), out + 0.03]), 6, 10, of('cloth', color(i))); }
 }

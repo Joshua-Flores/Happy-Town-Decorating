@@ -15,8 +15,9 @@ import type { FurnitureModelId } from '../models/furniture';
 import { ceilings, panes, roomFloors, roomWalls, staircase, terraces, windowFrames, woodwork } from '../models/house';
 import { paintLabel } from '../models/labels';
 import type { FoodId } from '../models/servings';
-import { FLOORINGS, paintPaper, WALLPAPERS } from '../models/papers';
+import { FLOORINGS, WALLPAPERS } from '../models/papers';
 import type { Item } from './aiming';
+import { coverOf, type Cover } from './covers';
 import { Air, cityPieces, glowOn } from './cityScene';
 import { Fish } from './fish';
 import type { HouseSite, Papers } from './houseSite';
@@ -37,7 +38,7 @@ export class HouseScene {
   private readonly lights: Lights;
   private readonly fish = new Fish(this.scene);
   private readonly rooms: { id: string; wall: Prop; floor: Prop; wears: { wall?: string; floor?: string } }[] = [];
-  private readonly papers = new Map<string, Texture>();
+  private readonly papers = new Map<string, Cover>();
   private showing: Item[] = [];
   /** The panda's name, painted on its bed. */
   private air: Air | null = null;
@@ -55,7 +56,7 @@ export class HouseScene {
       const m = site.matrix(i as Item<FurnitureId>), { zone } = FURNITURE[i.kind as FurnitureId];
       return zone === 'ceiling' ? M4.of(m, sway(i, now, calm)) : M4.of(m, bounce(i, now, calm));
     });
-    this.rooms = house.rooms.map((r) => ({ id: r.id, wall: still(roomWalls(house, r), { line: 0, map: this.paper(r.wallpaper) }), floor: still(roomFloors(house, r), { line: 0, map: this.paper(r.flooring) }), wears: {} }));
+    this.rooms = house.rooms.map((r) => ({ id: r.id, wall: still(roomWalls(house, r), { line: 0, ...this.paper(r.wallpaper) }), floor: still(roomFloors(house, r), { line: 0, ...this.paper(r.flooring) }), wears: {} }));
     still(ceilings(house), { line: 0 });
     still(woodwork(house), { line: CONFIG.outline.rope });
     still(staircase(house), { line: CONFIG.outline.rope });
@@ -89,14 +90,13 @@ export class HouseScene {
   }
 
   /** Only so many are kept, because she can try hundreds and each one takes a lot of memory. */
-  private paper(id: WallpaperId | FlooringId, color?: ColorId): Texture {
+  private paper(id: WallpaperId | FlooringId, color?: ColorId): Cover {
     const key = `${id}/${color ?? ''}`, { papers } = this;
     let t = papers.get(key);
     if (!t) {
       const p = id in WALLPAPERS ? WALLPAPERS[id as WallpaperId] : FLOORINGS[id as FlooringId], worn = new Set(this.rooms.flatMap(({ wears }) => [wears.wall, wears.floor]));
-      for (const [old, texture] of papers) if (papers.size >= CONFIG.home.papersKept && !worn.has(old)) { texture.dispose(); papers.delete(old); }
-      t = this.renderer.texture(paintPaper(p, color && hexOf(color)));
-      t.repeat.setScalar(1 / p.meters); // walls and floors are measured in meters
+      for (const [old, { map, relief }] of papers) if (papers.size >= CONFIG.home.papersKept && !worn.has(old)) { map.dispose(); relief?.dispose(); papers.delete(old); }
+      t = coverOf(p, this.renderer, color && hexOf(color));
       papers.set(key, t);
     }
     return t;
@@ -105,8 +105,8 @@ export class HouseScene {
   wear(papers: Papers): void {
     for (const r of this.rooms) {
       const { wall, wallColor, floor, floorColor } = papers[r.id], up = `${wall}/${wallColor ?? ''}`, down = `${floor}/${floorColor ?? ''}`;
-      if (r.wears.wall !== up) { r.wall.cover(this.paper(wall, wallColor)); r.wears.wall = up; }
-      if (r.wears.floor !== down) { r.floor.cover(this.paper(floor, floorColor)); r.wears.floor = down; }
+      if (r.wears.wall !== up) { { const { map, relief } = this.paper(wall, wallColor); r.wall.cover(map, relief); } r.wears.wall = up; }
+      if (r.wears.floor !== down) { { const { map, relief } = this.paper(floor, floorColor); r.floor.cover(map, relief); } r.wears.floor = down; }
     }
   }
 

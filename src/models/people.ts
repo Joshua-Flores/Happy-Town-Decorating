@@ -1,6 +1,7 @@
 import { FIRST_LOOK, type Look } from '../data/looks';
 import { M4 } from '../engine/math';
 import type { MeshBuilder } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { avatar } from './avatar';
 import { armPath, face, hairCap, hand, head, HEAD, MOUTH, SIDES, tuft, wireLens, type Mood } from './body';
 import { build, C, rgb, shade } from './palette';
@@ -16,7 +17,7 @@ const DOORMAN: Look = { ...FIRST_LOOK, skin: 'cocoa', eyes: 'round', eyeColor: '
 const MAP_SELLER: Look = { ...FIRST_LOOK, skin: 'honey', eyes: 'round', eyeColor: 'green', hair: 'braids', fringe: 'swept', hairColor: 'black', top: 'stripes', topColor: 'teal', bottom: 'pants', bottomColor: 'denim', shoes: 'boots', shoeColor: 'brown', hat: 'cap', hatColor: 'red', back: 'none' };
 /** A bag over her shoulder, with maps sticking out. */
 function mapBag(g: MeshBuilder): void {
-  const strap = rgb('#8A5A34');
+  const strap = of('leather', rgb('#8A5A34'));
   g.tube((t) => { const a = -2.2 + t * 4.4; return [Math.sin(a) * 0.2 + 0.02, 0.62 + Math.cos(a) * 0.24, Math.sin(t * Math.PI) * 0.12 + 0.09]; }, 0.018, strap, 20, 6);
   g.box(0.27, 0.36, 0.03, 0.1, 0.2, 0.24, strap); g.box(0.27, 0.5, 0.03, 0.112, 0.07, 0.25, shade(strap, 0.8));
   for (const [z, c] of [[-0.03, '#8CCB5E'], [0.03, '#6CB9EC'], [0.09, '#F6D58A']] as const) g.box(0.27, 0.5, z, 0.05, 0.16, 0.045, rgb(c));
@@ -43,27 +44,27 @@ function sunHat(g: MeshBuilder): void {
 
 export const PEOPLE: Record<Who, (mood: Mood) => MeshBuilder> = {
   mei: (mood) => build((g) => {
-    const joy = mood === 'joy', hair = C.silver, coat = C.red, hy = HEAD;
+    const joy = mood === 'joy', hair = of('hair', C.silver), coat = of('cloth', C.red), skin = of('skin', C.skin), hy = HEAD;
     for (const s of SIDES) {
       g.tube((t) => [s * 0.095, 0.05 + t * 0.42, 0], 0.075, C.black, 4, 10); g.ball(s * 0.095, 0.045, 0.035, 0.07, 0.045, 0.115, C.ink, 14, 8);
       const p = armPath(s, mood, [[s * 0.17, 0.8, 0], [s * 0.27, 0.62, 0.06], [s * 0.06, 0.62, 0.23]]);
       g.tube((t) => p(t * 0.94), 0.062, coat, 8, 10);
-      hand(g, p(1), C.skin);
+      hand(g, p(1), skin);
     }
     g.lathe([[0.26, 0.36], [0.245, 0.45], [0.2, 0.66], [0.18, 0.8], [0.12, 0.89], [0.001, 0.92]], (u) => (Math.abs(u - 0.25) < 0.02 ? C.deep : coat), 28);
     for (let i = 0; i < 4; i++) g.ball(0.03, 0.8 - i * 0.1, 0.19 + i * 0.014, 0.02, 0.02, 0.012, C.gold, 10, 6);
     const clipboard = joy ? M4.of(M4.move(0.44, 1.16, 0.06), M4.rz(-0.25)) : M4.of(M4.move(0, 0.63, 0.255), M4.rx(-0.12));
     g.with(clipboard, (q) => { q.box(0, -0.13, 0, 0.21, 0.27, 0.018, C.wood); q.box(0, -0.11, 0.012, 0.17, 0.22, 0.008, C.white); q.box(0, 0.11, 0.016, 0.08, 0.035, 0.016, C.gold); for (let i = 0; i < 4; i++) q.box(0, 0.06 - i * 0.042, 0.018, 0.12, 0.008, 0.002, C.red); });
-    if (!joy) for (const s of SIDES) if (!(mood === 'happy' && s === 1)) g.ball(s * 0.08, 0.62, 0.28, 0.045, 0.04, 0.03, C.skin, 10, 7);
-    head(g, C.skin);
+    if (!joy) for (const s of SIDES) if (!(mood === 'happy' && s === 1)) g.ball(s * 0.08, 0.62, 0.28, 0.045, 0.04, 0.03, skin, 10, 7);
+    head(g, skin);
     hairCap(g, hair);
     for (const s of SIDES) { tuft(g, hair, s * 0.12, hy + 0.15, 0.165, s * 1.0, 0.052, 0.14); tuft(g, hair, s * 0.225, hy + 0.01, 0.06, s * 0.1, 0.032, 0.14); }
     g.ball(0, hy + 0.32, -0.03, 0.105, 0.09, 0.105, hair, 16, 10);
     g.tube((t) => [Math.cos(t * 6.2832) * 0.08, hy + 0.255, -0.03 + Math.sin(t * 6.2832) * 0.08], 0.02, C.red, 18, 7);
-    face(g, { mood, eye: rgb('#6B4A36'), brow: shade(hair, 0.72), mouth: MOUTH, nose: shade(C.skin, 0.88) });
+    face(g, { mood, eye: rgb('#6B4A36'), brow: shade(hair, 0.72), mouth: MOUTH, nose: shade(skin, 0.88) });
     for (const s of SIDES) wireLens(g, s * 0.092, C.gold);
     g.tube((t) => [-0.026 + t * 0.052, hy + 0.0, 0.226], 0.007, C.gold, 3, 6);
-  }),
+  }, 'cloth'),
   zookeeper: (mood) => avatar(KEEPER, mood, true, sunHat),
   doorman: (mood) => avatar(DOORMAN, mood, true, uniform),
   mapSeller: (mood) => avatar(MAP_SELLER, mood, true, mapBag),

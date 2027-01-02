@@ -11,7 +11,8 @@ import { WALL } from '../models/street';
 import { bridge, drop, gate, gateLeaf, jet, pond } from '../models/town';
 import { outdoorModel } from '../models/outdoors';
 import { paintedWords, standSigns } from './signs';
-import { placed } from './solids';
+import { Meadow, under } from './meadow';
+import { bareOf, placed, solidsOf } from './solids';
 import { Birds, WalkMark } from './streetLife';
 
 const LEAF = 1.6; // meters from the middle of the gate to its hinges
@@ -26,11 +27,16 @@ export class TownScene {
   private readonly birds: Birds;
   private readonly water: { jet: Prop; drops: Prop[] };
   private readonly ring: WalkMark;
+  private readonly meadow: Meadow;
   private open = 0;
 
   constructor(private readonly town: Town, level: Level, private readonly renderer: Renderer) {
     const { scene } = renderer;
-    scene.add(...townGround(town, renderer));
+    const { pond: { at: [px, pz], half: [pw, pd] } } = town, blocked = under([...solidsOf(town, level), ...town.things.flatMap((t) => bareOf(t))]);
+    // The party street has its own ground, and the pond has water.
+    const bare = (x: number, z: number) => (x > -WALL - 0.9 && Math.abs(z) < 9) || ((x - px) / (pw + 0.9)) ** 2 + ((z - pz) / (pd + 0.9)) ** 2 < 1 || blocked(x, z);
+    scene.add(...townGround(town, renderer, bare));
+    this.meadow = new Meadow(scene, { ...town, bare });
     for (const t of town.things) {
       const { lamp } = outdoorModel(t.build), m = placed(t);
       this.stand(townModel(t.build), m);
@@ -77,6 +83,7 @@ export class TownScene {
       this.ducks[i].setMatrix(M4.of(M4.move(d.at[0] + Math.cos(a) * d.r, 0.01 + Math.sin(t * 1.7 + i) * 0.012, d.at[1] + Math.sin(a) * d.r), M4.ry(-a + (way < 0 ? Math.PI : 0)), M4.rz(Math.sin(t * 2.1 + i * 2) * 0.05)));
     });
     this.birds.live(now, calm);
+    this.meadow.around(this.renderer.camera.position.toArray());
     this.water.jet.setMatrix(M4.of(M4.move(x, 2.2, z), M4.scale(1, 0.72 + Math.sin(t * 5) * 0.07, 1)));
     this.water.drops.forEach((p, i) => {
       // Half fall from the top bowl to the middle one, and half from there into the pool.

@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import type { Look } from '../data/looks';
 import type { TowerDesign } from '../data/towerLights';
 import type { Building, City, FacadeId } from '../data/types';
-import { Lights } from '../engine/lights';
+import { Lights, type Daylight } from '../engine/lights';
 import { M4, type Mat4, type Vec3 } from '../engine/math';
 import { MeshBuilder } from '../engine/meshBuilder';
 import type { Renderer } from '../engine/renderer';
@@ -12,7 +12,10 @@ import { makeModel, Prop, type Model, type ModelOptions } from '../engine/toon';
 import { personModel, townModel, skatingModels, walkingModels } from '../models';
 import { KID } from '../models/avatar';
 import type { Who } from '../models/people';
+import { LOOK } from '../engine/surfaces';
 import { buildingPlace, buildingTrim, buildingWalls, paintFacade, skyline } from '../models/buildings';
+import { fallenLeaves } from '../models/cityParts';
+import { richWall } from '../models/richWalls';
 import { pigeon, pigeonWing } from '../models/city';
 import { cityGround, daySky, nightSky } from '../models/cityGround';
 import { hockeyLines } from '../models/rink';
@@ -33,9 +36,14 @@ import { Fans } from './fans';
 import type { Stance } from './skateStance';
 import { SkatingBody } from './skatingBody';
 import { WalkingBody } from './walkingBody';
+import { outdoorModel } from '../models/outdoors';
+import { Meadow, under } from './meadow';
+import { solidsOf } from './solids';
 import { heightAt } from './walker';
 
-const made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}): Model => { const g = new MeshBuilder(); fn(g); return makeModel(g, o); };
+/** The sun over New York. */
+export const DAY = ((): Daylight => { const { sun, fill } = CONFIG.city.light, { city } = CONFIG.rich; return LOOK.rich ? { sun: { ...sun, strength: sun.strength * city.sun }, fill: { ...fill, strength: fill.strength * city.fill } } : { sun, fill }; })();
+const made = (fn: (g: MeshBuilder) => void, o: ModelOptions = {}): Model => { const g = new MeshBuilder(); g.base = 'paint'; fn(g); return makeModel(g, o); };
 
 /** Where the boards would be, in the middle of the gate for the Zamboni. */
 function middleOfGate({ rink, zamboni: { at, facing } }: City): [number, number] { const f = [Math.sin(facing), Math.cos(facing)], edge = around(rink); let best: [number, number] = [0, 0], least = Infinity; for (let i = 0; i < 4000; i++) { const [x, z] = edge(i / 4000, 0.75), p: [number, number] = [x + rink.at[0], z + rink.at[1]], dx = p[0] - at[0], dz = p[1] - at[1], off = Math.abs(dx * f[1] - dz * f[0]); if (dx * f[0] + dz * f[1] > 0 && Math.hypot(dx, dz) < 9 && off < least) { least = off; best = p; } } return best; }
@@ -46,10 +54,23 @@ export interface Host { who: Extract<Who, 'doorman' | 'mapSeller'>; at: [number,
 /** One thing in the city that never moves. `small` things can't be seen from high up, and `hers` is the top of her own building. */
 export interface Piece { model: Model; at: Mat4; small?: true; hers?: true }
 
+const rich = new Map<FacadeId, ReturnType<typeof richWall> & { map: ReturnType<Renderer['texture']> }>();
+/** The wall with depth in it, and glass that the sky is mirrored in. */
+const deep = (id: FacadeId, renderer: Renderer) => { let w = rich.get(id); if (!w) { const made = richWall(id); rich.set(id, (w = { ...made, map: renderer.texture(made.canvas) })); } return { map: w.map, relief: w.relief }; };
 const facades = new Map<string, ReturnType<Renderer['texture']>>();
 const facade = (id: FacadeId, renderer: Renderer, dark = false) => { const key = `${id}/${dark}`; let t = facades.get(key); if (!t) facades.set(key, (t = renderer.texture(paintFacade(id, dark)))); return t; };
 /** The painted walls of many buildings at once: one model for each kind of wall, so the whole city takes only a few steps to draw. The tallest tower is apart, because at night only her own lights are on there. */
-export const wallsOf = (buildings: readonly Building[], renderer: Renderer, o: ModelOptions = {}): Model[] => [false, true].flatMap((spire) => { const some = buildings.filter((b) => (b.top === 'spire') === spire); return [...new Set(some.map((b) => b.facade))].map((id) => made((g) => some.filter((b) => b.facade === id).forEach((b) => buildingWalls(g, b)), { line: 0, map: facade(id, renderer), ...(!spire && { nightMap: facade(id, renderer, true) }), ...o })); });
+export const wallsOf = (buildings: readonly Building[], renderer: Renderer, o: ModelOptions = {}): Model[] => [false, true].flatMap((spire) => { const some = buildings.filter((b) => (b.top === 'spire') === spire); return [...new Set(some.map((b) => b.facade))].map((id) => made((g) => some.filter((b) => b.facade === id).forEach((b) => buildingWalls(g, b)), { line: 0, ...(LOOK.rich ? deep(id, renderer) : { map: facade(id, renderer) }), ...(!spire && { nightMap: facade(id, renderer, true) }), ...o })); });
+
+const inside = ({ x, z }: { x: [number, number]; z: [number, number] }, a: number, b: number) => a > x[0] && a < x[1] && b > z[0] && b < z[1];
+/** Under every tree, and here and there on the sidewalks. */
+function leafSpots({ things, edge }: City): { at: [number, number]; reach: number; many: number }[] {
+  const { tree, apart, many } = CONFIG.rich.fallen, spots = things.filter((t) => outdoorModel(t.build).solid?.some((s) => s.crown)).map(({ at }) => ({ at, ...tree }));
+  for (let x = edge.x[0]; x < edge.x[1]; x += apart) for (let z = edge.z[0]; z < edge.z[1]; z += apart) spots.push({ at: [x, z], reach: apart * 0.7, many });
+  return spots;
+}
+/** How high the ground is where a leaf lies. Not in buildings, and not on the ice. */
+const leafGround = (city: City, x: number, z: number): number | null => (city.buildings.some((b) => { const c = Math.cos(b.turn), n = Math.sin(b.turn), dx = x - b.at[0], dz = z - b.at[1]; return Math.abs(c * dx - n * dz) < b.wide / 2 && Math.abs(n * dx + c * dz) < b.deep / 2; }) || Math.hypot(Math.max(0, Math.abs(x - city.rink.at[0]) - 18), z - city.rink.at[1]) < 14 ? null : heightAt(city, [x, z]));
 
 let pieces: Piece[] | null = null;
 /** The ground, the buildings and everything on the street. It is made once, because the penthouse looks out over the same city. */
@@ -66,6 +87,7 @@ export function cityPieces(city: City, renderer: Renderer): Piece[] {
     ...city.buildings.filter((b) => b.top === 'penthouse').map((b) => ({ model: made((g) => buildingTrim(g, b, false, true)), at: here, hers: true as const })),
     ...wallsOf(far, renderer, { castShadow: false }).map((model) => ({ model, at: here })),
     { model: made((g) => far.forEach((b) => buildingTrim(g, b, true)), { line: 0, castShadow: false }), at: here },
+    ...(LOOK.rich ? [{ model: made((g) => fallenLeaves(g, leafSpots(city), (x, z) => leafGround(city, x, z), CONFIG.rich.fallen.long), { line: 0, castShadow: false }), at: here, small: true as const }] : []),
     ...city.things.map((t): Piece => { const model = townModel(t.build), { boundingSphere: ball } = model.geometry; return { model, at: M4.of(M4.move(0, heightAt(city, t.at), 0), placed(t)), ...(ball && ball.radius < 1.5 && { small: true as const }) }; }),
   ]);
 }
@@ -116,6 +138,7 @@ export class CityScene {
   private you: { look: Look; body: WalkingBody } | null = null;
   /** The same on the ice, in white skates. */
   private readonly onIce = new Map<string, { look: Look; body: SkatingBody }>();
+  private readonly meadow: Meadow;
   readonly fans: Fans;
   readonly ice: IceLines;
   readonly sheet: IceSheet;
@@ -127,7 +150,7 @@ export class CityScene {
   private readonly standing: Map<Who, Record<'calm' | 'happy', Prop>>;
 
   constructor(private readonly city: City, private readonly renderer: Renderer, private readonly traffic: Traffic, private readonly flock: Pigeons) {
-    const { scene } = this, { light, haze, far } = CONFIG.city, stand = (p: Prop, m: Mat4): Prop => { p.setMatrix(m); scene.add(p); this.lamps.push(p); return p; };
+    const { scene } = this, { haze, far } = CONFIG.city, stand = (p: Prop, m: Mat4): Prop => { p.setMatrix(m); scene.add(p); this.lamps.push(p); return p; };
     this.air = new Air(scene, renderer, haze, far);
     this.glow = glowOn(scene, city.buildings);
     for (const { model, at } of cityPieces(city, renderer)) stand(new Prop(model), at);
@@ -144,13 +167,15 @@ export class CityScene {
     this.lamps.push(...this.fans.props);
     stand(new Prop(made(hockeyLines, { line: 0, castShadow: false })), M4.move(city.rink.at[0], 0, city.rink.at[1]));
     this.birds = new Birds(city.things, stand);
+    const taken = under(solidsOf(city, null));
+    this.meadow = new Meadow(scene, { edge: city.edge, roads: [], plazas: [], bare: (x, z) => !city.lawns.some((l) => inside(l, x, z)) || taken(x, z) });
     this.mark = new WalkMark(stand);
     this.people = new CrowdBodies(scene);
     this.standing = new Map((['doorman', 'mapSeller'] as const).map((who) => [who, { calm: stand(new Prop(personModel(who, 'calm')), M4.id()), happy: stand(new Prop(personModel(who, 'happy')), M4.id()) }]));
     this.cars = traffic.cars.map((c) => stand(new Prop(townModel(c.kind)), M4.id()));
     const bird = made(pigeon, { line: CONFIG.outline.person }), wing = made(pigeonWing, { line: CONFIG.outline.person });
     this.pigeons = flock.all.map(() => ({ body: stand(new Prop(bird), M4.id()), wings: [0, 1].map(() => stand(new Prop(wing), M4.id())) }));
-    this.lights = new Lights(scene, { at: [0, 0, 0], half: 60, tall: 50 }, light, 0);
+    this.lights = new Lights(scene, { at: [0, 0, 0], half: 60, tall: 50 }, DAY, 0);
   }
 
   draw(eye: Vec3, yaw: number, { her, look, people, lit, hosts, goTo, now, calm, dark, design, stance, friends, cheer, drive }: { /** The Zamboni, whether she drives it, and how much time has passed. */ drive: { it: Zamboni; on: boolean; dt: number }; her: { feet: Vec3; facing: number; walked: number; pace: number }; look: Look; people: Passerby[]; lit: Passerby | null; /** Where the doorman and the map seller stand, where they look, and whether they smile. */ hosts: Host[]; goTo: [number, number] | null; now: number; calm: boolean; /** 0 by day and 1 at night. */ dark: number; design: TowerDesign | null; /** How she stands on the ice, while she is on it. */ stance: Stance | null; /** The other skaters. */ friends: { id: string; look: Look; stance: Stance }[]; /** For how many more seconds everybody in the stands cheers. */ cheer: number }): void {
@@ -174,7 +199,8 @@ export class CityScene {
     this.birds.live(now, calm);
     this.mark.show(goTo, goTo ? (stance ? CONFIG.city.skating.lines.y : heightAt(city, goTo)) : 0, now, calm);
     this.air.around(eye, dark);
-    this.lights.blend(CONFIG.city.light, CONFIG.city.night.light, dark);
+    this.meadow.around(her.feet);
+    this.lights.blend(DAY, CONFIG.city.night.light, dark);
     for (const p of this.lamps) p.dusk(dark);
     this.ice.dim(dark);
     this.sheet.dim(dark);

@@ -1,10 +1,11 @@
 import { M4 } from '../engine/math';
 import type { MeshBuilder, Rgb } from '../engine/meshBuilder';
+import { of } from '../engine/surfaces';
 import { around, disc, flat, hoop, LILAC, METAL, MINT, PALE, PINK, plate, PLUM, ring, rnd, SIDES, SKY, soft, STAR, TAU, WHITE, WOOD, type Draw } from './bits';
 import { C, lit, mixc, PI, rgb, shade } from './palette';
 
 // Decorations for the office. Each theme has a set of its own, and none of them are in the house picker.
-const SAND = rgb('#F2D9A4'), CORAL = rgb('#FF8B7B'), SEA = rgb('#3FA9C4'), WEED = rgb('#3F9E7C'), PEARL = rgb('#FBF1F4'), SHELL = rgb('#F9B8C4');
+const SAND = of('stone', rgb('#F2D9A4')), CORAL = rgb('#FF8B7B'), SEA = rgb('#3FA9C4'), WEED = rgb('#3F9E7C'), PEARL = of('gloss', rgb('#FBF1F4')), SHELL = of('gloss', rgb('#F9B8C4'));
 const BRIGHT = ['#E8536A', '#FF9F4A', '#FFCF45', '#6CC174', '#4FB0E0', '#8D6AD0', '#F487B0'].map(rgb);
 
 /** A scallop shell that stands up and opens like a fan. `bowl` is how far its edge comes forward. */

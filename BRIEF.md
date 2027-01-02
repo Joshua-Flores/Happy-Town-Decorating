@@ -121,7 +121,7 @@ Runs in a browser: on a computer with keyboard and mouse, and on a phone or tabl
 - It is quiet inside your house, and all sound stops while you look at another tab
 - The round button in the top left corner fills the whole screen with the game, and Esc or the same button goes back. It only shows where the browser allows it, so not in Safari on an iPhone
 - On a phone or tablet: what the "Turn it sideways!" screen says, and that she can choose to play upright anyway. Everything that says "click" says "tap" there. The bar is one row that slides sideways, and pulling something up out of it places it. There is no running yet, because that is the Shift key
-- A phone or tablet that is too slow for all the effects switches them off one by one: first ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
+- A phone or tablet that is too slow for all the effects switches them off one by one: first the blades of grass and the bumps in surfaces, then ambient occlusion, then the extra sharpness, then bloom (`touch.pace` in `src/config.ts`)
 - The game draws 30 frames a second at most, everywhere: while you play and in menus. Josh asked for this, as 60 was too much (`frames` in `src/config.ts`)
 - New York: the names of the streets and shops, where everything stands, and the colors (`src/data/city.ts`). The bus is free, both ways, and the ride can be skipped
 - Who walks around New York, and what they say (`src/data/cityfolk.ts`)
@@ -184,7 +184,14 @@ Run the prototype with any static server, for example `npx serve prototype`. Ope
 
 ## Porting notes
 
-**Geometry.** `Mesh.data` in `engine.js` is one flat array, 15 floats per vertex: position 3, normal 3, outline normal 3, color 3, glow 1, uv 2. It maps straight onto a `THREE.InterleavedBuffer` with stride 15, so `models.js` can move over almost untouched. The outline normal is separate because hard-edged boxes need smoothed normals or their outlines split at the corners.
+**Geometry.** `Mesh.data` in `engine.js` is one flat array, 15 floats per vertex: position 3, normal 3, outline normal 3, color 3, glow 1, uv 2. The game adds a 16th, which says what it is made of (milestone 13). It maps straight onto a `THREE.InterleavedBuffer`, so `models.js` can move over almost untouched. The outline normal is separate because hard-edged boxes need smoothed normals or their outlines split at the corners.
+
+**The look now (milestone 13).** Josh chose this after a trial, from two pictures Josh made in Gemini. It replaces the materials and outlines described under "The look" below; the sun, shadows and effects stay.
+
+- Things are made of something: wood, siding, tile, stone, leaf, petal, cloth, denim, hair and so on. A color carries its material (`of('wood', …)` in `src/engine/surfaces.ts`), and one shader knows them all (`src/engine/rich.ts`). Every pattern is painted in code, and every number is under `rich` in `src/config.ts`
+- No outlines, except the bright one around what you point at. Ambient occlusion stays on
+- From the pictures: a cream cottage with an orange roof, brown wood instead of plum, dark windows with curtains on the houses, gray-blue glass on the office tower, and wooden signs with rounder letters (Fredoka). Shop windows stay lit, so you can see what is for sale
+- `?new=0` in the address, or the switch in `?look`, shows the look from before. It goes away when milestone 13 is done
 
 **The look.** Anime-film lighting with real shadows. `art/lighting-target.webp` is the target for light and color, not for the street's layout. This replaces the prototype's shader, so shading is allowed to look different from the prototype. Shapes, layout and gameplay are not.
 
@@ -383,9 +390,23 @@ Done when she walks up the steps between the lions, reads a book, takes up to th
 
 The room and the librarian are data in `src/data/library.ts`. The books are data in `src/data/stories/`, one file each, with the words and what is in every picture. A new book needs a file there, a line in `src/data/books.ts`, a spot on a rack in `src/data/library.ts` and something for its front in `src/models/books.ts`. Add `?start=library` to the game's address to start there.
 
+### 13. A richer look
+
+All steps are built: the trial, ground and plants, Happy Town's buildings, people and animals, New York, and indoors. What is left is removing the look from before (`?new=0`), which waits for Josh.
+
+Done when every place has the new look and `?new=0` is gone. A full frame with all effects takes 24 ms at most on Josh's M3, measured with `docs/performance/measure.mjs` after every step, with nothing else using the graphics chip.
+
+Roof tiles, lanterns, benches, pots, the mailbox and the fountain are in `src/models/townParts.ts`. `MeshBuilder.either` draws something in a simpler way when it is far away.
+
+Measured on Josh's M3 on 2027-01-01, in ms: Lantern Street 23.4, town 21.5, penthouse 20.9, zoo 19.9, New York's avenue 19.6, New York 15.9, a party job 14.4. Lantern Street is the closest to the limit, so measure it first after adding anything to Happy Town.
+
+What is far away is drawn in a simpler way; the sizes where that starts are `detail`, `rich.foliage.near` and `rich.fur.near` in `src/config.ts`. Trees look blocky when that starts closer than about 14 m. Brick, stone and windows of New York are in `src/models/richWalls.ts`, wallpapers and floors in `src/models/richPapers.ts`, and the view from the windows at home in `src/models/richView.ts`.
+
+Grass, wild flowers and where they don't grow: `src/game/meadow.ts` and `src/engine/grass.ts`. Steps and porches are `bare` on a model in `src/models/town.ts`, so nothing grows through them.
+
 ## Not yet
 
-Theo's dog party and the phone (dropped for now), an app for phones, accounts, sharing. The generated 3D dragon is dropped: everyone likes the art style as it is.
+Theo's dog party and the phone (dropped for now), an app for phones, accounts, sharing. The generated 3D dragon is dropped.
 
 ## Open questions
 

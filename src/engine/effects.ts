@@ -32,6 +32,11 @@ export class Effects {
     this.ao.updatePdMaterial({ samples: ao.blurSamples, radius: ao.blurRadius, depthPhi: ao.blurDepth, normalPhi: ao.blurNormal });
     this.ao.blendIntensity = ao.strength;
     this.ao.normalMaterial.side = DoubleSide;
+    // The back of a thin leaf or blade of grass counts as the side you see, or it would seem to lie face down and turn black.
+    this.ao.normalMaterial.onBeforeCompile = (shader) => {
+      shader.vertexShader = `varying vec3 vToEye;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvToEye = -mvPosition.xyz;');
+      shader.fragmentShader = `varying vec3 vToEye;\n${shader.fragmentShader}`.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (!gl_FrontFacing && dot(normal, vToEye) < 0.0) normal = -normal;');
+    };
     this.composer.addPass(this.ao);
 
     this.bloom = new UnrealBloomPass(size, bloom.strength, bloom.spread, bloom.above);
