@@ -30,7 +30,7 @@ import { placeOf, ray, type Item, type ThingId } from './aiming';
 import { around, fading, together, type Around } from './around';
 import { zamboniJob } from '../data/zamboni';
 import { TRICKS } from '../data/skateMoves';
-import type { Bubble, GameApi, HudState, Picture, SelectionSpot, TrayItem, Trick, Used } from './api';
+import type { Bubble, DrawCost, GameApi, HudState, Picture, SelectionSpot, TrayItem, Trick, Used } from './api';
 import { BusRide } from './busRide';
 import { CityVisit } from './cityVisit';
 import { Controls } from './controls';
@@ -117,7 +117,7 @@ export class Game implements GameApi {
   private now = 0;
   private previous = performance.now();
   private readonly beat = new Beat(2);
-  framesDrawn = 0;
+  readonly cost: DrawCost = { frames: 0, calls: 0, triangles: 0, cpu: 0 };
   private speech: { text: string; until: number };
   private hoppedAt = -9;
   private changedLookAt = -9;
@@ -829,8 +829,14 @@ export class Game implements GameApi {
     if (this.state.photo) { this.previous = ms; return; }
     const { most, menus } = CONFIG.frames, resting = this.isResting;
     if (!this.beat.ready(ms, resting ? menus : most)) return;
-    this.framesDrawn++;
     this.renderer.resting = resting;
+    const began = performance.now(), { cost } = this;
+    this.step(ms, resting);
+    const { calls, triangles } = this.renderer.drawn;
+    cost.frames++; cost.calls += calls; cost.triangles += triangles; cost.cpu += performance.now() - began;
+  };
+  /** One frame: everything moves on, and then it is drawn. */
+  private step(ms: number, resting: boolean): void {
     const dt = Math.min(0.05, (ms - this.previous) / 1000), calm = calmQuery.matches, { level, world, player, controls } = this;
     this.previous = ms;
     this.now += dt;
@@ -926,7 +932,7 @@ export class Game implements GameApi {
     this.bubbleListeners.forEach((fn) => fn(bubble));
     const spot = this.selectionSpot();
     this.spotListeners.forEach((fn) => fn(spot));
-  };
+  }
 
   /** What you and the panda have to walk around on the street. */
   private blockTheWay(): void {

@@ -42,6 +42,7 @@ export class Renderer {
     this.gl = new WebGLRenderer({ canvas, context });
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = PCFShadowMap;
+    this.gl.info.autoReset = false; // one frame is several passes, and draw() counts them together
     this.gl.shadowMap.autoUpdate = false; // draw() says when, and never more than once a frame, however many passes there are
     const { haze } = CONFIG.light;
     this.scene.fog = new Fog(haze.color, haze.near, haze.far);
@@ -50,6 +51,9 @@ export class Renderer {
     this.camera.layers.enable(NO_AO_LAYER);
     this.effects = new Effects(this.gl, this.scene, this.camera);
   }
+
+  /** What the last frame took to draw, with all its passes and its shadows. */
+  get drawn(): { calls: number; triangles: number } { return this.gl.info.render; }
 
   /** The canvas height in real pixels. */
   get pixelHeight(): number { return this.canvas.height; }
@@ -88,6 +92,7 @@ export class Renderer {
 
   draw(): void {
     const now = performance.now(), { showing: scene, camera, photo } = this, perMeter = (this.canvas.height / 2) * camera.projectionMatrix.elements[5], props: Prop[] = [];
+    this.gl.info.reset(); // pictures made just before this don't count
     if (!this.resting) this.pace?.frame(now);
     let hurry = this.hurry || photo;
     for (const p of scene.children) if (p instanceof Prop && p.visible) { props.push(p); if (p.fit(camera.position, perMeter, photo)) hurry = true; }

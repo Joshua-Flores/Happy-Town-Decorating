@@ -130,13 +130,16 @@ export type SelectionSpot = { top: [number, number]; bottom: [number, number] } 
 /** Lighting effects that can be switched on and off. */
 export type EffectSwitches = Record<EffectName, boolean>;
 
+/** What drawing has cost, added up over every frame so far. Take it twice and divide by the frames in between for an average. */
+export interface DrawCost { frames: number; /** Draw calls and triangles, with every pass and the shadows. */ calls: number; triangles: number; /** Milliseconds of work on the processor, for the game and the drawing together. */ cpu: number }
+
 /** Everything the HUD may ask of the game. This is the only way they talk. */
 export interface GameApi {
   readonly clientName: string;
   readonly tray: TrayItem[];
   readonly state: HudState;
-  /** How many frames have been drawn so far, for the frame counter. */
-  readonly framesDrawn: number;
+  /** For the counters on the ?look panel. */
+  readonly cost: Readonly<DrawCost>;
   onState(listener: (s: HudState) => void): () => void;
   onBubble(listener: (b: Bubble) => void): () => void;
   onSelectionSpot(listener: (s: SelectionSpot) => void): () => void;

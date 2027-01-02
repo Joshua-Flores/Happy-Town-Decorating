@@ -42,7 +42,7 @@ test('things that are far away have fewer triangles, and are the same size', () 
 });
 
 // ---------- in the game ----------
-const perSecond = async (page: Page): Promise<number> => { await page.waitForTimeout(1200); return parseInt(await page.locator('#look span').innerText(), 10); }; // counted every half second
+const perSecond = async (page: Page): Promise<number> => { await page.waitForTimeout(1200); return parseInt(await page.locator('#look span').first().innerText(), 10); }; // counted every half second
 
 test('the game never draws more than 30 frames a second, not while you play and not in menus', async ({ page }) => {
   test.setTimeout(30_000);
